@@ -30,6 +30,8 @@ import {
   announce,
   type DataGridMessages,
   defaultDataGridMessages,
+  getHistoryMessage,
+  getIsSameCellValue,
   getRowSelectionMessage,
   getSortingKey,
 } from "@/lib/data-grid-announcer";
@@ -76,6 +78,13 @@ const GRID_ENTRY_KEYS = new Set([
   "Home",
   "End",
 ]);
+
+interface EditSession {
+  rowId: string;
+  columnId: string;
+  previousValue?: { value: unknown };
+  newValue?: unknown;
+}
 
 interface UseDataGridProps<TData extends RowData> extends Omit<
   TableOptions<DataGridFeatures, TData>,
@@ -124,6 +133,7 @@ function useDataGrid<TData extends RowData>({
     ...defaultDataGridMessages,
     ...messages,
   });
+  const editSessionRef = React.useRef<EditSession | null>(null);
   const propsRef = useValueAsRef(props);
   const stableProps = useStableProps(props, propsRef);
 
@@ -133,16 +143,54 @@ function useDataGrid<TData extends RowData>({
       propsRef.current.onDataChange?.(nextData, details);
 
       const { reason, changes } = details;
-      if (reason !== "edit" || changes.length === 0) return;
-      const columnId = changes[0]?.columnId;
-      const column =
-        columnId && changes.every((change) => change.columnId === columnId)
+      const firstChange = changes[0];
+      const lastChange = changes.at(-1);
+      const getChangedColumnLabel = () => {
+        if (!firstChange) return null;
+        const { columnId } = firstChange;
+        const column = changes.every((change) => change.columnId === columnId)
           ? tableRef.current?.getColumn(columnId)
           : undefined;
+        return column ? getColumnLabel(column) : null;
+      };
+
+      if (reason === "undo" || reason === "redo") {
+        const message = getHistoryMessage(messagesRef.current, reason, {
+          cellCount: changes.length,
+          columnLabel: getChangedColumnLabel(),
+          addedRowCount: (reason === "undo"
+            ? details.removedRows
+            : details.addedRows
+          ).length,
+          removedRowCount: (reason === "undo"
+            ? details.addedRows
+            : details.removedRows
+          ).length,
+        });
+        if (message) announce(message);
+        return;
+      }
+
+      if (reason !== "edit" || !firstChange || !lastChange) return;
+
+      const editSession = editSessionRef.current;
+      if (
+        editSession &&
+        changes.every(
+          (change) =>
+            change.rowId === editSession.rowId &&
+            change.columnId === editSession.columnId,
+        )
+      ) {
+        editSession.previousValue ??= { value: firstChange.previousValue };
+        editSession.newValue = lastChange.newValue;
+        return;
+      }
+
       announce(
         messagesRef.current.cellsEdited(
           changes.length,
-          column ? getColumnLabel(column) : null,
+          getChangedColumnLabel(),
         ),
       );
     },
@@ -620,8 +668,12 @@ function useDataGrid<TData extends RowData>({
       onCellScroll: (cell) =>
         revealCell(cell, { shouldFocus: false, shouldScroll: true }),
       onCellFocus: (cell) => focusCellElement(cell),
-      onClipboardNotice: (notice) =>
-        (propsRef.current.onClipboardNotice ?? toastClipboardNotice)(notice),
+      onClipboardNotice: (notice) => {
+        if (notice.paste) {
+          announce(messagesRef.current.cellsPasted(notice.paste));
+        }
+        (propsRef.current.onClipboardNotice ?? toastClipboardNotice)(notice);
+      },
       features: dataGridFeatures,
       data,
       onDataChange,
@@ -638,6 +690,7 @@ function useDataGrid<TData extends RowData>({
   }, [
     stableProps,
     propsRef,
+    messagesRef,
     revealCell,
     focusCellElement,
     data,
@@ -1294,9 +1347,7 @@ function useDataGrid<TData extends RowData>({
         if (count === 0) {
           toast.info(isRedo ? "No actions to redo" : "No actions to undo");
         } else {
-          toast.success(
-            `${count} action${count === 1 ? "" : "s"} ${isRedo ? "redone" : "undone"}`,
-          );
+          toastSilently("success", isRedo ? "Action redone" : "Action undone");
         }
         return;
       }
@@ -1557,7 +1608,53 @@ function useDataGrid<TData extends RowData>({
 
   const { pasteDialog: pasteDialogAtom, cellSelection: cellSelectionAtom } =
     table.atoms;
-  const { sorting: sortingAtom, rowSelection: rowSelectionAtom } = table.atoms;
+  const {
+    sorting: sortingAtom,
+    rowSelection: rowSelectionAtom,
+    editingCell: editingCellAtom,
+  } = table.atoms;
+
+  React.useEffect(() => {
+    function onEditingCellChange() {
+      const editingCell = editingCellAtom.get();
+      const editSession = editSessionRef.current;
+      if (
+        editSession?.rowId === editingCell?.rowId &&
+        editSession?.columnId === editingCell?.columnId
+      ) {
+        return;
+      }
+
+      const editingColumn = editingCell
+        ? tableRef.current?.getColumn(editingCell.columnId)
+        : undefined;
+      editSessionRef.current =
+        editingCell && editingColumn?.columnDef.meta?.variant !== "boolean"
+          ? { rowId: editingCell.rowId, columnId: editingCell.columnId }
+          : null;
+      if (
+        !editSession?.previousValue ||
+        getIsSameCellValue(
+          editSession.previousValue.value,
+          editSession.newValue,
+        )
+      ) {
+        return;
+      }
+
+      const column = tableRef.current?.getColumn(editSession.columnId);
+      announce(
+        messagesRef.current.cellsEdited(
+          1,
+          column ? getColumnLabel(column) : null,
+        ),
+      );
+    }
+
+    onEditingCellChange();
+    const subscription = editingCellAtom.subscribe(onEditingCellChange);
+    return () => subscription.unsubscribe();
+  }, [editingCellAtom, messagesRef]);
 
   React.useEffect(() => {
     let prevSortingKey = getSortingKey(sortingAtom.get());
@@ -2093,9 +2190,15 @@ function selectTableState(state: TableState<DataGridFeatures>) {
   };
 }
 
-function toastClipboardNotice({ variant, message }: ClipboardNotice) {
+function toastClipboardNotice({ variant, message, paste }: ClipboardNotice) {
   if (variant === "error") toast.error(message);
+  else if (paste) toastSilently("success", message);
   else toast.success(message);
+}
+
+// Sonner's toaster is a live region, and the grid announces this change itself.
+function toastSilently(type: "success" | "info" | "error", message: string) {
+  toast[type](React.createElement("span", { "aria-hidden": true }, message));
 }
 
 export { useDataGrid, type UseDataGridProps };
