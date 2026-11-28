@@ -198,6 +198,40 @@ for (const base of GRID_BASES) {
       await expect.poll(() => focusedCellPosition(page)).toEqual(start);
     });
 
+    test("speaks the row and column far down the virtualized rows", async ({
+      page,
+    }) => {
+      const grid = page.getByRole("grid");
+      await expect(grid).toHaveAttribute("aria-rowcount", "202");
+      await grid
+        .locator("[role=row][aria-rowindex='2'] [role=gridcell]")
+        .nth(1)
+        .click();
+      await startScreenReader(page);
+
+      await page.keyboard.press("ControlOrMeta+ArrowDown");
+      await expect
+        .poll(() => focusedCellPosition(page))
+        .toEqual({ role: "gridcell", row: 201, col: 2 });
+      await expect(grid.locator("[role=row][aria-rowindex='2']")).toHaveCount(
+        0,
+      );
+      await expect
+        .poll(() => readAllSpokenPhrases(page))
+        .toContainEqual(
+          expect.stringMatching(/^gridcell, .+, column index 2, not selected$/),
+        );
+
+      let rowPhrase: string | undefined;
+      for (let step = 0; step < 6 && !rowPhrase?.startsWith("row, "); step++) {
+        await page.evaluate(() =>
+          (window as unknown as ScreenReaderWindow).screenReader.previous(),
+        );
+        rowPhrase = (await readAllSpokenPhrases(page)).at(-1);
+      }
+      expect(rowPhrase).toMatch(/^row, .+, row index 201, not selected$/);
+    });
+
     test("sorts from the header menu with the keyboard", async ({ page }) => {
       const grid = page.getByRole("grid");
       const header = grid.getByRole("columnheader", { name: "Name" });
@@ -431,6 +465,12 @@ async function startScreenReader(page: Page) {
     await screenReader.start({ container: document.body });
     (window as unknown as ScreenReaderWindow).screenReader = screenReader;
   }, SCREEN_READER_SOURCE);
+}
+
+function readAllSpokenPhrases(page: Page) {
+  return page.evaluate(() =>
+    (window as unknown as ScreenReaderWindow).screenReader.spokenPhraseLog(),
+  );
 }
 
 function readSpokenPhrases(page: Page) {
