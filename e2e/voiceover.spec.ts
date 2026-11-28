@@ -105,7 +105,7 @@ test.describe("data grid", () => {
     expect(redone).not.toContain("Action redone");
   });
 
-  test("speaks a paste once without the toast", async ({ page, context }) => {
+  test("speaks a paste once", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await listen("focus cell", () => bodyCell(page, 2, 2).click());
     await page.evaluate(() =>
@@ -116,6 +116,7 @@ test.describe("data grid", () => {
       await page.keyboard.press("ControlOrMeta+v");
       await expect(toast(page)).toHaveText("4 cells pasted");
     });
+    // The toast repeats this text, and VoiceOver's last phrase can't tell two identical phrases apart.
     expectSpokenOnce(pasted, "4 cells pasted");
   });
 

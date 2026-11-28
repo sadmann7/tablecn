@@ -6,17 +6,24 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - ".github/setup/**"
       - ".github/workflows/voiceover.yml"
       - "e2e/**"
+      - "package.json"
       - "playwright.voiceover.config.ts"
-      - "src/lib/data-grid-announcer.ts"
+      - "pnpm-lock.yaml"
+      - "src/app/bases/**"
+      - "src/app/data-grid/lib/seeds.ts"
+      - "src/lib/data-grid*.ts"
+      - "src/lib/data-table*.ts"
       - "src/registry/bases/radix/components/data-grid/**"
       - "src/registry/bases/radix/components/data-table/**"
       - "src/registry/bases/radix/hooks/use-data-grid.ts"
       - "src/registry/bases/radix/hooks/use-data-table.ts"
+      - "src/registry/bases/radix/ui/sonner.tsx"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -40,6 +47,13 @@ jobs:
 
       - name: Set up VoiceOver
         run: npx -y "$GUIDEPUP_SETUP" setup --ci
+
+      - name: Turn off hot corners
+        run: |
+          for corner in tl tr bl br; do
+            defaults write com.apple.dock "wvous-$corner-corner" -int 0
+          done
+          killall Dock
 
       - name: Install VoiceOver assets
         run: npx -y "$GUIDEPUP_SETUP" install voiceover
