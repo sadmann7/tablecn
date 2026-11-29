@@ -34,7 +34,7 @@ export default defineConfig({
       testIgnore: [
         "**/record-data-table-launch.spec.ts",
         "**/a11y.spec.ts",
-        "**/voiceover.spec.ts",
+        "**/screen-reader.spec.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },

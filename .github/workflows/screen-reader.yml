@@ -1,16 +1,14 @@
-name: VoiceOver
+name: Screen Reader
 
 on:
-  schedule:
-    - cron: "0 4 * * *"
   workflow_dispatch:
   pull_request:
     paths:
       - ".github/setup/**"
-      - ".github/workflows/voiceover.yml"
-      - "e2e/**"
+      - ".github/workflows/screen-reader.yml"
+      - "e2e/screen-reader.spec.ts"
       - "package.json"
-      - "playwright.voiceover.config.ts"
+      - "playwright.screen-reader.config.ts"
       - "pnpm-lock.yaml"
       - "src/app/bases/**"
       - "src/app/data-grid/lib/seeds.ts"
@@ -31,12 +29,11 @@ permissions:
 
 env:
   FORCE_COLOR: 3
-  GUIDEPUP_SETUP: "@guidepup/setup@0.29.3"
 
 jobs:
-  voiceover:
-    runs-on: macos-latest
-    name: VoiceOver
+  nvda:
+    name: Screen Reader (Windows / NVDA)
+    runs-on: windows-2025
     timeout-minutes: 30
     env:
       DATABASE_URL: postgresql://tablecn:securepassword@localhost:5432/tablecn
@@ -45,29 +42,16 @@ jobs:
         uses: actions/checkout@v7
       - uses: ./.github/setup
 
-      - name: Set up VoiceOver
-        run: npx -y "$GUIDEPUP_SETUP" setup --ci
-
-      - name: Turn off hot corners
-        run: |
-          for corner in tl tr bl br; do
-            defaults write com.apple.dock "wvous-$corner-corner" -int 0
-          done
-          killall Dock
-
-      - name: Install VoiceOver assets
-        run: npx -y "$GUIDEPUP_SETUP" install voiceover
-
-      - name: Install Playwright
-        run: pnpm exec playwright install chromium
+      - name: Install NVDA
+        run: pnpm test:screen-reader:install
 
       - name: Test
-        run: pnpm test:voiceover
+        run: pnpm test:screen-reader
 
       - name: Upload spoken phrase logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: voiceover-spoken-phrase-logs
+          name: screen-reader-spoken-phrase-logs
           path: test-results/
           retention-days: 14
