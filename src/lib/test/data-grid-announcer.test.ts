@@ -75,7 +75,111 @@ describe("announce", () => {
     announce("");
     expect(document.querySelector("[data-live-announcer]")).toBeNull();
   });
+
+  describe("from a menu", () => {
+    afterEach(() => {
+      document.body.replaceChildren();
+    });
+
+    it("waits until focus returns to the trigger", () => {
+      const { trigger, item } = renderMenu();
+      item.focus();
+
+      announce("Sorted by Name, ascending");
+      vi.advanceTimersByTime(500);
+      expect(getRegion("polite")?.textContent).toBe("");
+
+      trigger.focus();
+      expect(getRegion("polite")?.textContent).toBe("");
+      vi.advanceTimersByTime(150);
+      expect(getRegion("polite")?.textContent).toBe(
+        "Sorted by Name, ascending",
+      );
+    });
+
+    it("reads the message if focus never leaves the menu", () => {
+      const { item } = renderMenu();
+      item.focus();
+
+      announce("Sorted by Name, ascending");
+      vi.advanceTimersByTime(150 + 999);
+      expect(getRegion("polite")?.textContent).toBe("");
+      vi.advanceTimersByTime(1);
+      expect(getRegion("polite")?.textContent).toBe(
+        "Sorted by Name, ascending",
+      );
+    });
+
+    it("reads only the newest message after a wait", () => {
+      const { trigger, item } = renderMenu();
+      item.focus();
+
+      announce("Sorted by Name, ascending");
+      vi.advanceTimersByTime(150);
+      announce("Sorted by Name, descending");
+      vi.advanceTimersByTime(150);
+      trigger.focus();
+      vi.advanceTimersByTime(1000);
+
+      const messages = [...(getRegion("polite")?.children ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(messages).toEqual(["Sorted by Name, descending"]);
+    });
+
+    it("keeps waiting while focus moves within the menu", () => {
+      const { trigger, item, otherItem } = renderMenu();
+      item.focus();
+
+      announce("Sorted by Name, ascending");
+      vi.advanceTimersByTime(150);
+      otherItem.focus();
+      vi.advanceTimersByTime(500);
+      expect(getRegion("polite")?.textContent).toBe("");
+
+      trigger.focus();
+      vi.advanceTimersByTime(150);
+      expect(getRegion("polite")?.textContent).toBe(
+        "Sorted by Name, ascending",
+      );
+    });
+
+    it("reads assertive messages without waiting", () => {
+      const { item } = renderMenu();
+      item.focus();
+
+      announce("Paste failed", { assertiveness: "assertive" });
+      vi.advanceTimersByTime(150);
+      expect(getRegion("assertive")?.textContent).toBe("Paste failed");
+    });
+
+    it("stops waiting when destroyed", () => {
+      const { trigger, item } = renderMenu();
+      item.focus();
+
+      announce("Sorted by Name, ascending");
+      vi.advanceTimersByTime(150);
+      destroyAnnouncer();
+      trigger.focus();
+      vi.advanceTimersByTime(1000);
+
+      expect(document.querySelector("[data-live-announcer]")).toBeNull();
+    });
+  });
 });
+
+function renderMenu() {
+  const trigger = document.createElement("button");
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  const item = document.createElement("div");
+  item.setAttribute("role", "menuitemcheckbox");
+  item.tabIndex = -1;
+  const otherItem = item.cloneNode() as HTMLElement;
+  menu.append(item, otherItem);
+  document.body.append(trigger, menu);
+  return { trigger, item, otherItem };
+}
 
 describe("sort messages", () => {
   it("names the column and direction", () => {

@@ -13,6 +13,7 @@ interface LiveRegion {
   element: HTMLElement;
   pending: string | null;
   timer: ReturnType<typeof setTimeout> | null;
+  stopWaiting: (() => void) | null;
 }
 
 interface Announcer {
@@ -57,6 +58,7 @@ export interface DataGridMessages {
 
 const ANNOUNCE_DELAY_MS = 150;
 const CLEAR_DELAY_MS = 5000;
+const MENU_CLOSE_TIMEOUT_MS = 1000;
 
 let announcer: Announcer | null = null;
 
@@ -70,14 +72,20 @@ export function announce(
 
   const region = current.regions[assertiveness];
   region.pending = message;
-  if (region.timer !== null) clearTimeout(region.timer);
-  region.timer = setTimeout(() => flush(current, region), delay);
+  cancelFlush(region);
+  region.timer = setTimeout(
+    () =>
+      assertiveness === "polite"
+        ? flushOutsideMenu(current, region, delay)
+        : flush(current, region),
+    delay,
+  );
 }
 
 export function destroyAnnouncer() {
   if (!announcer) return;
   for (const region of Object.values(announcer.regions)) {
-    if (region.timer !== null) clearTimeout(region.timer);
+    cancelFlush(region);
   }
   for (const timer of announcer.clearTimers) clearTimeout(timer);
   announcer.root.remove();
@@ -198,7 +206,51 @@ function createRegion(root: HTMLElement, assertiveness: Assertiveness) {
   element.setAttribute("aria-relevant", "additions");
   element.dataset.liveAnnouncer = assertiveness;
   root.appendChild(element);
-  return { element, pending: null, timer: null };
+  return { element, pending: null, timer: null, stopWaiting: null };
+}
+
+function cancelFlush(region: LiveRegion) {
+  if (region.timer !== null) clearTimeout(region.timer);
+  region.timer = null;
+  region.stopWaiting?.();
+}
+
+// VoiceOver drops a polite message that lands just before a closing menu
+// returns focus to its trigger, so the message waits for focus to leave it.
+function flushOutsideMenu(
+  current: Announcer,
+  region: LiveRegion,
+  delay: number,
+) {
+  region.timer = null;
+  if (!getIsInMenu(document.activeElement)) {
+    flush(current, region);
+    return;
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    if (getIsInMenu(event.target)) return;
+    stopWaiting();
+    region.timer = setTimeout(() => flush(current, region), delay);
+  }
+
+  const timeout = setTimeout(() => {
+    stopWaiting();
+    flush(current, region);
+  }, MENU_CLOSE_TIMEOUT_MS);
+
+  function stopWaiting() {
+    document.removeEventListener("focusin", onFocusIn);
+    clearTimeout(timeout);
+    region.stopWaiting = null;
+  }
+
+  document.addEventListener("focusin", onFocusIn);
+  region.stopWaiting = stopWaiting;
+}
+
+function getIsInMenu(target: EventTarget | null) {
+  return target instanceof Element && target.closest("[role=menu]") !== null;
 }
 
 function flush(current: Announcer, region: LiveRegion) {
