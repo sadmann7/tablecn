@@ -31,11 +31,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: [
-        "**/record-data-table-launch.spec.ts",
-        "**/a11y.spec.ts",
-        "**/voiceover.spec.ts",
-      ],
+      testIgnore: ["**/record-data-table-launch.spec.ts", "**/a11y.spec.ts"],
       use: { ...devices["Desktop Chrome"] },
     },
     {
