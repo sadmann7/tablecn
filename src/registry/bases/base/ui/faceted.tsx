@@ -613,8 +613,6 @@ function FacetedCommandItem({
       )}
       onSelect={onSelect}
       {...props}
-      // The shadcn CLI rewrites a literal asChild into render for Base UI
-      // installs, and cmdk's item doesn't take render.
       {...{ asChild: true }}
     >
       {/* cmdk marks the highlighted item with aria-selected, so the option is an inner element. */}
