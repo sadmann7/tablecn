@@ -50,7 +50,7 @@
     "ui/direction.tsx": "0ba8aa6fc8a6",
     "ui/drawer.tsx": "d61fa6ef2314",
     "ui/dropdown-menu.tsx": "848465d67ace",
-    "ui/faceted.tsx": "e904b0e2899c",
+    "ui/faceted.tsx": "5db56518af55",
     "ui/form.tsx": "radix-only",
     "ui/fps.tsx": "radix-only",
     "ui/hover-card.tsx": "base-only",
