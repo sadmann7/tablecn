@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import * as fc from "fast-check";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ActionBarTooltipItem } from "@/components/action-bar-tooltip-item";
 import { DocsLink } from "@/components/layouts/docs-link";
@@ -131,36 +130,29 @@ describe("SkipNav", () => {
 });
 
 describe("DocsLink", () => {
-  it("points at the default base's docs page for the current demo", () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(
-          null,
-          "bases",
-          "data-grid",
-          "data-grid-doom",
-          "data-grid-multiplayer",
-          "data-grid-rapid",
-          "data-table-launch",
-        ),
-        (segment) => {
-          navigation.segment = segment;
-          const { unmount } = render(<DocsLink />);
-          const component = segment?.startsWith("data-grid")
-            ? "data-grid"
-            : "data-table";
-
-          expect(
-            screen.getByRole("link", { name: "Docs" }).getAttribute("href"),
-          ).toBe(
-            `https://diceui.com/docs/components/${DEFAULT_BASE}/${component}`,
-          );
-          unmount();
-        },
-      ),
-      { numRuns: 20 },
-    );
+  afterEach(() => {
+    navigation.segment = null;
   });
+
+  it.each([
+    [null, "data-table"],
+    ["bases", "data-table"],
+    ["data-table-launch", "data-table"],
+    ["data-grid", "data-grid"],
+    ["data-grid-doom", "data-grid"],
+    ["data-grid-multiplayer", "data-grid"],
+    ["data-grid-rapid", "data-grid"],
+  ])(
+    "points the %s page at the default base's %s docs",
+    (segment, component) => {
+      navigation.segment = segment;
+      render(<DocsLink />);
+
+      expect(
+        screen.getByRole("link", { name: "Docs" }).getAttribute("href"),
+      ).toBe(`https://diceui.com/docs/components/${DEFAULT_BASE}/${component}`);
+    },
+  );
 });
 
 function getZIndex(element: HTMLElement, variant: string) {

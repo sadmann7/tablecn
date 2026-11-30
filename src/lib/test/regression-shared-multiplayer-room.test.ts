@@ -84,6 +84,9 @@ describe("SkaterRoom", () => {
     expect(room.rows.map((row) => row.id)).toEqual(
       seeds.slice(0, 4).map((row) => row.id),
     );
+    expect(room.broadcasts.map((message) => JSON.parse(message))).toEqual([
+      { type: "rows-add", rows: [seeds[3]], userId: "user-1" },
+    ]);
   });
 });
 
