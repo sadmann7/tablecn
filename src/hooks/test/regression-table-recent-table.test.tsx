@@ -74,14 +74,14 @@ describe("DataTable (radix)", () => {
   });
 
   it("formats the selected row counts for the locale", () => {
-    const { table } = renderTable({ rows: createTasks(1234) });
+    const { table } = renderTable({ rows: createTasks(12345) });
 
     act(() => table.toggleAllRowsSelected(true));
 
     expect(
       screen.getByText(/rows selected/, { selector: "div" }).textContent,
     ).toBe(
-      `${(1234).toLocaleString()} rows selected (${(1224).toLocaleString()} not shown).`,
+      `${(12345).toLocaleString()} rows selected (${(12335).toLocaleString()} not shown).`,
     );
   });
 

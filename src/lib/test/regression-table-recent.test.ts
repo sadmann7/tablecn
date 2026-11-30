@@ -1,7 +1,7 @@
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import { act, renderHook } from "@testing-library/react";
 import * as fc from "fast-check";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FilterOperator } from "@/lib/data-table-types";
 
@@ -14,17 +14,34 @@ interface Task {
   title: string;
 }
 
+const initialTimeZone = process.env.TZ;
+
+afterEach(() => {
+  if (initialTimeZone === undefined) delete process.env.TZ;
+  else process.env.TZ = initialTimeZone;
+});
+
 describe("matchesFilter on dates", () => {
-  it("matches every time of a calendar day and nothing outside it", () => {
+  it("matches every time of a calendar day and nothing outside it in any time zone", () => {
     fc.assert(
       fc.property(
+        fc.constantFrom(
+          "America/New_York",
+          "Australia/Adelaide",
+          "Pacific/Auckland",
+          "UTC",
+        ),
         fc.date({
           min: new Date(2000, 0, 1),
           max: new Date(2040, 0, 1),
           noInvalidDate: true,
         }),
         fc.constantFrom("number", "date", "iso"),
-        (date, form) => {
+        (timeZone, date, form) => {
+          process.env.TZ = timeZone;
+          expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
+            timeZone,
+          );
           const cell =
             form === "number"
               ? date.getTime()

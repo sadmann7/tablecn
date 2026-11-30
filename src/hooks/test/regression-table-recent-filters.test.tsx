@@ -80,14 +80,14 @@ describe("DataTableSliderFilter (radix)", () => {
   it("reads a range from the URL as numbers", () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 1, max: 999 }),
-        fc.integer({ min: 1, max: 999 }),
+        fc.integer({ min: 1000, max: 99_999 }),
+        fc.integer({ min: 1000, max: 99_999 }),
         (first, second) => {
           const [start, end] =
             first <= second ? [first, second] : [second, first];
           try {
             renderRadixToolbar({
-              columns: getColumns({ min: 0, max: 1000 }),
+              columns: getColumns({ min: 0, max: 100_000 }),
               search: `?hours=${start},${end}`,
             });
             const trigger = screen.getByRole("button", { name: /^Hours/ });

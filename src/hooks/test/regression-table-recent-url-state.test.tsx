@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 describe("useDataTable URL state", () => {
-  it("keeps the same filters when the URL changes only the page", () => {
+  it("keeps the same filters when navigating to another page", () => {
     const { result, navigate } = renderDataTable("?title=fix");
     const filters = result.current.table.state.columnFilters;
 
