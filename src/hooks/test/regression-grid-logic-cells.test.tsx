@@ -1,6 +1,12 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
@@ -72,6 +78,7 @@ describe("DataGrid regressions", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    document.body.innerHTML = "";
   });
 
   it("toggles a boolean cell once per Enter", () => {
@@ -129,16 +136,18 @@ describe("DataGrid regressions", () => {
   });
 
   it("selects the clicked row's checkbox while a filter hides earlier rows", () => {
-    const [nameColumn, ...otherColumns] = columns;
     const { container, table } = renderDataGrid({
       columns: [
         getDataGridSelectColumn<Skater>(),
         {
-          ...nameColumn,
+          id: "name",
+          accessorKey: "name",
+          header: "Name",
+          meta: { variant: "text" },
           filterFn: (row, columnId, filterValue: string) =>
             String(row.getValue(columnId)).includes(filterValue),
         },
-        ...otherColumns,
+        ...columns.slice(1),
       ],
       initialState: { columnFilters: [{ id: "name", value: "Nyjah" }] },
     });
@@ -173,14 +182,15 @@ describe("DataGrid regressions", () => {
     await act(async () => {
       grid.scrollTop = 36 * 300;
       grid.dispatchEvent(new Event("scroll"));
-      await new Promise((resolve) => setTimeout(resolve, 50));
     });
 
-    const lastCell = container.querySelector(
-      '[data-slot="data-grid-cell"][data-row-id="300"][data-column-id="name"]',
-    );
-    expect(lastCell).not.toBeNull();
-    expect(document.activeElement).toBe(lastCell);
+    await waitFor(() => {
+      const lastCell = container.querySelector(
+        '[data-slot="data-grid-cell"][data-row-id="300"][data-column-id="name"]',
+      );
+      expect(lastCell).not.toBeNull();
+      expect(document.activeElement).toBe(lastCell);
+    });
   });
 
   it("moves keyboard focus from an action bar to the next row after deleting rows", () => {
@@ -197,7 +207,6 @@ describe("DataGrid regressions", () => {
     });
 
     expect(document.activeElement).toBe(getCell("3", "name"));
-    actionBarButton.remove();
   });
 });
 

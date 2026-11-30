@@ -4,6 +4,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
+import type { DataGridColumnMeta } from "@/lib/data-grid-types";
 
 import {
   formatDateToString,
@@ -42,6 +43,13 @@ describe("parseTsv", () => {
       }),
     );
   });
+
+  it("parses Windows line endings between quoted rows", () => {
+    expect(parseTsv('"a"\tb\r\nc\t"d\r\ne"\r\n', 2)).toEqual([
+      ["a", "b"],
+      ["c", "d\r\ne"],
+    ]);
+  });
 });
 
 describe("getEmptyCellValue", () => {
@@ -55,7 +63,9 @@ describe("getEmptyCellValue", () => {
     ["text", ""],
     ["url", ""],
   ] as const)("clears a %s cell to %j", (variant, emptyValue) => {
-    expect(getEmptyCellValue({ variant })).toEqual(emptyValue);
+    expect(getEmptyCellValue({ variant } as DataGridColumnMeta)).toEqual(
+      emptyValue,
+    );
   });
 });
 
@@ -63,7 +73,8 @@ describe("local dates", () => {
   const initialTimeZone = process.env.TZ;
 
   afterEach(() => {
-    process.env.TZ = initialTimeZone;
+    if (initialTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = initialTimeZone;
   });
 
   it("keeps the calendar day of a date string in every time zone", () => {
@@ -177,7 +188,7 @@ function createScrollTarget({
     getColumn: () => ({ getIsPinned: () => false }),
     getStartVisibleLeafColumns: () => [{ getSize: () => startPinnedWidth }],
     getEndVisibleLeafColumns: () => [{ getSize: () => endPinnedWidth }],
-  } as unknown as Table<DataGridFeatures, unknown>;
+  } as unknown as Table<DataGridFeatures, Record<string, unknown>>;
 
   return { container, targetCell, tableRef: { current: table } };
 }
