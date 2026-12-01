@@ -156,7 +156,7 @@ for (const base of GRID_BASES) {
               candidate !== document.activeElement &&
               candidate.tabIndex >= 0 &&
               !candidate.matches(":disabled") &&
-              // The add-row cell is the grid's own exit stop after Escape.
+              // The add-row cell is the grid's own exit stop.
               !candidate.closest("[data-slot=data-grid-add-row]"),
           )
           .map(
@@ -230,6 +230,38 @@ for (const base of GRID_BASES) {
         rowPhrase = (await readAllSpokenPhrases(page)).at(-1);
       }
       expect(rowPhrase).toMatch(/^row, .+, row index 201, not selected$/);
+    });
+
+    test("keeps focus on the cell and header on Escape", async ({ page }) => {
+      const grid = page.getByRole("grid");
+      const cell = grid.locator(
+        "[data-slot=data-grid-body] [role=row][aria-rowindex='3'] [role=gridcell][aria-colindex='3']",
+      );
+      await cell.click();
+      await expect(cell).toBeFocused();
+
+      await page.keyboard.press("Escape");
+      await expect(cell).toBeFocused();
+      await expect(cell).toHaveAttribute("data-focused", "");
+
+      await page.keyboard.press("ArrowDown");
+      await expect
+        .poll(() => focusedCellPosition(page))
+        .toEqual({ role: "gridcell", row: 4, col: 3 });
+
+      await page.keyboard.press("Enter");
+      await expect(grid.locator("[data-editing]")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(grid.locator("[data-editing]")).toHaveCount(0);
+      await expect
+        .poll(() => focusedCellPosition(page))
+        .toEqual({ role: "gridcell", row: 4, col: 3 });
+
+      const header = grid.getByRole("columnheader").nth(2).getByRole("button");
+      for (let row = 4; row > 1; row--) await page.keyboard.press("ArrowUp");
+      await expect(header).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(header).toBeFocused();
     });
 
     test("sorts from the header menu with the keyboard", async ({ page }) => {

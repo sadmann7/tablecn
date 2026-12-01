@@ -929,8 +929,7 @@ function useDataGrid<TData extends RowData>({
           break;
         }
         case "Escape":
-          dataGridRef.current?.focus();
-          break;
+          return true;
         case "Tab":
           if (shiftKey) {
             if (headerIndex === 0) {
@@ -1233,12 +1232,9 @@ function useDataGrid<TData extends RowData>({
           break;
         case "Escape":
           if (event.defaultPrevented) return;
-          event.preventDefault();
           if (hasCellRangeSelection || currentTable.getHasRowSelection()) {
+            event.preventDefault();
             currentTable.clearSelection();
-          } else {
-            blurCell();
-            dataGridRef.current?.focus();
           }
           return;
         case "Tab": {
@@ -1265,7 +1261,6 @@ function useDataGrid<TData extends RowData>({
     [
       dir,
       propsRef,
-      blurCell,
       getNavigableColumnIds,
       getIsDataColumnId,
       onRowsDelete,
