@@ -2,7 +2,6 @@
 
 import type { Column, ReactTable, RowData } from "@tanstack/react-table";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import { cn } from "cn";
 import * as React from "react";
 
@@ -148,7 +147,9 @@ function DataTableFilterMenuContent<TData extends RowData>({
       setOpen((open) => !open);
     }
 
-    return addEventListener(window, "keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled, open]);
 
   const columns = React.useMemo(

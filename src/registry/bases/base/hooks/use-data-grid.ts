@@ -1,10 +1,8 @@
 import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import { clamp } from "@base-ui/utils/clamp";
 import { EMPTY_ARRAY } from "@base-ui/utils/empty";
 import { useIsHydrated } from "@base-ui/utils/hydration";
-import { mergeCleanups } from "@base-ui/utils/mergeCleanups";
 import { ownerDocument, ownerWindow } from "@base-ui/utils/owner";
 import { platform } from "@base-ui/utils/platform";
 import { activeElement, contains, getTarget } from "@base-ui/utils/shadowDom";
@@ -1282,7 +1280,10 @@ function useDataGrid<TData extends RowData>({
     const dataGridElement = dataGridRef.current;
     if (!dataGridElement) return;
 
-    return addEventListener(dataGridElement, "keydown", onDataGridKeyDown);
+    dataGridElement.addEventListener("keydown", onDataGridKeyDown);
+
+    return () =>
+      dataGridElement.removeEventListener("keydown", onDataGridKeyDown);
   }, [onDataGridKeyDown]);
 
   React.useEffect(() => {
@@ -1368,12 +1369,9 @@ function useDataGrid<TData extends RowData>({
       }
     }
 
-    return addEventListener(
-      ownerWindow(dataGridRef.current),
-      "keydown",
-      onGlobalKeyDown,
-      true,
-    );
+    const win = ownerWindow(dataGridRef.current);
+    win.addEventListener("keydown", onGlobalKeyDown, true);
+    return () => win.removeEventListener("keydown", onGlobalKeyDown, true);
   }, [onEscapeKeyDownRef]);
 
   React.useEffect(() => {
@@ -1463,11 +1461,15 @@ function useDataGrid<TData extends RowData>({
       focusCell(firstVisibleRowId, firstColumnId);
     }
 
-    return mergeCleanups(
-      addEventListener(container, "pointerdown", onPointerDown),
-      addEventListener(container, "pointerup", onPointerUp),
-      addEventListener(container, "focus", onFocus),
-    );
+    container.addEventListener("pointerdown", onPointerDown);
+    container.addEventListener("pointerup", onPointerUp);
+    container.addEventListener("focus", onFocus);
+
+    return () => {
+      container.removeEventListener("pointerdown", onPointerDown);
+      container.removeEventListener("pointerup", onPointerUp);
+      container.removeEventListener("focus", onFocus);
+    };
   }, [
     getNavigableColumnIds,
     focusCell,
@@ -1489,11 +1491,9 @@ function useDataGrid<TData extends RowData>({
       tableRef.current?.setFocusedHeaderColumnId(columnId);
     }
 
-    return addEventListener(
-      ownerDocument(dataGridRef.current),
-      "focusin",
-      onFocusIn,
-    );
+    const doc = ownerDocument(dataGridRef.current);
+    doc.addEventListener("focusin", onFocusIn);
+    return () => doc.removeEventListener("focusin", onFocusIn);
   }, []);
 
   React.useEffect(() => {
@@ -1517,10 +1517,12 @@ function useDataGrid<TData extends RowData>({
       });
     }
 
-    return mergeCleanups(
-      addEventListener(container, "focusout", onFocusOut),
-      () => cancelAnimationFrame(rafId),
-    );
+    container.addEventListener("focusout", onFocusOut);
+
+    return () => {
+      container.removeEventListener("focusout", onFocusOut);
+      cancelAnimationFrame(rafId);
+    };
   }, [getFocusedCell, focusCellElement]);
 
   React.useEffect(() => {
@@ -1805,11 +1807,9 @@ function useDataGrid<TData extends RowData>({
       }
     }
 
-    return addEventListener(
-      ownerDocument(dataGridRef.current),
-      "mousedown",
-      onOutsideClick,
-    );
+    const doc = ownerDocument(dataGridRef.current);
+    doc.addEventListener("mousedown", onOutsideClick);
+    return () => doc.removeEventListener("mousedown", onOutsideClick);
   }, [blurCell]);
 
   React.useEffect(() => {

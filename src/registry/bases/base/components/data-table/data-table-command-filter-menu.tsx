@@ -1,6 +1,5 @@
 "use client";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import {
   type Column,
   type ReactTable,
@@ -156,7 +155,9 @@ function DataTableCommandFilterMenuContent<TData extends RowData>({
       setOpen((open) => !open);
     }
 
-    return addEventListener(window, "keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled, open]);
 
   const columns = React.useMemo(

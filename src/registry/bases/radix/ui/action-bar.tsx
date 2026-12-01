@@ -1,6 +1,5 @@
 "use client";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import { useIsHydrated } from "@base-ui/utils/hydration";
 import { ownerDocument } from "@base-ui/utils/owner";
 import { activeElement } from "@base-ui/utils/shadowDom";
@@ -173,7 +172,9 @@ function ActionBar(props: ActionBarProps) {
       }
     }
 
-    return addEventListener(doc, "keydown", onKeyDown);
+    doc.addEventListener("keydown", onKeyDown);
+
+    return () => doc.removeEventListener("keydown", onKeyDown);
   }, [open, propsRef]);
 
   const contextValue = React.useMemo<ActionBarContextValue>(

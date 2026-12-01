@@ -2,7 +2,6 @@
 
 import type { KeyboardEvent as KeyboardEventPrimitive } from "react-aria-components";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import {
   fromDateToLocal,
   getLocalTimeZone,
@@ -157,7 +156,9 @@ function DataTableCommandFilterMenuContent<TData extends RowData>({
       onOpenChange(!open);
     }
 
-    return addEventListener(window, "keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled, open]);
 
   const columns = React.useMemo(

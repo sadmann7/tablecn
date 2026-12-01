@@ -2,7 +2,6 @@
 
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import {
   type Column,
   type ColumnFilter,
@@ -209,7 +208,9 @@ function DataGridFilterMenuContent<TData extends RowData>({
       }
     }
 
-    return addEventListener(window, "keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const isDraggingRef = React.useRef(false);

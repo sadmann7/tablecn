@@ -1,6 +1,5 @@
 "use client";
 
-import { addEventListener } from "@base-ui/utils/addEventListener";
 import {
   type ColumnSort,
   type ReactTable,
@@ -174,7 +173,9 @@ function DataTableSortMenuContent<TData extends RowData>({
       }
     }
 
-    return addEventListener(window, "keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled, open]);
 
   const onTriggerKeyDown = React.useCallback(
