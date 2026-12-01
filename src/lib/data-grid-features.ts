@@ -668,9 +668,9 @@ function moveColumn(column: DataGridColumnInstance, step: number) {
   );
 }
 
-const DEFAULT_BATCH_UPDATE_DELAY = 500;
+const DEFAULT_BATCH_UPDATE_DELAY_MS = 500;
 const DEFAULT_MAX_HISTORY = 100;
-const HISTORY_MERGE_DELAY = 300;
+const HISTORY_MERGE_DELAY_MS = 300;
 
 interface IndexedRow {
   row: RowData;
@@ -1210,7 +1210,7 @@ function pushHistory(
     !store.isHistorySealed &&
     getIsCellsOnly(last) &&
     getIsCellsOnly(entry) &&
-    (entry.timestamp - last.timestamp < HISTORY_MERGE_DELAY ||
+    (entry.timestamp - last.timestamp < HISTORY_MERGE_DELAY_MS ||
       (entry.editingCellKey !== undefined &&
         entry.editingCellKey === last.editingCellKey)) &&
     entry.changes.every((change) =>
@@ -1556,7 +1556,7 @@ function updateCells(
     }
     store.commitTimer ??= setTimeout(
       () => commitCellUpdates(table, store),
-      table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY,
+      table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY_MS,
     );
     return;
   }
@@ -2072,6 +2072,7 @@ async function pasteCells(
     if (target.rowIndex === -1 || target.columnIndex === -1) return;
 
     const rowCount = table.getRowModel().rows.length;
+    let addedRowCount = 0;
     const rowsNeeded = target.rowIndex + target.values.length - rowCount;
 
     if (rowsNeeded > 0 && createRow) {
@@ -2086,7 +2087,8 @@ async function pasteCells(
           if (row) newRows.push(row);
         }
         runWithReason(table, "paste", () => table.addRows(newRows));
-        await waitForRowCount(table, rowCount + newRows.length);
+        addedRowCount = newRows.length;
+        await waitForRowCount(table, rowCount + addedRowCount);
       }
     }
 
@@ -2164,6 +2166,7 @@ async function pasteCells(
           skippedCount > 0
             ? `${pluralizeCells(updates.length)} pasted, ${skippedCount} skipped`
             : `${pluralizeCells(updates.length)} pasted`,
+        paste: { cellCount: updates.length, addedRowCount, skippedCount },
       });
     } else if (skippedCount > 0) {
       notify?.({

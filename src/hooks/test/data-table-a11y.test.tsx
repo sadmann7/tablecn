@@ -1,7 +1,8 @@
+import { virtual } from "@guidepup/virtual-screen-reader";
 import { createColumnHelper } from "@tanstack/react-table";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
@@ -11,6 +12,11 @@ import { getDataTableSelectColumn as getAriaSelectColumn } from "@/registry/base
 import { DataTableSkeleton as AriaDataTableSkeleton } from "@/registry/bases/aria/components/data-table/data-table-skeleton";
 import { DataTableToolbar as AriaDataTableToolbar } from "@/registry/bases/aria/components/data-table/data-table-toolbar";
 import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/use-data-table";
+import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
+import { getDataTableSelectColumn as getBaseSelectColumn } from "@/registry/bases/base/components/data-table/data-table-select-column";
+import { DataTableSkeleton as BaseDataTableSkeleton } from "@/registry/bases/base/components/data-table/data-table-skeleton";
+import { DataTableToolbar as BaseDataTableToolbar } from "@/registry/bases/base/components/data-table/data-table-toolbar";
+import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableSelectColumn as getRadixSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { DataTableSkeleton as RadixDataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
@@ -18,6 +24,9 @@ import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radi
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/base/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
@@ -44,6 +53,18 @@ const bases = [
     exposesMenuSeparator: false,
   },
   {
+    name: "base",
+    DataTable: BaseDataTable,
+    DataTableSkeleton: BaseDataTableSkeleton,
+    DataTableToolbar: BaseDataTableToolbar,
+    useDataTable: useBaseDataTable,
+    getDataTableSelectColumn: getBaseSelectColumn,
+    tableRole: "table",
+    pageSizeSelect: { role: "combobox", name: "Rows per page" },
+    filterPopoverName: "Status filter",
+    exposesMenuSeparator: false,
+  },
+  {
     name: "aria",
     DataTable: AriaDataTable,
     DataTableSkeleton: AriaDataTableSkeleton,
@@ -64,6 +85,11 @@ const bases = [
 type Base = (typeof bases)[number];
 
 describe.each(bases)("DataTable accessibility ($name)", (ui) => {
+  afterEach(async () => {
+    vi.useRealTimers();
+    await virtual.stop();
+  });
+
   it("names the table element", () => {
     const { container } = renderTable(ui);
 
@@ -116,18 +142,93 @@ describe.each(bases)("DataTable accessibility ($name)", (ui) => {
 
     const statuses = screen.getAllByRole("status");
     expect(statuses.map((status) => status.textContent)).toEqual([
+      "30 results, page 1 of 3",
       "0 rows selected.",
-      "Page 1 of 3",
     ]);
 
+    vi.useFakeTimers();
     act(() => {
       table.toggleAllPageRowsSelected(true);
       table.nextPage();
     });
+    settleResultStatus();
     expect(statuses.map((status) => status.textContent)).toEqual([
+      "30 results, page 2 of 3",
       "10 rows selected (10 not shown).",
-      "Page 2 of 3",
     ]);
+  });
+
+  it("reads the selection count once when the first row is checked", async () => {
+    renderTable(ui);
+    await virtual.start({ container: document.body });
+    await virtual.clearSpokenPhraseLog();
+
+    const [firstRowCheckbox] = screen.getAllByRole("checkbox", {
+      name: /^Select row/,
+    });
+    if (!firstRowCheckbox) throw new Error("No row checkbox rendered");
+    fireEvent.click(firstRowCheckbox);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    const log = await virtual.spokenPhraseLog();
+    expect(log.filter((phrase) => phrase.startsWith("polite: "))).toEqual([
+      "polite: 1 row selected.",
+    ]);
+  });
+
+  it("reads the result count once a client filter settles", () => {
+    const { table } = renderTable(ui);
+    vi.useFakeTimers();
+
+    expect(getResultStatus()).toBe("30 results, page 1 of 3");
+
+    act(() => table.setColumnFilters([{ id: "status", value: ["todo"] }]));
+    act(() => table.setColumnFilters([{ id: "status", value: ["done"] }]));
+    expect(getResultStatus()).toBe("30 results, page 1 of 3");
+    settleResultStatus();
+    expect(getResultStatus()).toBe("15 results, page 1 of 2");
+
+    act(() => table.setColumnFilters([{ id: "status", value: ["archived"] }]));
+    settleResultStatus();
+    expect(getResultStatus()).toBe("No results");
+  });
+
+  it("reads the server result count once new data arrives", () => {
+    const { table, rerender } = renderServerTable(ui, data.slice(0, 10), 3);
+    vi.useFakeTimers();
+
+    expect(getResultStatus()).toBe("Page 1 of 3");
+
+    act(() => table.setColumnFilters([{ id: "status", value: ["done"] }]));
+    settleResultStatus();
+    expect(getResultStatus()).toBe("Page 1 of 3");
+
+    rerender(data.slice(0, 1), 1);
+    settleResultStatus();
+    expect(getResultStatus()).toBe("1 result");
+
+    rerender([], 0);
+    settleResultStatus();
+    expect(getResultStatus()).toBe("No results");
+  });
+
+  it("reads only the page when the server doesn't know the page count", () => {
+    const { rerender } = renderServerTable(ui, data.slice(0, 10), -1);
+    vi.useFakeTimers();
+
+    expect(getResultStatus()).toBe("Page 1");
+
+    rerender([], -1);
+    settleResultStatus();
+    expect(getResultStatus()).toBe("No results");
+  });
+
+  it("keeps a known row count when the page count is unknown", () => {
+    renderServerTable(ui, data.slice(0, 10), -1, 120);
+
+    expect(getResultStatus()).toBe("120 results, page 1");
   });
 
   it("keeps the filter clear icon out of the trigger's focus and accessibility tree", () => {
@@ -204,6 +305,64 @@ function renderTable(ui: Base, search = "") {
   if (!table) throw new Error("Table did not render");
 
   return { ...view, table };
+}
+
+function renderServerTable(
+  ui: Base,
+  rows: Task[],
+  pageCount: number,
+  rowCount?: number,
+) {
+  const { DataTable, useDataTable } = ui;
+  const columns = getColumns(ui);
+  const tableRef: {
+    current?: ReturnType<typeof useRadixDataTable<Task>>["table"];
+  } = {};
+
+  function Harness(props: { rows: Task[]; pageCount: number }) {
+    const { table } = useDataTable<Task>({
+      config,
+      data: props.rows,
+      pageCount: props.pageCount,
+      rowCount,
+      columns,
+      getRowId: (row) => row.id,
+    });
+    tableRef.current = table;
+
+    return <DataTable aria-label="Tasks" table={table} />;
+  }
+
+  function renderHarness(nextRows: Task[], nextPageCount: number) {
+    return (
+      <NuqsTestingAdapter hasMemory>
+        <Harness rows={nextRows} pageCount={nextPageCount} />
+      </NuqsTestingAdapter>
+    );
+  }
+
+  const view = render(renderHarness(rows, pageCount));
+
+  const table = tableRef.current;
+  if (!table) throw new Error("Table did not render");
+
+  return {
+    table,
+    rerender: (nextRows: Task[], nextPageCount: number) =>
+      view.rerender(renderHarness(nextRows, nextPageCount)),
+  };
+}
+
+function getResultStatus() {
+  return screen
+    .getAllByRole("status")
+    .find((status) => !/selected/.test(status.textContent ?? ""))?.textContent;
+}
+
+function settleResultStatus() {
+  act(() => {
+    vi.advanceTimersByTime(500);
+  });
 }
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();

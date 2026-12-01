@@ -600,7 +600,7 @@ function FacetedCommandItem({
       )}
       onSelect={onSelect}
       {...props}
-      asChild
+      {...{ asChild: true }}
     >
       {/* cmdk marks the highlighted item with aria-selected, so the option is an inner element. */}
       <div role="none" aria-disabled={disabled || undefined}>
