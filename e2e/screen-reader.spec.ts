@@ -58,6 +58,8 @@ test.describe("data grid", () => {
       page.locator("[role=grid] [role=gridcell][aria-colindex]").first(),
     ).toBeVisible({ timeout: 60_000 });
     await screenReader.navigateToWebContent();
+    // The setup's clicks and keys land on a grid cell, so a click outside resets its focus.
+    await page.mouse.click(1, 1);
   });
 
   test("speaks a sort and a row selection once each", async ({
