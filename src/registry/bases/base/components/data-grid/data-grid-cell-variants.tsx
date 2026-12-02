@@ -439,6 +439,9 @@ export function BooleanCell<TData extends RowData>(
   const control =
     getColumnVariantOptions(cell.column, "boolean")?.control ?? "checkbox";
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const mouseDownStateRef = React.useRef<
+    "focused" | "unfocused" | "dragged" | null
+  >(null);
 
   const onCheckedChange = React.useCallback(
     (checked: boolean) => {
@@ -463,13 +466,40 @@ export function BooleanCell<TData extends RowData>(
     [isFocused, value, onCheckedChange, readOnly],
   );
 
+  const onWrapperMouseDown = React.useCallback(
+    (event: React.MouseEvent) => {
+      if (event.button !== 0) return;
+      mouseDownStateRef.current =
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        isFocused &&
+        !cell.table.getHasCellRangeSelection() &&
+        !cell.table.getHasRowSelection()
+          ? "focused"
+          : "unfocused";
+    },
+    [cell, isFocused],
+  );
+
+  const onWrapperMouseLeave = React.useCallback(() => {
+    if (
+      mouseDownStateRef.current === "focused" &&
+      cell.table.getCellDragAnchor()
+    ) {
+      mouseDownStateRef.current = "dragged";
+    }
+  }, [cell]);
+
   const onWrapperClick = React.useCallback(
     (event: React.MouseEvent) => {
-      if (isFocused && !readOnly) {
-        event.preventDefault();
-        event.stopPropagation();
-        onCheckedChange(!value);
-      }
+      const mouseDownState = mouseDownStateRef.current;
+      mouseDownStateRef.current = null;
+      if (readOnly || mouseDownState === "unfocused") return;
+      if (mouseDownState === null && !isFocused) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (mouseDownState !== "dragged") onCheckedChange(!value);
     },
     [isFocused, value, onCheckedChange, readOnly],
   );
@@ -482,7 +512,10 @@ export function BooleanCell<TData extends RowData>(
     (event: React.MouseEvent<HTMLElement>) => {
       event.stopPropagation();
       event.preventDefault();
+      mouseDownStateRef.current = null;
+      cell.table.clearRowSelection();
       cell.table.setFocusedCell(cell.row.id, cell.column.id);
+      cell.table.setEditingCell(null);
       containerRef.current?.focus();
     },
     [cell],
@@ -500,6 +533,8 @@ export function BooleanCell<TData extends RowData>(
       {...props}
       ref={containerRef}
       isEditing={false}
+      onMouseDown={onWrapperMouseDown}
+      onMouseLeave={onWrapperMouseLeave}
       onClick={onWrapperClick}
       onKeyDown={onWrapperKeyDown}
       className="flex size-full justify-center"
