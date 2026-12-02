@@ -439,7 +439,9 @@ export function BooleanCell<TData extends RowData>(
   const control =
     getColumnVariantOptions(cell.column, "boolean")?.control ?? "checkbox";
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const wasFocusedOnMouseDownRef = React.useRef<boolean | null>(null);
+  const mouseDownStateRef = React.useRef<
+    "focused" | "unfocused" | "dragged" | null
+  >(null);
 
   const onCheckedChange = React.useCallback(
     (checked: boolean) => {
@@ -467,31 +469,37 @@ export function BooleanCell<TData extends RowData>(
   const onWrapperMouseDown = React.useCallback(
     (event: React.MouseEvent) => {
       if (event.button !== 0) return;
-      wasFocusedOnMouseDownRef.current =
+      mouseDownStateRef.current =
         !event.ctrlKey &&
         !event.metaKey &&
         !event.shiftKey &&
         isFocused &&
         !cell.table.getHasCellRangeSelection() &&
-        !cell.table.getHasRowSelection();
+        !cell.table.getHasRowSelection()
+          ? "focused"
+          : "unfocused";
     },
     [cell, isFocused],
   );
 
   const onWrapperMouseLeave = React.useCallback(() => {
-    if (cell.table.getCellDragAnchor()) {
-      wasFocusedOnMouseDownRef.current = false;
+    if (
+      mouseDownStateRef.current === "focused" &&
+      cell.table.getCellDragAnchor()
+    ) {
+      mouseDownStateRef.current = "dragged";
     }
   }, [cell]);
 
   const onWrapperClick = React.useCallback(
     (event: React.MouseEvent) => {
-      const wasFocused = wasFocusedOnMouseDownRef.current;
-      wasFocusedOnMouseDownRef.current = null;
-      if (!isFocused || readOnly) return;
+      const mouseDownState = mouseDownStateRef.current;
+      mouseDownStateRef.current = null;
+      if (readOnly || mouseDownState === "unfocused") return;
+      if (mouseDownState === null && !isFocused) return;
       event.preventDefault();
       event.stopPropagation();
-      if (wasFocused ?? true) onCheckedChange(!value);
+      if (mouseDownState !== "dragged") onCheckedChange(!value);
     },
     [isFocused, value, onCheckedChange, readOnly],
   );
@@ -504,6 +512,7 @@ export function BooleanCell<TData extends RowData>(
     (event: React.MouseEvent<HTMLButtonElement>) => {
       event.stopPropagation();
       event.preventDefault();
+      mouseDownStateRef.current = null;
       cell.table.clearRowSelection();
       cell.table.setFocusedCell(cell.row.id, cell.column.id);
       cell.table.setEditingCell(null);
