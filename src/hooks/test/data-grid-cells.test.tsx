@@ -499,6 +499,41 @@ describe("DataGrid cells", () => {
         getCheckbox(getCell("2", "isPro")).getAttribute("aria-checked"),
       ).toBe("true");
     });
+
+    it("focuses on the first wrapper click and toggles on the second", () => {
+      const { getCell, getValue } = renderDataGrid();
+      const nameCell = getCell("1", "name");
+      const boolCell = getCell("2", "isPro");
+
+      act(() => {
+        fireEvent.mouseDown(nameCell, { button: 0 });
+        fireEvent.mouseUp(nameCell, { button: 0 });
+        fireEvent.click(nameCell, { button: 0 });
+      });
+
+      act(() => {
+        fireEvent.mouseDown(boolCell, { button: 0 });
+      });
+
+      expect(nameCell.hasAttribute("data-focused")).toBe(false);
+      expect(boolCell.hasAttribute("data-focused")).toBe(true);
+      expect(getValue("2", "isPro")).toBe(false);
+
+      act(() => {
+        fireEvent.mouseUp(boolCell, { button: 0 });
+        fireEvent.click(boolCell, { button: 0 });
+      });
+
+      expect(getValue("2", "isPro")).toBe(false);
+
+      act(() => {
+        fireEvent.mouseDown(boolCell, { button: 0 });
+        fireEvent.mouseUp(boolCell, { button: 0 });
+        fireEvent.click(boolCell, { button: 0 });
+      });
+
+      expect(getValue("2", "isPro")).toBe(true);
+    });
   });
 
   describe("select", () => {

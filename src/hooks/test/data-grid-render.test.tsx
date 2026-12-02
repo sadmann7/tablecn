@@ -1414,6 +1414,40 @@ describe("DataGrid rendering", () => {
       ]),
     ).toEqual([["Trick", "descending"]]);
   });
+
+  it("moves DOM focus and data-focused on mousedown without leaving the previous cell focused", () => {
+    const { container, table } = renderDataGrid();
+    const firstCell = getCellWrapper(container, "1", "name");
+    const secondCell = getCellWrapper(container, "2", "trick");
+    if (!firstCell || !secondCell) throw new Error("Cells did not render");
+
+    act(() => {
+      fireEvent.mouseDown(firstCell, { button: 0 });
+      fireEvent.mouseUp(firstCell, { button: 0 });
+      fireEvent.click(firstCell, { button: 0 });
+    });
+
+    expect(firstCell.hasAttribute("data-focused")).toBe(true);
+    expect(document.activeElement).toBe(firstCell);
+
+    act(() => {
+      fireEvent.mouseDown(secondCell, { button: 0 });
+    });
+
+    expect(firstCell.hasAttribute("data-focused")).toBe(false);
+    expect(secondCell.hasAttribute("data-focused")).toBe(true);
+    expect(document.activeElement).toBe(secondCell);
+    expect(table.getEditingCell()).toBeNull();
+
+    act(() => {
+      fireEvent.mouseUp(secondCell, { button: 0 });
+      fireEvent.click(secondCell, { button: 0 });
+    });
+
+    expect(firstCell.hasAttribute("data-focused")).toBe(false);
+    expect(secondCell.hasAttribute("data-focused")).toBe(true);
+    expect(table.getEditingCell()).toBeNull();
+  });
 });
 
 function renderDataGrid(

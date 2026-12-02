@@ -439,6 +439,7 @@ export function BooleanCell<TData extends RowData>(
   const control =
     getColumnVariantOptions(cell.column, "boolean")?.control ?? "checkbox";
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const wasFocusedOnMouseDownRef = React.useRef<boolean | null>(null);
 
   const onCheckedChange = React.useCallback(
     (checked: boolean) => {
@@ -463,9 +464,31 @@ export function BooleanCell<TData extends RowData>(
     [isFocused, value, onCheckedChange, readOnly],
   );
 
+  const onWrapperMouseDown = React.useCallback(
+    (event: React.MouseEvent) => {
+      if (event.button === 2) return;
+      wasFocusedOnMouseDownRef.current =
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        isFocused &&
+        !cell.table.getHasCellRangeSelection() &&
+        !cell.table.getHasRowSelection();
+    },
+    [cell, isFocused],
+  );
+
+  const onWrapperMouseLeave = React.useCallback(() => {
+    if (cell.table.getCellDragAnchor()) {
+      wasFocusedOnMouseDownRef.current = false;
+    }
+  }, [cell]);
+
   const onWrapperClick = React.useCallback(
     (event: React.MouseEvent) => {
-      if (isFocused && !readOnly) {
+      const wasFocused = wasFocusedOnMouseDownRef.current;
+      wasFocusedOnMouseDownRef.current = null;
+      if ((wasFocused ?? isFocused) && !readOnly) {
         event.preventDefault();
         event.stopPropagation();
         onCheckedChange(!value);
@@ -482,7 +505,9 @@ export function BooleanCell<TData extends RowData>(
     (event: React.MouseEvent<HTMLElement>) => {
       event.stopPropagation();
       event.preventDefault();
+      cell.table.clearRowSelection();
       cell.table.setFocusedCell(cell.row.id, cell.column.id);
+      cell.table.setEditingCell(null);
       containerRef.current?.focus();
     },
     [cell],
@@ -500,6 +525,8 @@ export function BooleanCell<TData extends RowData>(
       {...props}
       ref={containerRef}
       isEditing={false}
+      onMouseDown={onWrapperMouseDown}
+      onMouseLeave={onWrapperMouseLeave}
       onClick={onWrapperClick}
       onKeyDown={onWrapperKeyDown}
       className="flex size-full justify-center"
