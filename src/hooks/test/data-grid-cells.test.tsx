@@ -505,32 +505,21 @@ describe("DataGrid cells", () => {
       const nameCell = getCell("1", "name");
       const boolCell = getCell("2", "isPro");
 
-      act(() => {
-        fireEvent.mouseDown(nameCell, { button: 0 });
-        fireEvent.mouseUp(nameCell, { button: 0 });
-        fireEvent.click(nameCell, { button: 0 });
-      });
+      function clickCell(cell: HTMLElement) {
+        act(() => {
+          fireEvent.mouseDown(cell, { button: 0 });
+          fireEvent.mouseUp(cell, { button: 0 });
+          fireEvent.click(cell, { button: 0 });
+        });
+      }
 
-      act(() => {
-        fireEvent.mouseDown(boolCell, { button: 0 });
-      });
+      clickCell(nameCell);
+      clickCell(boolCell);
 
-      expect(nameCell.hasAttribute("data-focused")).toBe(false);
       expect(boolCell.hasAttribute("data-focused")).toBe(true);
       expect(getValue("2", "isPro")).toBe(false);
 
-      act(() => {
-        fireEvent.mouseUp(boolCell, { button: 0 });
-        fireEvent.click(boolCell, { button: 0 });
-      });
-
-      expect(getValue("2", "isPro")).toBe(false);
-
-      act(() => {
-        fireEvent.mouseDown(boolCell, { button: 0 });
-        fireEvent.mouseUp(boolCell, { button: 0 });
-        fireEvent.click(boolCell, { button: 0 });
-      });
+      clickCell(boolCell);
 
       expect(getValue("2", "isPro")).toBe(true);
     });

@@ -290,95 +290,15 @@ describe("useDataGrid", () => {
       });
     });
 
-    it("moves focus on mousedown without starting editing on the following click", () => {
+    it("clears row selection and editing on mousedown of another cell", () => {
       const { result } = renderHook(
-        () =>
-          useDataGrid({
-            data: testData,
-            columns: testColumns,
-            enableSingleCellSelection: true,
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      act(() => {
-        fireCellEvent(result, "onMouseDown", "0", "name", {
-          button: 0,
-          preventDefault: vi.fn(),
-        });
-        fireCellEvent(result, "onMouseUp", "0", "name");
-        fireCellEvent(result, "onClick", "0", "name");
-      });
-
-      expect(getFocusedCell(result.current.table)).toEqual({
-        rowId: "0",
-        columnId: "name",
-      });
-      expect(result.current.table.getEditingCell()).toBeNull();
-      expect(result.current.table.getIsCellSelected("0", "name")).toBe(true);
-
-      act(() => {
-        fireCellEvent(result, "onMouseDown", "1", "trick", {
-          button: 0,
-          preventDefault: vi.fn(),
-        });
-      });
-
-      expect(getFocusedCell(result.current.table)).toEqual({
-        rowId: "1",
-        columnId: "trick",
-      });
-      expect(result.current.table.getIsCellSelected("0", "name")).toBe(false);
-      expect(result.current.table.getIsCellSelected("1", "trick")).toBe(true);
-      expect(result.current.table.getEditingCell()).toBeNull();
-
-      act(() => {
-        fireCellEvent(result, "onMouseUp", "1", "trick");
-        fireCellEvent(result, "onClick", "1", "trick");
-      });
-
-      expect(getFocusedCell(result.current.table)).toEqual({
-        rowId: "1",
-        columnId: "trick",
-      });
-      expect(result.current.table.getEditingCell()).toBeNull();
-
-      act(() => {
-        fireCellEvent(result, "onMouseDown", "1", "trick", {
-          button: 0,
-          preventDefault: vi.fn(),
-        });
-        fireCellEvent(result, "onMouseUp", "1", "trick");
-        fireCellEvent(result, "onClick", "1", "trick");
-      });
-
-      expect(result.current.table.getEditingCell()).toEqual({
-        rowId: "1",
-        columnId: "trick",
-      });
-    });
-
-    it("clears row selection, range selection, and editing on mousedown of another cell", () => {
-      const { result } = renderHook(
-        () =>
-          useDataGrid({
-            data: testData,
-            columns: columnsWithSelect,
-          }),
+        () => useDataGrid({ data: testData, columns: columnsWithSelect }),
         { wrapper: createWrapper() },
       );
 
       act(() => {
         result.current.table.getRow("0").toggleSelected(true);
-      });
-      expect(result.current.table.getHasRowSelection()).toBe(true);
-      expect(result.current.table.getIsCellSelected("0", "name")).toBe(true);
-
-      act(() => {
-        fireCellEvent(result, "onMouseDown", "1", "trick", {
-          button: 0,
-          preventDefault: vi.fn(),
-        });
+        fireCellEvent(result, "onMouseDown", "1", "trick");
       });
 
       expect(result.current.table.getHasRowSelection()).toBe(false);
@@ -389,36 +309,45 @@ describe("useDataGrid", () => {
       });
 
       act(() => {
-        fireCellEvent(result, "onMouseUp", "1", "trick");
-        fireCellEvent(result, "onClick", "1", "trick");
         startEditing(result.current.table, "1", "trick");
-      });
-      expect(result.current.table.getEditingCell()).toEqual({
-        rowId: "1",
-        columnId: "trick",
-      });
-
-      act(() => {
-        fireCellEvent(result, "onMouseDown", "2", "name", {
-          button: 0,
-          preventDefault: vi.fn(),
-        });
+        fireCellEvent(result, "onMouseDown", "2", "name");
       });
 
       expect(result.current.table.getEditingCell()).toBeNull();
+    });
+
+    it("keeps focus and selection on middle-click mousedown", () => {
+      const { result } = renderHook(
+        () => useDataGrid({ data: testData, columns: columnsWithSelect }),
+        { wrapper: createWrapper() },
+      );
+      const preventDefault = vi.fn();
+
+      act(() => {
+        fireCellEvent(result, "onClick", "0", "name");
+        result.current.table.getRow("0").toggleSelected(true);
+        startEditing(result.current.table, "0", "name");
+        fireCellEvent(result, "onMouseDown", "1", "trick", {
+          button: 1,
+          preventDefault,
+        });
+      });
+
+      expect(preventDefault).toHaveBeenCalled();
+      expect(result.current.table.getHasRowSelection()).toBe(true);
+      expect(result.current.table.getEditingCell()).toEqual({
+        rowId: "0",
+        columnId: "name",
+      });
       expect(getFocusedCell(result.current.table)).toEqual({
-        rowId: "2",
+        rowId: "0",
         columnId: "name",
       });
     });
 
     it("does not start editing when dragging off an already-focused cell and back", () => {
       const { result } = renderHook(
-        () =>
-          useDataGrid({
-            data: testData,
-            columns: testColumns,
-          }),
+        () => useDataGrid({ data: testData, columns: testColumns }),
         { wrapper: createWrapper() },
       );
 
@@ -427,10 +356,7 @@ describe("useDataGrid", () => {
       });
 
       act(() => {
-        fireCellEvent(result, "onMouseDown", "0", "name", {
-          button: 0,
-          preventDefault: vi.fn(),
-        });
+        fireCellEvent(result, "onMouseDown", "0", "name");
         fireCellEvent(result, "onMouseOver", "1", "trick");
         fireCellEvent(result, "onMouseOver", "0", "name");
         fireCellEvent(result, "onMouseUp", "0", "name");

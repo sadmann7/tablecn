@@ -466,7 +466,7 @@ export function BooleanCell<TData extends RowData>(
 
   const onWrapperMouseDown = React.useCallback(
     (event: React.MouseEvent) => {
-      if (event.button === 2) return;
+      if (event.button !== 0) return;
       wasFocusedOnMouseDownRef.current =
         !event.ctrlKey &&
         !event.metaKey &&

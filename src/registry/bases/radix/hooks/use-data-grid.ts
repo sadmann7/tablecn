@@ -457,6 +457,7 @@ function useDataGrid<TData extends RowData>({
       if (event.button === 2) return;
 
       event.preventDefault();
+      if (event.button !== 0) return;
 
       const currentTable = tableRef.current;
       if (!currentTable) return;
