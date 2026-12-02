@@ -505,14 +505,6 @@ describe("DataGrid cells", () => {
       const nameCell = getCell("1", "name");
       const boolCell = getCell("2", "isPro");
 
-      function clickCell(cell: HTMLElement) {
-        act(() => {
-          fireEvent.mouseDown(cell, { button: 0 });
-          fireEvent.mouseUp(cell, { button: 0 });
-          fireEvent.click(cell, { button: 0 });
-        });
-      }
-
       clickCell(nameCell);
       clickCell(boolCell);
 
@@ -522,6 +514,24 @@ describe("DataGrid cells", () => {
       clickCell(boolCell);
 
       expect(getValue("2", "isPro")).toBe(true);
+    });
+
+    it("neither toggles nor starts editing after a drag off and back", () => {
+      const { getCell, getValue, table } = renderDataGrid();
+      const boolCell = getCell("2", "isPro");
+      const wrapper = getCheckbox(boolCell).parentElement;
+      if (!wrapper) throw new Error("No boolean wrapper");
+
+      clickCell(boolCell);
+      act(() => {
+        fireEvent.mouseDown(boolCell, { button: 0 });
+        fireEvent.mouseLeave(wrapper);
+        fireEvent.mouseUp(boolCell, { button: 0 });
+        fireEvent.click(boolCell, { button: 0 });
+      });
+
+      expect(getValue("2", "isPro")).toBe(false);
+      expect(table.getEditingCell()).toBeNull();
     });
   });
 
@@ -1688,6 +1698,14 @@ function getTextarea() {
 
 async function wait(ms: number) {
   await act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+}
+
+function clickCell(cell: HTMLElement) {
+  act(() => {
+    fireEvent.mouseDown(cell, { button: 0 });
+    fireEvent.mouseUp(cell, { button: 0 });
+    fireEvent.click(cell, { button: 0 });
+  });
 }
 
 function getCheckbox(cell: HTMLElement) {

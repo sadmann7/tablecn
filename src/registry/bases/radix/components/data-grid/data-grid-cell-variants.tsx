@@ -488,11 +488,10 @@ export function BooleanCell<TData extends RowData>(
     (event: React.MouseEvent) => {
       const wasFocused = wasFocusedOnMouseDownRef.current;
       wasFocusedOnMouseDownRef.current = null;
-      if ((wasFocused ?? isFocused) && !readOnly) {
-        event.preventDefault();
-        event.stopPropagation();
-        onCheckedChange(!value);
-      }
+      if (!isFocused || readOnly) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (wasFocused ?? true) onCheckedChange(!value);
     },
     [isFocused, value, onCheckedChange, readOnly],
   );
