@@ -10,7 +10,9 @@ import { toggleVariants } from "@/registry/bases/radix/ui/toggle";
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
-    orientation?: "horizontal" | "vertical";
+    orientation?: React.ComponentProps<
+      typeof ToggleGroupPrimitive.Root
+    >["orientation"];
   }
 >({
   size: "default",
@@ -30,7 +32,6 @@ function ToggleGroup({
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
-    orientation?: "horizontal" | "vertical";
   }) {
   return (
     <ToggleGroupPrimitive.Root
