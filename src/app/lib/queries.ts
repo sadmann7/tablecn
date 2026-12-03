@@ -99,11 +99,13 @@ export async function getTasksAfter(
       .orderBy(order(tasks.createdAt), order(tasks.id))
       .limit(input.perPage + 1);
 
-    const total = await tx
-      .select({ count: count() })
-      .from(tasks)
-      .where(where)
-      .then((res) => res[0]?.count ?? 0);
+    const total = cursor
+      ? undefined
+      : await tx
+          .select({ count: count() })
+          .from(tasks)
+          .where(where)
+          .then((res) => res[0]?.count ?? 0);
 
     return { rows, total };
   });
