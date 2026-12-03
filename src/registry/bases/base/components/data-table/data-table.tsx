@@ -1,6 +1,7 @@
 "use client";
 
-import { contains } from "@base-ui/utils/shadowDom";
+import { ownerDocument } from "@base-ui/utils/owner";
+import { activeElement, contains } from "@base-ui/utils/shadowDom";
 import {
   type Cell,
   type ColumnPinningPosition,
@@ -594,8 +595,9 @@ function DataTableRowImpl<TData extends RowData>({
   React.useEffect(() => {
     const element = rowRef.current;
     if (!isFocusTarget || !element) return;
-    const active = document.activeElement;
-    if (active !== document.body && !element.parentElement?.contains(active)) {
+    const doc = ownerDocument(element);
+    const active = activeElement(doc);
+    if (active !== doc.body && !contains(element.parentElement, active)) {
       return;
     }
     element.focus();

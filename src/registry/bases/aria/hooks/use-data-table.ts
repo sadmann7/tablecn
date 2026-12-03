@@ -1,3 +1,6 @@
+import { EMPTY_ARRAY, NOOP } from "@base-ui/utils/empty";
+import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import {
   type ColumnFiltersState,
   functionalUpdate,
@@ -26,7 +29,6 @@ import type {
   JoinOperator,
 } from "@/lib/data-table-types";
 
-import { useIsomorphicLayoutEffect } from "@/hooks/use-isomorphic-layout-effect";
 import {
   applyColumnConfig,
   createConfigFromInputKey,
@@ -49,7 +51,6 @@ import {
 import { asFilterItems, getActiveFilters } from "@/lib/data-table-utils";
 
 const URL_UPDATE_DEBOUNCE_MS = 300;
-const EMPTY_ROWS: never[] = [];
 
 interface FiltersDraft {
   filters: ColumnFiltersState;
@@ -337,15 +338,12 @@ function useDataTable<TData extends RowData>({
     [pageIndex, query.page.size],
   );
 
-  const setQueryRef = React.useRef(setQuery);
-  useIsomorphicLayoutEffect(() => {
-    setQueryRef.current = setQuery;
-  });
+  const setQueryRef = useValueAsRef(setQuery);
 
   React.useEffect(() => {
     if (query.page.index === pageIndex) return;
     setQueryRef.current({ page: { index: pageIndex } });
-  }, [query.page.index, pageIndex]);
+  }, [query.page.index, pageIndex, setQueryRef]);
 
   const getNextPagination = useChainedUpdate(pagination);
 
@@ -442,7 +440,7 @@ function useDataTable<TData extends RowData>({
   const status = fetched ? fetched.status : statusProp;
   const error = fetched ? fetched.error : errorProp;
   const onRetry = fetched ? fetched.refetch : onRetryProp;
-  const rows = data ?? result?.rows ?? EMPTY_ROWS;
+  const rows = data ?? result?.rows ?? EMPTY_ARRAY;
 
   const table = useTable(
     {
@@ -484,7 +482,7 @@ function useDataTable<TData extends RowData>({
     query,
     status,
     error,
-    refetch: onRetry ?? noop,
+    refetch: onRetry ?? NOOP,
     loadMore: fetched?.loadMore,
   };
 }
@@ -615,19 +613,11 @@ function useFetcher<TData>(
     fetchReducer<TData>,
     INITIAL_FETCH_STATE,
   );
-  const fetcherRef = React.useRef(fetcher);
-  const queryRef = React.useRef(query);
-  const stateRef = React.useRef(state);
+  const fetcherRef = useValueAsRef(fetcher);
   const requestIdRef = React.useRef(0);
   const moreRequestRef = React.useRef<LoadMoreRequest | null>(null);
   const isEnabled = fetcher !== undefined;
   const { attempt } = state;
-
-  useIsomorphicLayoutEffect(() => {
-    fetcherRef.current = fetcher;
-    queryRef.current = query;
-    stateRef.current = state;
-  });
 
   React.useEffect(() => {
     const fetchRows = fetcherRef.current;
@@ -657,14 +647,14 @@ function useFetcher<TData>(
       moreRequestRef.current?.controller.abort();
       moreRequestRef.current = null;
     };
-  }, [isEnabled, query, attempt]);
+  }, [isEnabled, query, attempt, fetcherRef]);
 
-  const refetch = React.useCallback(() => dispatch({ type: "retry" }), []);
+  const refetch = useStableCallback(() => dispatch({ type: "retry" }));
 
-  const loadMore = React.useCallback(() => {
-    const fetchRows = fetcherRef.current;
-    const { request, result } = stateRef.current;
-    const nextCursor = getIsSettled(stateRef.current, queryRef.current)
+  const loadMore = useStableCallback(() => {
+    const fetchRows = fetcher;
+    const { request, result } = state;
+    const nextCursor = getIsSettled(state, query)
       ? result?.nextCursor
       : undefined;
     if (!fetchRows || !request || !result || !nextCursor) return;
@@ -706,7 +696,7 @@ function useFetcher<TData>(
         dispatch({ type: "loadMoreFail", request, error });
       },
     );
-  }, []);
+  });
 
   const isSettled = getIsSettled(state, query);
   const moreStatus: DataLoadMoreStatus =
@@ -876,8 +866,6 @@ function mergeQuery(
     },
   };
 }
-
-function noop() {}
 
 function subscribeToHistory(onChange: () => void) {
   window.addEventListener("popstate", onChange);

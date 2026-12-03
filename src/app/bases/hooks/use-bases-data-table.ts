@@ -1,3 +1,5 @@
+import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { useTimeout } from "@base-ui/utils/useTimeout";
 import { useQueryStates } from "nuqs";
 import * as React from "react";
 import { toast } from "sonner";
@@ -27,10 +29,15 @@ export function useBasesDataTable() {
     toast.success(`Deleted ${task.code}`);
   }, []);
 
-  const onRetry = React.useCallback(() => {
+  const retryTimeout = useTimeout();
+
+  const onRetry = useStableCallback(() => {
     void setControls({ dataStatus: "loading" });
-    setTimeout(() => void setControls({ dataStatus: "idle" }), RETRY_DELAY_MS);
-  }, [setControls]);
+    retryTimeout.start(
+      RETRY_DELAY_MS,
+      () => void setControls({ dataStatus: "idle" }),
+    );
+  });
 
   return {
     filterMode,
