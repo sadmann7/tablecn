@@ -131,6 +131,7 @@ describe.each(bases)("DataTable status ($name)", (ui) => {
   it("shows the error in one row spanning every column", () => {
     const onRetry = vi.fn();
     const { container } = renderTable(ui, {
+      data: [],
       status: "error",
       error: new Error("Network down"),
       onRetry,
@@ -148,10 +149,39 @@ describe.each(bases)("DataTable status ($name)", (ui) => {
   });
 
   it("falls back to a generic error message without a retry", () => {
-    renderTable(ui, { status: "error", error: {} });
+    renderTable(ui, { data: [], status: "error", error: {} });
 
     expect(screen.getByText("Failed to load results.")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("keeps the rows above an error notice when a refresh fails", () => {
+    const onRetry = vi.fn();
+    const { container } = renderTable(ui, {
+      status: "error",
+      error: new Error("Network down"),
+      onRetry,
+    });
+
+    const rows = getBodyRows(container);
+    expect(rows).toHaveLength(11);
+    expect(rows[0]?.getAttribute("data-slot")).toBe("data-table-error");
+    expect(screen.getByRole("alert").textContent).toBe("Network down");
+    expect(screen.getByText("Task 1")).toBeDefined();
+    expect(
+      getTable(container).querySelector("tbody")?.hasAttribute("data-status"),
+    ).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to a refresh message when the error has none", () => {
+    renderTable(ui, { status: "error", error: {} });
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Failed to refresh results.",
+    );
   });
 
   it("shows no results without a clear button when nothing is filtered", () => {

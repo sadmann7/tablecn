@@ -13,7 +13,6 @@ import type { DataTableFeatures } from "@/lib/data-table-features";
 import type {
   ColumnFilterItem,
   ColumnSortItem,
-  DataQuery,
   DataTableColumnConfig,
   DataTableColumnConfigs,
   DataTableQuery,
@@ -89,9 +88,9 @@ export interface DataTableConfig<
   readonly stateParsers: ReturnType<typeof getStateParsers>;
   readonly filterParsers: Record<string, ColumnFilterParser<string>>;
   readonly urlKeys: Record<DataTableKey | FilterableColumnId<TColumns>, string>;
-  readonly defaultQuery: DataQuery;
+  readonly defaultQuery: ConfigQuery<TColumns>;
   parse(search: LoaderInput): ConfigQuery<TColumns>;
-  serialize(query: DataQuery): string;
+  serialize(query: DataTableQuery): string;
 }
 
 export type DataTableConfigInput = Omit<
@@ -166,11 +165,12 @@ export function createDataTableConfig<
     filterParsers,
     urlKeys,
     defaultQuery: {
+      page: 1,
+      perPage: defaultPageSize,
       sorting: defaultSorting,
       filters: [],
       joinOperator: defaultJoinOperator,
-      search: "",
-      page: { index: 0, size: defaultPageSize },
+      globalFilter: "",
     },
     parse(search: LoaderInput) {
       const values = load(search);
@@ -185,7 +185,7 @@ export function createDataTableConfig<
         globalFilter: enableGlobalFilter ? values.search : "",
       };
     },
-    serialize(query: DataQuery) {
+    serialize(query: DataTableQuery) {
       const filtersById: Record<string, ColumnFilterItem[]> = {};
       for (const filter of query.filters) {
         if (!getIsOneOf(filterableIds, filter.id)) continue;
@@ -194,11 +194,11 @@ export function createDataTableConfig<
 
       return serializeSearch({
         ...filtersById,
-        page: query.page.index + 1,
-        perPage: query.page.size,
+        page: query.page,
+        perPage: query.perPage,
         sort: query.sorting,
         joinOperator: query.joinOperator,
-        search: enableGlobalFilter ? query.search : null,
+        search: enableGlobalFilter ? query.globalFilter : null,
       });
     },
   });

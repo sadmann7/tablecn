@@ -99,7 +99,7 @@ function renderDataTable(
         columns,
         pageCount: 10,
         ...props,
-      } as UseDataTableProps<Task>),
+      }),
     { wrapper: Wrapper },
   );
 

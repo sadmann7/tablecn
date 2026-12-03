@@ -1,16 +1,28 @@
+import {
+  keepPreviousData,
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
 import { act, renderHook } from "@testing-library/react";
-import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import * as React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type { DataResult } from "@/lib/data-table-types";
+import type {
+  DataResult,
+  DataTableAsyncProps,
+  DataTableQuery,
+} from "@/lib/data-table-types";
 
+import { useDataTableFetch } from "@/hooks/use-data-table-fetch";
 import { createDataTableConfig } from "@/lib/data-table-config";
+import { fromTanStackQuery } from "@/lib/data-table-tanstack-query";
 import {
   useDataTable,
-  type UseDataTableProps,
   useDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
@@ -22,6 +34,11 @@ interface Task {
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
+const columns = columnHelper.columns([
+  columnHelper.accessor("title", { id: "title" }),
+  columnHelper.accessor("status", { id: "status" }),
+]);
+
 const config = createDataTableConfig({
   columns: {
     title: { variant: "text" },
@@ -29,19 +46,29 @@ const config = createDataTableConfig({
   },
 });
 
+const SEARCH =
+  "?page=3&perPage=20&sort=title.desc&joinOperator=or&search=fix&status=todo,done";
+
+const TYPED_TEXT = "refactor grid";
+
+beforeAll(() => {
+  notifyManager.setScheduler(queueMicrotask);
+});
+
 afterEach(() => {
   vi.useRealTimers();
   window.history.replaceState(null, "", "/");
 });
 
-describe("useDataTable query", () => {
-  it("derives the query from the URL state", () => {
-    const { result } = renderTable(
-      "?page=3&perPage=20&sort=title.desc&joinOperator=or&search=fix&status=todo,done",
-      { result: undefined },
+describe("useDataTableQuery", () => {
+  it("reads the query from the URL in the shape config.parse returns", () => {
+    const { result } = renderWithUrl(SEARCH, () =>
+      useDataTableQuery({ config }),
     );
 
     expect(result.current.query).toEqual({
+      page: 3,
+      perPage: 20,
       sorting: [{ id: "title", desc: true }],
       filters: [
         {
@@ -53,321 +80,271 @@ describe("useDataTable query", () => {
         },
       ],
       joinOperator: "or",
-      search: "fix",
-      page: { index: 2, size: 20 },
+      globalFilter: "fix",
     });
+    expect(result.current.query).toEqual(
+      config.parse(new URLSearchParams(SEARCH)),
+    );
+  });
+
+  it("round-trips through config.serialize and config.parse", () => {
+    const { result } = renderWithUrl(SEARCH, () =>
+      useDataTableQuery({ config }),
+    );
+    const serialized = config.serialize(result.current.query);
+
+    expect(config.parse(new URLSearchParams(serialized))).toEqual(
+      result.current.query,
+    );
   });
 
   it("keeps the same query object while the state is equal by value", () => {
-    const { result, rerender } = renderTable("?page=2&title=bug", {
-      result: undefined,
-    });
+    const { result, rerender } = renderWithUrl("?page=2&title=bug", () =>
+      useDataTableQuery({ config }),
+    );
     const first = result.current.query;
 
     rerender();
+
+    expect(result.current.query).toBe(first);
+    expect(result.current.debouncedQuery).toBe(first);
+  });
+
+  it("writes the table's changes to the URL", () => {
+    vi.useFakeTimers();
+    const { result } = renderWithUrl("", () => {
+      const state = useDataTableQuery({ config });
+      const { table } = useDataTable({
+        config,
+        columns,
+        data: [],
+        rowCount: 100,
+        query: state.query,
+        onQueryChange: state.onQueryChange,
+      });
+      return { ...state, table };
+    });
+
+    act(() => result.current.table.setPageIndex(2));
+
+    expect(result.current.query.page).toBe(3);
+    expect(result.current.debouncedQuery.page).toBe(3);
+  });
+
+  it("passes a controlled query through and leaves the URL alone", () => {
+    const { result } = renderHook(() => {
+      const [query, setQuery] = React.useState(config.defaultQuery);
+      return useDataTableQuery({ config, query, onQueryChange: setQuery });
+    });
+
+    act(() =>
+      result.current.onQueryChange({ ...result.current.query, page: 4 }),
+    );
+
+    expect(result.current.query.page).toBe(4);
+    expect(result.current.debouncedQuery.page).toBe(4);
+    expect(window.location.search).toBe("");
+  });
+
+  it("debounces typed search and filter values, and nothing else", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => {
+      const [query, setQuery] = React.useState(config.defaultQuery);
+      return useDataTableQuery({ config, query, onQueryChange: setQuery });
+    });
+
+    act(() =>
+      result.current.onQueryChange({
+        ...result.current.query,
+        globalFilter: "fi",
+      }),
+    );
+    expect(result.current.query.globalFilter).toBe("fi");
+    expect(result.current.debouncedQuery.globalFilter).toBe("");
+
     act(() => {
-      result.current.table.setColumnFilters((filters) =>
-        filters.map((filter) => ({ ...filter })),
+      vi.advanceTimersByTime(299);
+    });
+    expect(result.current.debouncedQuery.globalFilter).toBe("");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current.debouncedQuery.globalFilter).toBe("fi");
+
+    act(() =>
+      result.current.onQueryChange({
+        ...result.current.query,
+        sorting: [{ id: "title", desc: true }],
+      }),
+    );
+    expect(result.current.debouncedQuery.sorting).toEqual([
+      { id: "title", desc: true },
+    ]);
+
+    act(() =>
+      result.current.onQueryChange({
+        ...result.current.query,
+        globalFilter: "",
+      }),
+    );
+    expect(result.current.debouncedQuery.globalFilter).toBe("");
+  });
+
+  it("sends a page change typed during the debounce at once, with the text", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => {
+      const [query, setQuery] = React.useState(config.defaultQuery);
+      return useDataTableQuery({ config, query, onQueryChange: setQuery });
+    });
+
+    act(() =>
+      result.current.onQueryChange({
+        ...result.current.query,
+        globalFilter: "fix",
+      }),
+    );
+    act(() =>
+      result.current.onQueryChange({ ...result.current.query, page: 2 }),
+    );
+
+    expect(result.current.debouncedQuery).toMatchObject({
+      globalFilter: "fix",
+      page: 2,
+    });
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(result.current.debouncedQuery).toBe(result.current.query);
+  });
+});
+
+describe.each(["url", "controlled"] as const)(
+  "typing 13 characters into a filter (%s query)",
+  (mode) => {
+    it("sends one request through useDataTableFetch", async () => {
+      vi.useFakeTimers();
+      const fetcher = vi.fn((query: DataTableQuery) =>
+        Promise.resolve(getResult(query)),
+      );
+      const { result } = renderWithUrl("", () => {
+        const state = useQueryState(mode);
+        const fetched = useDataTableFetch(fetcher, {
+          query: state.debouncedQuery,
+        });
+        return useFetchedTable(state, fetched);
+      });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      await typeTitle(() => result.current.table);
+
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(fetcher.mock.lastCall?.[0].filters[0]?.value).toBe(TYPED_TEXT);
+      expect(result.current.table.getRowModel().rows[0]?.original.title).toBe(
+        TYPED_TEXT,
       );
     });
 
-    expect(result.current.query).toBe(first);
+    it("sends one request through TanStack Query", async () => {
+      vi.useFakeTimers();
+      const queryFn = vi.fn((query: DataTableQuery) =>
+        Promise.resolve(getResult(query)),
+      );
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const { result } = renderWithUrl(
+        "",
+        () => {
+          const state = useQueryState(mode);
+          const tasksQuery = useQuery({
+            queryKey: ["tasks", state.debouncedQuery],
+            queryFn: () => queryFn(state.debouncedQuery),
+            placeholderData: keepPreviousData,
+          });
+          return useFetchedTable(state, fromTanStackQuery(tasksQuery));
+        },
+        queryClient,
+      );
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(queryFn).toHaveBeenCalledTimes(1);
+
+      await typeTitle(() => result.current.table);
+
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      expect(queryFn.mock.lastCall?.[0].filters[0]?.value).toBe(TYPED_TEXT);
+      queryClient.clear();
+    });
+  },
+);
+
+function useQueryState(mode: "url" | "controlled") {
+  const [query, setQuery] = React.useState(config.defaultQuery);
+  const isControlled = mode === "controlled";
+  return useDataTableQuery({
+    config,
+    query: isControlled ? query : undefined,
+    onQueryChange: isControlled ? setQuery : undefined,
   });
+}
 
-  it("returns a new query when the page changes", async () => {
-    vi.useFakeTimers();
-    const { result } = renderTable("", { result: getResult(100) });
-    const first = result.current.query;
-
-    act(() => result.current.table.setPageIndex(1));
-    await act(() => vi.runAllTimersAsync());
-
-    expect(result.current.query).not.toBe(first);
-    expect(result.current.query.page).toEqual({ index: 1, size: 10 });
+function useFetchedTable(
+  state: ReturnType<typeof useQueryState>,
+  fetched: DataTableAsyncProps<Task>,
+) {
+  return useDataTable({
+    config,
+    columns,
+    query: state.query,
+    onQueryChange: state.onQueryChange,
+    ...fetched,
+    getRowId: (row) => row.id,
   });
+}
 
-  it("leaves draft filters without a value out of the query", () => {
-    const { result } = renderTable("", { result: undefined });
-
+async function typeTitle(getTable: () => { setColumnFilters: Function }) {
+  for (let index = 1; index <= TYPED_TEXT.length; index++) {
     act(() => {
-      result.current.table.setColumnFilters([{ id: "title", value: "" }]);
-    });
-
-    expect(result.current.table.state.columnFilters).toHaveLength(1);
-    expect(result.current.query.filters).toEqual([]);
-  });
-
-  it("can round-trip through the config's URL format", () => {
-    const search =
-      "?page=3&perPage=20&sort=title.desc&joinOperator=or&search=fix&status=todo,done";
-    const { result } = renderTable(search, { result: undefined });
-    const serialized = config.serialize(result.current.query);
-
-    const { result: parsed } = renderTable(serialized, { result: undefined });
-
-    expect(parsed.current.query).toEqual(result.current.query);
-  });
-});
-
-describe("useDataTableQuery", () => {
-  it("matches the query of the table that renders the result", async () => {
-    vi.useFakeTimers();
-    const { result } = renderHookWithUrl(
-      "?page=2&sort=title.desc&title=bug",
-      () => {
-        const standalone = useDataTableQuery({ config });
-        return { standalone, ...useTable({ result: getResult(100) }) };
-      },
-    );
-
-    expect(result.current.standalone).toEqual(result.current.query);
-    expect(result.current.standalone.page.index).toBe(1);
-
-    act(() => result.current.table.setJoinOperator("or"));
-    await act(() => vi.runAllTimersAsync());
-
-    expect(result.current.standalone).toEqual(result.current.query);
-    expect(result.current.standalone.joinOperator).toBe("or");
-    expect(result.current.standalone.page.index).toBe(0);
-  });
-
-  it("keeps the same query object across renders", () => {
-    const { result, rerender } = renderHookWithUrl("?title=bug", () =>
-      useDataTableQuery({ config }),
-    );
-    const first = result.current;
-
-    rerender();
-
-    expect(result.current).toBe(first);
-  });
-});
-
-describe("useDataTable result", () => {
-  it("sets the manual flags and row count from the result", () => {
-    const { result } = renderTable("", { result: getResult(42) });
-    const { options } = result.current.table;
-
-    expect(options.manualPagination).toBe(true);
-    expect(options.manualSorting).toBe(true);
-    expect(options.manualFiltering).toBe(true);
-    expect(options.rowCount).toBe(42);
-    expect(options.pageCount).toBeUndefined();
-    expect(result.current.table.getPageCount()).toBe(5);
-  });
-
-  it("shows the result rows without sorting or filtering them again", () => {
-    const { result } = renderTable("?sort=title.asc&title=zzz", {
-      result: getResult(30, ["b", "a"]),
-    });
-
-    expect(
-      result.current.table.getRowModel().rows.map((row) => row.original.title),
-    ).toEqual(["b", "a"]);
-  });
-
-  it("has no rows and no next page before the first result", () => {
-    const { result } = renderTable("", { result: undefined });
-
-    expect(result.current.table.getRowModel().rows).toEqual([]);
-    expect(result.current.table.getPageCount()).toBe(0);
-    expect(result.current.table.getCanNextPage()).toBe(false);
-  });
-
-  it("follows a new result", () => {
-    let current = getResult(10, ["a"]);
-    const { result, rerender } = renderHookWithUrl("", () =>
-      useTable({ result: current }),
-    );
-
-    current = getResult(25, ["b", "c"]);
-    rerender();
-
-    expect(result.current.table.options.rowCount).toBe(25);
-    expect(result.current.table.getRowModel().rows).toHaveLength(2);
-  });
-
-  it("warns and shows data when both data and result are passed", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const data = [{ id: "1", title: "from data", status: "todo" }];
-
-    const { result } = renderTable("", {
-      data,
-      pageCount: 1,
-      result: getResult(10, ["from result"]),
-    } as unknown as Partial<UseDataTableProps<Task>>);
-
-    expect(result.current.table.getRowModel().rows[0]?.original.title).toBe(
-      "from data",
-    );
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("either `data` or `result`"),
-    );
-    warn.mockRestore();
-  });
-
-  it("keeps the data and pageCount path", () => {
-    const data = [
-      { id: "1", title: "a", status: "todo" },
-      { id: "2", title: "b", status: "done" },
-    ];
-    const { result } = renderTable("?page=2", {
-      data,
-      pageCount: 7,
-      rowCount: 70,
-    });
-    const { options } = result.current.table;
-
-    expect(options.manualPagination).toBe(true);
-    expect(options.pageCount).toBe(7);
-    expect(options.rowCount).toBe(70);
-    expect(result.current.table.getRowModel().rows).toHaveLength(2);
-    expect(result.current.query.page).toEqual({ index: 1, size: 10 });
-  });
-
-  it("keeps the client path", () => {
-    const data = Array.from({ length: 15 }, (_, index) => ({
-      id: String(index),
-      title: index < 3 ? "bug" : "feat",
-      status: "todo",
-    }));
-    const { result } = renderTable("?title=bug", { mode: "client", data });
-    const { options } = result.current.table;
-
-    expect(options.manualPagination).toBe(false);
-    expect(options.manualFiltering).toBe(false);
-    expect(result.current.table.getRowModel().rows).toHaveLength(3);
-  });
-});
-
-describe("useDataTable page reset", () => {
-  it("goes back to the first page when a filter changes", async () => {
-    vi.useFakeTimers();
-    const { result, getLastSearch } = renderTable("?page=3", {
-      result: getResult(100),
-    });
-
-    act(() => {
-      result.current.table.setColumnFilters([
-        { id: "status", value: ["todo"] },
+      getTable().setColumnFilters([
+        { id: "title", value: TYPED_TEXT.slice(0, index) },
       ]);
     });
-    await act(() => vi.runAllTimersAsync());
+    await act(() => vi.advanceTimersByTimeAsync(40));
+  }
+  await act(() => vi.advanceTimersByTimeAsync(400));
+}
 
-    expect(getLastSearch()?.has("page")).toBe(false);
-    expect(result.current.query.page.index).toBe(0);
-  });
-
-  it("goes back to the first page when the search changes", async () => {
-    vi.useFakeTimers();
-    const { result, getLastSearch } = renderTable("?page=3", {
-      result: getResult(100),
-    });
-
-    act(() => result.current.table.setGlobalFilter("fix"));
-    await act(() => vi.runAllTimersAsync());
-
-    expect(getLastSearch()?.has("page")).toBe(false);
-    expect(result.current.query.page.index).toBe(0);
-  });
-
-  it("goes back to the first page when the join operator changes", async () => {
-    vi.useFakeTimers();
-    const { result, getLastSearch } = renderTable("?page=3", {
-      result: getResult(100),
-    });
-
-    act(() => result.current.table.setJoinOperator("or"));
-    await act(() => vi.runAllTimersAsync());
-
-    expect(getLastSearch()?.has("page")).toBe(false);
-    expect(result.current.query.page.index).toBe(0);
-  });
-
-  it("keeps the first visible row when the page size changes", async () => {
-    vi.useFakeTimers();
-    const { result } = renderTable("?page=3", { result: getResult(100) });
-
-    act(() => result.current.table.setPageSize(20));
-    await act(() => vi.runAllTimersAsync());
-
-    expect(result.current.query.page).toEqual({ index: 1, size: 20 });
-  });
-
-  it("keeps the page when a new result arrives", () => {
-    let current = getResult(100, ["a"]);
-    const { result, rerender } = renderHookWithUrl("?page=3", () =>
-      useTable({ result: current }),
-    );
-
-    current = getResult(40, ["b"]);
-    rerender();
-
-    expect(result.current.query.page.index).toBe(2);
-    expect(result.current.table.state.pagination.pageIndex).toBe(2);
-  });
-});
-
-function getResult(rowCount: number, titles = ["a"]): DataResult<Task> {
+function getResult(query: DataTableQuery): DataResult<Task> {
+  const title = query.filters.find((filter) => filter.id === "title")?.value;
   return {
-    rows: titles.map((title, index) => ({
-      id: `${title}-${index}`,
-      title,
-      status: "todo",
-    })),
-    rowCount,
+    rows: [
+      {
+        id: "1",
+        title: typeof title === "string" ? title : "a",
+        status: "todo",
+      },
+    ],
+    rowCount: 1,
   };
 }
 
-const columns = columnHelper.columns([
-  columnHelper.accessor("title", {
-    id: "title",
-    meta: { variant: "text" },
-    enableColumnFilter: true,
-  }),
-  columnHelper.accessor("status", {
-    id: "status",
-    meta: { variant: "select" },
-    enableColumnFilter: true,
-  }),
-]);
-
-function useTable(props: Partial<UseDataTableProps<Task>>) {
-  return useDataTable<Task>({
-    config,
-    columns,
-    getRowId: (row) => row.id,
-    ...props,
-  } as UseDataTableProps<Task>);
-}
-
-function renderTable(search: string, props: Partial<UseDataTableProps<Task>>) {
-  return renderHookWithUrl(search, () => useTable(props));
-}
-
-function renderHookWithUrl<TResult>(search: string, useResult: () => TResult) {
-  const updates: UrlUpdateEvent[] = [];
-  window.history.replaceState(null, "", `/${search}`);
-
-  function Wrapper({ children }: { children: React.ReactNode }) {
-    return (
-      <NuqsTestingAdapter
-        hasMemory
-        searchParams={search}
-        onUrlUpdate={(event) => {
-          updates.push(event);
-        }}
-      >
-        {children}
-      </NuqsTestingAdapter>
-    );
-  }
-
-  const hook = renderHook(useResult, { wrapper: Wrapper });
-
-  function getLastSearch() {
-    return updates.at(-1)?.searchParams;
-  }
-
-  return { ...hook, updates, getLastSearch };
+function renderWithUrl<TResult>(
+  searchParams: string,
+  hook: () => TResult,
+  queryClient?: QueryClient,
+) {
+  return renderHook(hook, {
+    wrapper: ({ children }) => {
+      const tree = (
+        <NuqsTestingAdapter hasMemory searchParams={searchParams}>
+          {children}
+        </NuqsTestingAdapter>
+      );
+      return queryClient ? (
+        <QueryClientProvider client={queryClient}>{tree}</QueryClientProvider>
+      ) : (
+        tree
+      );
+    },
+  });
 }

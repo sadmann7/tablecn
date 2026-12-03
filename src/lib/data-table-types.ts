@@ -116,18 +116,6 @@ export interface DataTableQuery<
   globalFilter: string;
 }
 
-export interface DataQuery<
-  TFilterColumnId extends string = string,
-  TSortColumnId extends string = string,
-> {
-  sorting: ColumnSortItem<TSortColumnId>[];
-  filters: ColumnFilterItem<TFilterColumnId>[];
-  joinOperator: JoinOperator;
-  search: string;
-  page: { index: number; size: number };
-  cursor?: string;
-}
-
 export interface DataResult<TData> {
   rows: TData[];
   rowCount?: number;
@@ -137,16 +125,20 @@ export interface DataResult<TData> {
 export type DataLoadMoreStatus = "idle" | "loading" | "error";
 
 export interface DataLoadMore {
-  hasMore: boolean;
   status: DataLoadMoreStatus;
   error?: unknown;
   onLoadMore: () => void;
 }
 
-export type DataFetcher<TData> = (
-  query: DataQuery,
-  context: { signal: AbortSignal },
-) => Promise<DataResult<TData>>;
+export interface DataTableAsyncProps<TData> {
+  data: TData[];
+  rowCount?: number;
+  hasNextPage?: boolean;
+  status: DataStatus;
+  error?: unknown;
+  onRetry: () => void;
+  loadMore?: DataLoadMore;
+}
 
 export interface DataTableRowAction<TData extends RowData> {
   row: Row<DataTableFeatures, TData>;

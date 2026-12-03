@@ -80,6 +80,7 @@ interface TableOptions_DataTableStatus {
   error?: unknown;
   onRetry?: () => void;
   loadMore?: DataLoadMore;
+  hasNextPage?: boolean;
 }
 
 declare module "@tanstack/react-table" {

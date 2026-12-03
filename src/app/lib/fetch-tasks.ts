@@ -1,17 +1,27 @@
-import type { DataFetcher, DataResult } from "@/lib/data-table-types";
+import type { DataResult, DataTableQuery } from "@/lib/data-table-types";
 
 import { type Task } from "@/db/schema";
 
 import { tasksTableConfig } from "./validations";
 
-export const fetchTasks: DataFetcher<Task> = (query, { signal }) =>
-  getTasksJson(tasksTableConfig.serialize(query), signal);
+interface FetchContext {
+  signal: AbortSignal;
+}
 
-export const fetchTasksByCursor: DataFetcher<Task> = (query, { signal }) => {
+export function fetchTasks(query: DataTableQuery, { signal }: FetchContext) {
+  return getTasksJson(tasksTableConfig.serialize(query), signal);
+}
+
+export function fetchTasksAfter(
+  query: DataTableQuery,
+  cursor: string,
+  { signal }: FetchContext,
+) {
   const searchParams = new URLSearchParams(tasksTableConfig.serialize(query));
-  searchParams.set("cursor", query.cursor ?? "");
+  searchParams.delete("page");
+  searchParams.set("cursor", cursor);
   return getTasksJson(`?${searchParams}`, signal);
-};
+}
 
 async function getTasksJson(search: string, signal: AbortSignal) {
   const response = await fetch(`/api/tasks${search}`, { signal });

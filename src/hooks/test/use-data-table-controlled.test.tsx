@@ -4,11 +4,7 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type {
-  DataFetcher,
-  DataQuery,
-  DataResult,
-} from "@/lib/data-table-types";
+import type { DataTableQuery } from "@/lib/data-table-types";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
 import {
@@ -58,7 +54,9 @@ afterEach(() => {
 
 describe("useDataTable controlled query", () => {
   it("reads the state from the query without a nuqs adapter", () => {
-    const query: DataQuery = {
+    const query: DataTableQuery = {
+      page: 3,
+      perPage: 20,
       sorting: [{ id: "title", desc: true }],
       filters: [
         {
@@ -70,8 +68,7 @@ describe("useDataTable controlled query", () => {
         },
       ],
       joinOperator: "or",
-      search: "fix",
-      page: { index: 2, size: 20 },
+      globalFilter: "fix",
     };
     const { result } = renderHook(() =>
       useTable({ data: rows, pageCount: 5, query }),
@@ -83,7 +80,6 @@ describe("useDataTable controlled query", () => {
     expect(state.joinOperator).toBe("or");
     expect(state.globalFilter).toBe("fix");
     expect(state.pagination).toEqual({ pageIndex: 2, pageSize: 20 });
-    expect(result.current.query).toEqual(query);
   });
 
   it("writes changes through onQueryChange and leaves the URL alone", () => {
@@ -101,7 +97,7 @@ describe("useDataTable controlled query", () => {
 
     expect(onQueryChange).toHaveBeenLastCalledWith({
       ...config.defaultQuery,
-      page: { index: 3, size: 10 },
+      page: 4,
     });
     expect(window.location.search).toBe("");
   });
@@ -138,44 +134,38 @@ describe("useDataTable controlled query", () => {
   ])("resets the page when the %s changes", (_, change) => {
     const { result, onQueryChange } = renderControlled({
       ...config.defaultQuery,
-      page: { index: 4, size: 10 },
+      page: 5,
     });
 
     act(() => change(result.current.table));
 
     expect(onQueryChange).toHaveBeenCalledOnce();
-    expect(onQueryChange.mock.lastCall?.[0].page).toEqual({
-      index: 0,
-      size: 10,
-    });
+    expect(onQueryChange.mock.lastCall?.[0].page).toBe(1);
   });
 
   it("keeps the first visible row when only the page size changes", () => {
     const { result, onQueryChange } = renderControlled({
       ...config.defaultQuery,
-      page: { index: 4, size: 10 },
+      page: 5,
     });
 
     act(() => result.current.table.setPageSize(20));
 
-    expect(onQueryChange.mock.lastCall?.[0].page).toEqual({
-      index: 2,
-      size: 20,
+    expect(onQueryChange.mock.lastCall?.[0]).toMatchObject({
+      page: 3,
+      perPage: 20,
     });
   });
 
   it("moves a page past the last page to the last page", () => {
     const { result, onQueryChange } = renderControlled({
       ...config.defaultQuery,
-      page: { index: 10, size: 10 },
+      page: 11,
     });
 
     expect(result.current.table.state.pagination.pageIndex).toBe(4);
     expect(onQueryChange).toHaveBeenCalledOnce();
-    expect(onQueryChange.mock.lastCall?.[0].page).toEqual({
-      index: 4,
-      size: 10,
-    });
+    expect(onQueryChange.mock.lastCall?.[0].page).toBe(5);
   });
 
   it("writes filters in the same shape the URL reads them", () => {
@@ -234,7 +224,7 @@ describe("useDataTable controlled query", () => {
     });
 
     expect(onQueryChange.mock.lastCall?.[0]).toMatchObject({
-      search: "fix",
+      globalFilter: "fix",
       sorting: [{ id: "title", desc: true }],
     });
   });
@@ -243,8 +233,12 @@ describe("useDataTable controlled query", () => {
     const tables: TestTable[] = [];
 
     function Tables() {
-      const [first, setFirst] = React.useState(config.defaultQuery);
-      const [second, setSecond] = React.useState(config.defaultQuery);
+      const [first, setFirst] = React.useState<DataTableQuery>(
+        config.defaultQuery,
+      );
+      const [second, setSecond] = React.useState<DataTableQuery>(
+        config.defaultQuery,
+      );
       tables[0] = useTable({
         data: rows,
         pageCount: 5,
@@ -271,45 +265,43 @@ describe("useDataTable controlled query", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("feeds the controlled query to the fetcher", async () => {
-    const queries: DataQuery[] = [];
-    const resolvers: ((result: DataResult<Task>) => void)[] = [];
-    const fetcher: DataFetcher<Task> = (query) =>
-      new Promise((resolve) => {
-        queries.push(query);
-        resolvers.push(resolve);
-      });
+  it("moves a page past the last page using only the row count", () => {
+    const onQueryChange = vi.fn<(query: DataTableQuery) => void>();
+    const { result } = renderHook(() =>
+      useTable({
+        data: rows,
+        rowCount: 42,
+        query: { ...config.defaultQuery, page: 99 },
+        onQueryChange,
+      }),
+    );
 
-    const { result } = renderHook(() => {
-      const [query, setQuery] = React.useState(config.defaultQuery);
-      return useTable({ fetcher, query, onQueryChange: setQuery });
-    });
-    await act(async () => resolvers[0]?.({ rows, rowCount: 2 }));
-    act(() => result.current.table.setGlobalFilter("b"));
-
-    expect(queries.map((query) => query.search)).toEqual(["", "b"]);
-    expect(result.current.status).toBe("refreshing");
+    expect(result.current.table.state.pagination.pageIndex).toBe(4);
+    expect(onQueryChange.mock.lastCall?.[0].page).toBe(5);
   });
 
-  it("reads the page from the query with a result", () => {
-    const { result } = renderHook(() => {
-      const [query, setQuery] = React.useState(config.defaultQuery);
-      return useTable({
-        result: { rows, rowCount: 42 },
-        query,
-        onQueryChange: setQuery,
-      });
-    });
+  it("waits for a settled status before moving past the last page", () => {
+    const onQueryChange = vi.fn<(query: DataTableQuery) => void>();
+    const { rerender } = renderHook(
+      ({ status }: { status: "refreshing" | "idle" }) =>
+        useTable({
+          data: rows,
+          rowCount: 42,
+          status,
+          query: { ...config.defaultQuery, page: 99 },
+          onQueryChange,
+        }),
+      { initialProps: { status: "refreshing" } },
+    );
 
-    act(() => result.current.table.nextPage());
-
-    expect(result.current.query.page.index).toBe(1);
-    expect(result.current.table.getPageCount()).toBe(5);
+    expect(onQueryChange).not.toHaveBeenCalled();
+    rerender({ status: "idle" });
+    expect(onQueryChange.mock.lastCall?.[0].page).toBe(5);
   });
 });
 
-function renderControlled(query: DataQuery) {
-  const onQueryChange = vi.fn<(query: DataQuery) => void>();
+function renderControlled(query: DataTableQuery) {
+  const onQueryChange = vi.fn<(query: DataTableQuery) => void>();
   const rendered = renderHook(() =>
     useTable({ data: rows, pageCount: 5, query, onQueryChange }),
   );

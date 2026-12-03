@@ -120,9 +120,7 @@ export function DataTable<TData extends RowData>({
             status === "loading" || status === "refreshing" || undefined
           }
           aria-rowcount={
-            loadMore
-              ? getLoadMoreRowCount(table, loadMore, headerRowCount)
-              : undefined
+            loadMore ? getLoadMoreRowCount(table, headerRowCount) : undefined
           }
         >
           <DataTableHeader
@@ -259,7 +257,7 @@ function DataTableBody<TData extends RowData>({
 
   if (status === "loading") return <DataTableSkeletonBody table={table} />;
 
-  if (status === "error") {
+  if (status === "error" && !rows.length) {
     return (
       <DataTableMessageBody table={table}>
         <span role="alert">
@@ -312,6 +310,7 @@ function DataTableBody<TData extends RowData>({
       data-status={status === "refreshing" ? status : undefined}
       className="transition-colors data-[status=refreshing]:**:text-muted-foreground"
     >
+      {status === "error" ? <DataTableErrorRow table={table} /> : null}
       {rows.map((row) => (
         <DataTableRow key={row.id} row={row} />
       ))}
@@ -340,12 +339,24 @@ function DataTableCursorBody<TData extends RowData>({
   const [pendingFocus, setPendingFocus] = React.useState<PendingFocus | null>(
     null,
   );
+  const [loadMoreStatus, setLoadMoreStatus] = React.useState(loadMore.status);
   const focusRowId =
     pendingFocus &&
     rows[0]?.id === pendingFocus.firstRowId &&
     rows.length > pendingFocus.index
       ? rows[pendingFocus.index]?.id
       : undefined;
+
+  if (loadMore.status !== loadMoreStatus) {
+    setLoadMoreStatus(loadMore.status);
+    if (loadMore.status !== "loading" && focusRowId === undefined) {
+      setPendingFocus(null);
+    }
+  }
+
+  function onFocusTargetSettle() {
+    setPendingFocus(null);
+  }
 
   function onLoadMore() {
     if (loadMore.status === "loading") return;
@@ -358,15 +369,17 @@ function DataTableCursorBody<TData extends RowData>({
       data-status={status === "refreshing" ? status : undefined}
       className="transition-colors data-[status=refreshing]:**:text-muted-foreground"
     >
+      {status === "error" ? <DataTableErrorRow table={table} /> : null}
       {rows.map((row, index) => (
         <DataTableRow
           key={row.id}
           row={row}
           rowIndex={headerRowCount + index + 1}
           isFocusTarget={row.id === focusRowId}
+          onFocusTargetSettle={onFocusTargetSettle}
         />
       ))}
-      {loadMore.hasMore ? (
+      {table.options.hasNextPage ? (
         <DataTableLoadMoreRow
           table={table}
           loadMore={loadMore}
@@ -441,6 +454,43 @@ function DataTableLoadMoreRow<TData extends RowData>({
                     ? "Retry"
                     : "Load more"}
               </Button>
+            </div>
+          </TableCell>
+        </TableRow>
+      )}
+    </Subscribe>
+  );
+}
+
+interface DataTableErrorRowProps<TData extends RowData> {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+}
+
+function DataTableErrorRow<TData extends RowData>({
+  table,
+}: DataTableErrorRowProps<TData>) {
+  return (
+    <Subscribe source={table.atoms.columnVisibility}>
+      {() => (
+        <TableRow data-slot="data-table-error" className="hover:bg-transparent">
+          <TableCell
+            colSpan={table.getVisibleLeafColumns().length || 1}
+            className="py-2 text-center"
+          >
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 whitespace-normal">
+              <span role="alert">
+                {getStatusErrorMessage(table.options.error) ??
+                  "Failed to refresh results."}
+              </span>
+              {table.options.onRetry ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={table.options.onRetry}
+                >
+                  Retry
+                </Button>
+              ) : null}
             </div>
           </TableCell>
         </TableRow>
@@ -581,14 +631,19 @@ interface DataTableRowProps<TData extends RowData> {
   row: Row<DataTableFeatures, TData>;
   rowIndex?: number;
   isFocusTarget?: boolean;
+  onFocusTargetSettle?: () => void;
 }
 
-const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl;
+const DataTableRow = React.memo(
+  DataTableRowImpl,
+  getIsSameRowProps,
+) as typeof DataTableRowImpl;
 
 function DataTableRowImpl<TData extends RowData>({
   row,
   rowIndex,
   isFocusTarget = false,
+  onFocusTargetSettle,
 }: DataTableRowProps<TData>) {
   const rowRef = React.useRef<HTMLTableRowElement>(null);
 
@@ -597,11 +652,11 @@ function DataTableRowImpl<TData extends RowData>({
     if (!isFocusTarget || !element) return;
     const doc = ownerDocument(element);
     const active = activeElement(doc);
-    if (active !== doc.body && !contains(element.parentElement, active)) {
-      return;
+    if (active === doc.body || contains(element.parentElement, active)) {
+      element.focus();
     }
-    element.focus();
-  }, [isFocusTarget]);
+    onFocusTargetSettle?.();
+  }, [isFocusTarget, onFocusTargetSettle]);
 
   return (
     <Subscribe
@@ -643,6 +698,19 @@ function DataTableRowImpl<TData extends RowData>({
         );
       }}
     </Subscribe>
+  );
+}
+
+function getIsSameRowProps<TData extends RowData>(
+  previous: DataTableRowProps<TData>,
+  next: DataTableRowProps<TData>,
+) {
+  return (
+    previous.row.id === next.row.id &&
+    previous.row.original === next.row.original &&
+    previous.row.index === next.row.index &&
+    previous.rowIndex === next.rowIndex &&
+    previous.isFocusTarget === next.isFocusTarget
   );
 }
 

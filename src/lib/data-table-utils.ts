@@ -14,7 +14,6 @@ import type {
   ColumnFilterItem,
   ColumnNumberOptions,
   ColumnSelectOption,
-  DataLoadMore,
   DataTableColumnMeta,
   FilterOperator,
   FilterOperatorOption,
@@ -585,11 +584,10 @@ export function getStatusErrorMessage(error: unknown) {
 
 export function getLoadMoreRowCount<TData extends RowData>(
   table: Table<DataTableFeatures, TData>,
-  loadMore: DataLoadMore,
   headerRowCount: number,
 ) {
   if (table.options.status === "loading") return -1;
-  if (!loadMore.hasMore) {
+  if (!table.options.hasNextPage) {
     return headerRowCount + table.getRowModel().rows.length;
   }
   const { rowCount } = table.options;

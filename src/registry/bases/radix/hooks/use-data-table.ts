@@ -1,5 +1,5 @@
-import { EMPTY_ARRAY, NOOP } from "@base-ui/utils/empty";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { useTimeout } from "@base-ui/utils/useTimeout";
 import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import {
   type ColumnFiltersState,
@@ -21,11 +21,7 @@ import * as React from "react";
 
 import type {
   ColumnFilterItem,
-  DataFetcher,
-  DataLoadMoreStatus,
-  DataQuery,
-  DataResult,
-  DataStatus,
+  DataTableQuery,
   JoinOperator,
 } from "@/lib/data-table-types";
 
@@ -57,10 +53,6 @@ interface FiltersDraft {
   filtersKey: string;
 }
 
-type QueryPatch = Partial<Omit<DataQuery, "page">> & {
-  page?: Partial<DataQuery["page"]>;
-};
-
 interface QueryUpdateOptions {
   resetsPage?: boolean;
   isDebounced?: boolean;
@@ -68,14 +60,17 @@ interface QueryUpdateOptions {
 }
 
 interface QueryStore {
-  query: DataQuery;
-  setQuery: (patch: QueryPatch, options?: QueryUpdateOptions) => void;
+  query: DataTableQuery;
+  setQuery: (
+    patch: Partial<DataTableQuery>,
+    options?: QueryUpdateOptions,
+  ) => void;
 }
 
 interface QueryStoreOptions {
   config: Omit<DataTableConfig, "parse">;
-  query: DataQuery | undefined;
-  onQueryChange: ((query: DataQuery) => void) | undefined;
+  query: DataTableQuery | undefined;
+  onQueryChange: ((query: DataTableQuery) => void) | undefined;
   urlOptions: Partial<QueryStateOptions> & {
     urlKeys: DataTableConfig["urlKeys"];
   };
@@ -84,63 +79,8 @@ interface QueryStoreOptions {
 
 type InitialTableState = Partial<TableState<DataTableFeatures>>;
 
-type StatusProps<TData extends RowData> = Pick<
-  TableOptions<DataTableFeatures, TData>,
-  "status" | "error" | "onRetry"
->;
-
-type KeysOfUnion<T> = T extends unknown ? keyof T : never;
-
-type OneOf<TBranches extends readonly unknown[]> = {
-  [I in keyof TBranches]: TBranches[I] & {
-    [K in Exclude<KeysOfUnion<TBranches[number]>, keyof TBranches[I]>]?: never;
-  };
-}[number];
-
-interface FetchRequest {
-  query: DataQuery;
-  attempt: number;
-}
-
-interface LoadMoreState {
-  request: FetchRequest;
-  status: Exclude<DataLoadMoreStatus, "idle">;
-  error: unknown;
-}
-
-interface LoadMoreRequest {
-  controller: AbortController;
-}
-
-interface FetchState<TData> {
-  attempt: number;
-  request: FetchRequest | null;
-  result: DataResult<TData> | undefined;
-  status: DataStatus;
-  error: unknown;
-  more: LoadMoreState | null;
-}
-
-type FetchAction<TData> =
-  | { type: "retry" }
-  | { type: "settle"; request: FetchRequest; result: DataResult<TData> }
-  | { type: "fail"; request: FetchRequest; error: unknown }
-  | { type: "loadMoreStart"; request: FetchRequest }
-  | { type: "loadMoreFail"; request: FetchRequest; error: unknown };
-
-const INITIAL_FETCH_STATE: FetchState<never> = {
-  attempt: 0,
-  request: null,
-  result: undefined,
-  status: "loading",
-  error: undefined,
-  more: null,
-};
-
 type ManagedTableOption =
   | "state"
-  | "data"
-  | "rowCount"
   | "onPaginationChange"
   | "onSortingChange"
   | "onColumnFiltersChange"
@@ -154,10 +94,7 @@ type ManagedTableOption =
   | "manualFiltering"
   | "manualPagination"
   | "autoResetPageIndex"
-  | "manualSorting"
-  | "status"
-  | "error"
-  | "onRetry";
+  | "manualSorting";
 
 type QueryStateKey =
   | "columnFilters"
@@ -166,70 +103,36 @@ type QueryStateKey =
   | "pagination"
   | "joinOperator";
 
-type TableOptionsInput<TData extends RowData> = Omit<
-  TableOptions<DataTableFeatures, TData>,
-  ManagedTableOption
->;
-
 type QueryStateInput = Pick<
   QueryStateOptions,
   "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
 >;
 
-interface DataTableOptions {
-  debounceMs?: number;
-  config?: DataTableConfigInput;
-  query?: DataQuery;
-  onQueryChange?: (query: DataQuery) => void;
-  initialState?: Omit<InitialTableState, QueryStateKey>;
-}
-
-interface ServerRowsInput<TData extends RowData> extends StatusProps<TData> {
-  mode?: "server";
-  data: TableOptions<DataTableFeatures, TData>["data"];
-  pageCount: number;
-  rowCount?: number;
-}
-
-interface ClientRowsInput<TData extends RowData> extends StatusProps<TData> {
-  mode: "client";
-  data: TableOptions<DataTableFeatures, TData>["data"];
-  rowCount?: number;
-}
-
-interface ResultInput<TData extends RowData> extends StatusProps<TData> {
-  mode?: "server";
-  result: DataResult<TData> | undefined;
-}
-
-interface FetcherInput<TData extends RowData> {
-  mode?: "server";
-  fetcher: DataFetcher<TData>;
-  pagination?: "offset" | "cursor";
-}
-
-type UseDataTableProps<TData extends RowData> = TableOptionsInput<TData> &
-  QueryStateInput &
-  DataTableOptions &
-  OneOf<
-    [
-      ServerRowsInput<TData>,
-      ClientRowsInput<TData>,
-      ResultInput<TData>,
-      FetcherInput<TData>,
-    ]
-  >;
+type UseDataTableProps<TData extends RowData> = Omit<
+  TableOptions<DataTableFeatures, TData>,
+  ManagedTableOption
+> &
+  QueryStateInput & {
+    mode?: "server" | "client";
+    pageCount?: number;
+    debounceMs?: number;
+    config?: DataTableConfigInput;
+    query?: DataTableQuery;
+    onQueryChange?(query: DataTableQuery): void;
+    initialState?: Omit<InitialTableState, QueryStateKey>;
+  };
 
 function useDataTable<TData extends RowData>({
   config: configProp,
   columns,
   mode = "server",
   data,
-  result: resultProp,
-  fetcher,
-  pagination: paginationMode = "offset",
   pageCount,
   rowCount,
+  hasNextPage,
+  loadMore,
+  status,
+  getRowId,
   initialState,
   startTransition,
   history = "replace",
@@ -239,13 +142,9 @@ function useDataTable<TData extends RowData>({
   shallow = true,
   query: queryProp,
   onQueryChange,
-  status: statusProp = "idle",
-  error: errorProp,
-  onRetry: onRetryProp,
   ...props
 }: UseDataTableProps<TData>) {
   const isServer = mode === "server";
-  const isResult = data === undefined;
   const { config, builtConfig } = useConfig(configProp, columns);
   const { enableGlobalFilter, pageSizeOptions, filterVariants, urlKeys } =
     config;
@@ -270,22 +169,8 @@ function useDataTable<TData extends RowData>({
   const hasInlineColumns =
     configProp !== undefined && !builtConfig && "columns" in configProp;
 
-  const hasDataAndResult = data !== undefined && resultProp !== undefined;
-  const hasFetcherAndRows =
-    fetcher !== undefined && (data !== undefined || resultProp !== undefined);
-
   React.useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    if (hasDataAndResult) {
-      console.warn(
-        "useDataTable: pass either `data` or `result`, not both. The table shows `data` and ignores `result`.",
-      );
-    }
-    if (hasFetcherAndRows) {
-      console.warn(
-        "useDataTable: pass either `fetcher` or `data` and `result`, not both. The table shows `data` or `result` and doesn't fetch.",
-      );
-    }
     if (hasInlineColumns) {
       console.warn(
         "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs.",
@@ -297,25 +182,11 @@ function useDataTable<TData extends RowData>({
     console.warn(
       `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`,
     );
-  }, [
-    hasDataAndResult,
-    hasFetcherAndRows,
-    hasInlineColumns,
-    builtConfig,
-    columns,
-  ]);
+  }, [hasInlineColumns, builtConfig, columns]);
 
-  const [isControlled] = React.useState(queryProp !== undefined);
-  const hasSwitchedControl = isControlled !== (queryProp !== undefined);
+  const isControlled = useIsControlled("useDataTable", queryProp);
 
-  React.useEffect(() => {
-    if (process.env.NODE_ENV === "production" || !hasSwitchedControl) return;
-    console.warn(
-      "useDataTable: `query` switched between set and unset. The table keeps the mode it mounted with, so pass `query` on every render or never.",
-    );
-  }, [hasSwitchedControl]);
-
-  const { query: storedQuery, setQuery } = useQueryStore(isControlled, {
+  const { query, setQuery } = useQueryStore(isControlled, {
     config,
     query: queryProp,
     onQueryChange,
@@ -329,31 +200,30 @@ function useDataTable<TData extends RowData>({
     },
     debounceMs: isServer && !shallow ? debounceMs : undefined,
   });
-  const isCursor = paginationMode === "cursor" && fetcher !== undefined;
-  const query = useStableQuery(
-    isCursor
-      ? { ...storedQuery, page: { index: 0, size: storedQuery.page.size } }
-      : storedQuery,
-  );
-  const { sorting, joinOperator } = query;
+  const { sorting, joinOperator, perPage } = query;
 
-  const lastPageIndex =
-    isServer && pageCount !== undefined && pageCount >= 0
-      ? Math.max(pageCount, 1) - 1
+  const knownPageCount = isServer
+    ? (pageCount ??
+      (rowCount === undefined ? undefined : Math.ceil(rowCount / perPage)))
+    : undefined;
+  const isSettled = status === undefined || status === "idle";
+  const lastPage =
+    isSettled && knownPageCount !== undefined && knownPageCount >= 0
+      ? Math.max(knownPageCount, 1)
       : Number.POSITIVE_INFINITY;
-  const pageIndex = Math.min(query.page.index, lastPageIndex);
+  const page = Math.min(query.page, lastPage);
 
   const pagination = React.useMemo<PaginationState>(
-    () => ({ pageIndex, pageSize: query.page.size }),
-    [pageIndex, query.page.size],
+    () => ({ pageIndex: page - 1, pageSize: perPage }),
+    [page, perPage],
   );
 
   const setQueryRef = useValueAsRef(setQuery);
 
   React.useEffect(() => {
-    if (query.page.index === pageIndex) return;
-    setQueryRef.current({ page: { index: pageIndex } });
-  }, [query.page.index, pageIndex, setQueryRef]);
+    if (query.page === page) return;
+    setQueryRef.current({ page });
+  }, [query.page, page, setQueryRef]);
 
   const getNextPagination = useChainedUpdate(pagination);
 
@@ -366,11 +236,12 @@ function useDataTable<TData extends RowData>({
       return;
     }
     setQuery({
-      page: {
-        index:
-          next.pageIndex === pagination.pageIndex ? undefined : next.pageIndex,
-        size: next.pageSize === pagination.pageSize ? undefined : next.pageSize,
-      },
+      page:
+        next.pageIndex === pagination.pageIndex
+          ? undefined
+          : next.pageIndex + 1,
+      perPage:
+        next.pageSize === pagination.pageSize ? undefined : next.pageSize,
     });
   }
 
@@ -390,15 +261,15 @@ function useDataTable<TData extends RowData>({
     setQuery({ joinOperator: next }, { resetsPage: true });
   }
 
-  const globalFilter = enableGlobalFilter ? query.search : "";
+  const globalFilter = enableGlobalFilter ? query.globalFilter : "";
   const getNextGlobalFilter = useChainedUpdate<unknown>(globalFilter);
 
   function onGlobalFilterChange(updater: Updater<unknown>) {
     if (!enableGlobalFilter) return;
     const value = getGlobalFilterValue(getNextGlobalFilter(updater));
-    if (value === query.search) return;
+    if (value === query.globalFilter) return;
     setQuery(
-      { search: value },
+      { globalFilter: value },
       { resetsPage: true, isDebounced: true, isClearing: value === "" },
     );
   }
@@ -441,28 +312,30 @@ function useDataTable<TData extends RowData>({
     );
   }
 
-  const fetched = useFetcher(
-    data === undefined && resultProp === undefined ? fetcher : undefined,
-    query,
-    isCursor,
-  );
-  const result = fetched ? fetched.result : resultProp;
-  const status = fetched ? fetched.status : statusProp;
-  const error = fetched ? fetched.error : errorProp;
-  const onRetry = fetched ? fetched.refetch : onRetryProp;
-  const rows = data ?? result?.rows ?? EMPTY_ARRAY;
+  const rows = loadMore && getRowId ? getUniqueRows(data, getRowId) : data;
 
   const table = useTable(
     {
       ...props,
       data: rows,
+      getRowId,
       features: dataTableFeatures,
       columns: tableColumns,
       enableGlobalFilter,
       pageSizeOptions,
       initialState: initialTableState,
-      pageCount: isServer && !isResult ? pageCount : undefined,
-      rowCount: isResult ? result?.rowCount : rowCount,
+      pageCount: isServer
+        ? (pageCount ??
+          (rowCount !== undefined
+            ? undefined
+            : hasNextPage === false
+              ? page
+              : -1))
+        : undefined,
+      rowCount,
+      hasNextPage,
+      loadMore,
+      status: status ?? "idle",
       state: {
         pagination,
         sorting,
@@ -479,42 +352,128 @@ function useDataTable<TData extends RowData>({
       autoResetPageIndex: false,
       manualSorting: isServer,
       manualFiltering: isServer,
-      status,
-      error,
-      onRetry,
-      loadMore: fetched?.loadMore,
     },
     selectTableState,
   );
 
+  return { table };
+}
+
+type UseDataTableQueryProps<
+  TData extends RowData,
+  TQuery extends DataTableQuery,
+> = QueryStateInput & {
+  config?: DataTableConfigInput & { parse?(search: never): TQuery };
+  columns?: TableOptions<DataTableFeatures, TData>["columns"];
+  query?: TQuery;
+  onQueryChange?: (query: NoInfer<TQuery>) => void;
+  debounceMs?: number;
+};
+
+function useDataTableQuery<
+  TData extends RowData,
+  TQuery extends DataTableQuery = DataTableQuery,
+>({
+  config: configProp,
+  columns = [],
+  query: queryProp,
+  onQueryChange: onQueryChangeProp,
+  debounceMs = URL_UPDATE_DEBOUNCE_MS,
+  history = "replace",
+  scroll = false,
+  shallow = true,
+  clearOnDefault,
+  startTransition,
+}: UseDataTableQueryProps<TData, TQuery>) {
+  const { config } = useConfig(configProp, columns);
+  const isControlled = useIsControlled("useDataTableQuery", queryProp);
+
+  const { query, setQuery } = useQueryStore(isControlled, {
+    config,
+    query: queryProp,
+    onQueryChange: onQueryChangeProp as QueryStoreOptions["onQueryChange"],
+    urlOptions: {
+      urlKeys: config.urlKeys,
+      history,
+      scroll,
+      shallow,
+      clearOnDefault,
+      startTransition,
+    },
+    debounceMs: shallow ? undefined : debounceMs,
+  });
+
+  const onQueryChange = useStableCallback((next: TQuery) => {
+    setQuery(next, {
+      isDebounced: getIsTypedChange(query, next),
+      isClearing: getIsClearingChange(query, next),
+    });
+  });
+
+  const debouncedQuery = useDebouncedQuery(query, debounceMs);
+
   return {
-    table,
-    query,
-    status,
-    error,
-    refetch: onRetry ?? NOOP,
-    loadMore: fetched?.loadMore,
+    query: query as TQuery,
+    debouncedQuery: debouncedQuery as TQuery,
+    onQueryChange,
   };
 }
 
-interface UseDataTableQueryProps<TData extends RowData> {
-  config?: DataTableConfigInput;
-  columns?: TableOptions<DataTableFeatures, TData>["columns"];
+function useIsControlled(
+  hookName: string,
+  queryProp: DataTableQuery | undefined,
+) {
+  const [isControlled] = React.useState(queryProp !== undefined);
+  const hasSwitchedControl = isControlled !== (queryProp !== undefined);
+
+  React.useEffect(() => {
+    if (process.env.NODE_ENV === "production" || !hasSwitchedControl) return;
+    console.warn(
+      `${hookName}: \`query\` switched between set and unset. The hook keeps the mode it mounted with, so pass \`query\` on every render or never.`,
+    );
+  }, [hookName, hasSwitchedControl]);
+
+  return isControlled;
 }
 
-function useDataTableQuery<TData extends RowData>({
-  config: configProp,
-  columns = [],
-}: UseDataTableQueryProps<TData>): DataQuery {
-  const { config } = useConfig(configProp, columns);
-  const { query } = useUrlQueryStore({
-    config,
-    query: undefined,
-    onQueryChange: undefined,
-    urlOptions: { urlKeys: config.urlKeys },
-    debounceMs: undefined,
-  });
-  return query;
+function useDebouncedQuery(query: DataTableQuery, debounceMs: number) {
+  const [settledQuery, setSettledQuery] = React.useState(query);
+  const timeout = useTimeout();
+  const isTyping =
+    settledQuery !== query && getIsTypedChange(settledQuery, query);
+
+  if (!isTyping && settledQuery !== query) setSettledQuery(query);
+
+  React.useEffect(() => {
+    if (!isTyping) return;
+    timeout.start(debounceMs, () => setSettledQuery(query));
+    return timeout.clear;
+  }, [isTyping, query, debounceMs, timeout]);
+
+  return isTyping ? settledQuery : query;
+}
+
+function getIsTypedChange(previous: DataTableQuery, next: DataTableQuery) {
+  if (
+    next.perPage !== previous.perPage ||
+    next.joinOperator !== previous.joinOperator ||
+    (next.page !== previous.page && next.page !== 1) ||
+    JSON.stringify(next.sorting) !== JSON.stringify(previous.sorting) ||
+    getIsClearingChange(previous, next)
+  ) {
+    return false;
+  }
+  return (
+    next.globalFilter !== previous.globalFilter ||
+    getColumnFiltersKey(next.filters) !== getColumnFiltersKey(previous.filters)
+  );
+}
+
+function getIsClearingChange(previous: DataTableQuery, next: DataTableQuery) {
+  return (
+    next.filters.length < previous.filters.length ||
+    (next.globalFilter === "" && previous.globalFilter !== "")
+  );
 }
 
 function useQueryStore(
@@ -531,11 +490,15 @@ function useControlledQueryStore({
   config,
 }: QueryStoreOptions): QueryStore {
   const query = useStableQuery(queryProp ?? config.defaultQuery);
-  const pendingRef = React.useRef<{ base: DataQuery; next: DataQuery } | null>(
-    null,
-  );
+  const pendingRef = React.useRef<{
+    base: DataTableQuery;
+    next: DataTableQuery;
+  } | null>(null);
 
-  function setQuery(patch: QueryPatch, options: QueryUpdateOptions = {}) {
+  function setQuery(
+    patch: Partial<DataTableQuery>,
+    options: QueryUpdateOptions = {},
+  ) {
     const pending = pendingRef.current;
     const base = pending?.base === query ? pending.next : query;
     const next = mergeQuery(
@@ -572,14 +535,18 @@ function useUrlQueryStore({
   const { filterableIds, urlFilters } = useUrlFilters(config, filterParams);
 
   const query = useStableQuery({
+    page,
+    perPage,
     sorting: sort,
     filters: urlFilters,
     joinOperator,
-    search: config.enableGlobalFilter ? search : "",
-    page: { index: page - 1, size: perPage },
+    globalFilter: config.enableGlobalFilter ? search : "",
   });
 
-  function setQuery(patch: QueryPatch, options: QueryUpdateOptions = {}) {
+  function setQuery(
+    patch: Partial<DataTableQuery>,
+    options: QueryUpdateOptions = {},
+  ) {
     const updateOptions =
       options.isDebounced && debounceMs !== undefined && !options.isClearing
         ? { limitUrlUpdates: debounce(debounceMs) }
@@ -594,198 +561,19 @@ function useUrlQueryStore({
       void setFilterParams(params, updateOptions);
     }
 
-    const pageIndex = patch.page?.index;
     void setQueryState(
       {
         sort: patch.sorting,
         joinOperator: patch.joinOperator,
-        search: patch.search,
-        page: options.resetsPage
-          ? null
-          : pageIndex === undefined
-            ? undefined
-            : pageIndex + 1,
-        perPage: patch.page?.size,
+        search: patch.globalFilter,
+        page: options.resetsPage ? null : patch.page,
+        perPage: patch.perPage,
       },
       updateOptions,
     );
   }
 
   return { query, setQuery };
-}
-
-function useFetcher<TData>(
-  fetcher: DataFetcher<TData> | undefined,
-  query: DataQuery,
-  isCursor: boolean,
-) {
-  const [state, dispatch] = React.useReducer(
-    fetchReducer<TData>,
-    INITIAL_FETCH_STATE,
-  );
-  const fetcherRef = useValueAsRef(fetcher);
-  const requestIdRef = React.useRef(0);
-  const moreRequestRef = React.useRef<LoadMoreRequest | null>(null);
-  const isEnabled = fetcher !== undefined;
-  const { attempt } = state;
-
-  React.useEffect(() => {
-    const fetchRows = fetcherRef.current;
-    if (!isEnabled || !fetchRows) return;
-
-    const request = { query, attempt };
-    const requestId = ++requestIdRef.current;
-    const controller = new AbortController();
-
-    function getIsCurrent() {
-      return !controller.signal.aborted && requestId === requestIdRef.current;
-    }
-
-    new Promise<DataResult<TData>>((resolve) => {
-      resolve(fetchRows(query, { signal: controller.signal }));
-    }).then(
-      (result) => {
-        if (getIsCurrent()) dispatch({ type: "settle", request, result });
-      },
-      (error: unknown) => {
-        if (getIsCurrent()) dispatch({ type: "fail", request, error });
-      },
-    );
-
-    return () => {
-      controller.abort();
-      moreRequestRef.current?.controller.abort();
-      moreRequestRef.current = null;
-    };
-  }, [isEnabled, query, attempt, fetcherRef]);
-
-  const refetch = useStableCallback(() => dispatch({ type: "retry" }));
-
-  const loadMore = useStableCallback(() => {
-    const fetchRows = fetcher;
-    const { request, result } = state;
-    const nextCursor = getIsSettled(state, query)
-      ? result?.nextCursor
-      : undefined;
-    if (!fetchRows || !request || !result || !nextCursor) return;
-    if (moreRequestRef.current) return;
-
-    const controller = new AbortController();
-    const moreRequest = { controller };
-    moreRequestRef.current = moreRequest;
-    dispatch({ type: "loadMoreStart", request });
-
-    function getIsCurrent() {
-      return (
-        !controller.signal.aborted && moreRequestRef.current === moreRequest
-      );
-    }
-
-    new Promise<DataResult<TData>>((resolve) => {
-      resolve(
-        fetchRows(
-          { ...request.query, cursor: nextCursor },
-          { signal: controller.signal },
-        ),
-      );
-    }).then(
-      (page) => {
-        if (!getIsCurrent()) return;
-        moreRequestRef.current = null;
-        const rows = [...result.rows, ...page.rows];
-        const rowCount = page.rowCount ?? result.rowCount;
-        dispatch({
-          type: "settle",
-          request,
-          result: { rows, rowCount, nextCursor: page.nextCursor ?? null },
-        });
-      },
-      (error: unknown) => {
-        if (!getIsCurrent()) return;
-        moreRequestRef.current = null;
-        dispatch({ type: "loadMoreFail", request, error });
-      },
-    );
-  });
-
-  const isSettled = getIsSettled(state, query);
-  const moreStatus: DataLoadMoreStatus =
-    isSettled && state.more?.request === state.request
-      ? state.more.status
-      : "idle";
-  const moreError = moreStatus === "error" ? state.more?.error : undefined;
-  const hasMore = Boolean(isSettled && state.result?.nextCursor);
-
-  const loadMoreState = React.useMemo(
-    () =>
-      isCursor
-        ? {
-            hasMore,
-            status: moreStatus,
-            error: moreError,
-            onLoadMore: loadMore,
-          }
-        : undefined,
-    [isCursor, hasMore, moreStatus, moreError, loadMore],
-  );
-
-  if (!isEnabled) return null;
-
-  return {
-    result: state.result,
-    status: isSettled
-      ? state.status
-      : state.result
-        ? ("refreshing" as const)
-        : ("loading" as const),
-    error: isSettled ? state.error : undefined,
-    refetch,
-    loadMore: loadMoreState,
-  };
-}
-
-function fetchReducer<TData>(
-  state: FetchState<TData>,
-  action: FetchAction<TData>,
-): FetchState<TData> {
-  switch (action.type) {
-    case "retry":
-      return { ...state, attempt: state.attempt + 1 };
-    case "settle":
-      return {
-        ...state,
-        request: action.request,
-        result: action.result,
-        status: "idle",
-        error: undefined,
-        more: null,
-      };
-    case "fail":
-      return {
-        ...state,
-        request: action.request,
-        result: undefined,
-        status: "error",
-        error: action.error,
-        more: null,
-      };
-    case "loadMoreStart":
-      return {
-        ...state,
-        more: { request: action.request, status: "loading", error: undefined },
-      };
-    case "loadMoreFail":
-      return {
-        ...state,
-        more: { request: action.request, status: "error", error: action.error },
-      };
-  }
-}
-
-function getIsSettled<TData>(state: FetchState<TData>, query: DataQuery) {
-  return (
-    state.request?.query === query && state.request.attempt === state.attempt
-  );
 }
 
 function useConfig<TData extends RowData>(
@@ -843,16 +631,17 @@ function useUrlFilters(
 }
 
 function useStableQuery({
+  page,
+  perPage,
   joinOperator,
-  search,
+  globalFilter,
   ...query
-}: DataQuery): DataQuery {
+}: DataTableQuery): DataTableQuery {
   const sorting = useStableValue(query.sorting);
   const filters = useStableValue(query.filters);
-  const page = useStableValue(query.page);
   return React.useMemo(
-    () => ({ sorting, filters, joinOperator, search, page }),
-    [sorting, filters, joinOperator, search, page],
+    () => ({ page, perPage, sorting, filters, joinOperator, globalFilter }),
+    [page, perPage, sorting, filters, joinOperator, globalFilter],
   );
 }
 
@@ -862,19 +651,37 @@ function useStableValue<TValue>(value: TValue): TValue {
 }
 
 function mergeQuery(
-  query: DataQuery,
-  patch: QueryPatch,
+  query: DataTableQuery,
+  patch: Partial<DataTableQuery>,
   { resetsPage }: QueryUpdateOptions,
-): DataQuery {
-  const { page, ...rest } = patch;
+): DataTableQuery {
   return {
     ...query,
-    ...rest,
-    page: {
-      index: resetsPage ? 0 : (page?.index ?? query.page.index),
-      size: page?.size ?? query.page.size,
-    },
+    ...patch,
+    page: resetsPage ? 1 : (patch.page ?? query.page),
+    perPage: patch.perPage ?? query.perPage,
   };
+}
+
+const uniqueRowsCache = new WeakMap<object, readonly unknown[]>();
+
+function getUniqueRows<TData>(
+  data: readonly TData[],
+  getRowId: (row: TData, index: number) => string,
+): readonly TData[] {
+  const cached = uniqueRowsCache.get(data);
+  if (cached) return cached as readonly TData[];
+
+  const ids = new Set<string>();
+  const rows = data.filter((row, index) => {
+    const id = getRowId(row, index);
+    if (ids.has(id)) return false;
+    ids.add(id);
+    return true;
+  });
+  const uniqueRows = rows.length === data.length ? data : rows;
+  uniqueRowsCache.set(data, uniqueRows);
+  return uniqueRows;
 }
 
 function subscribeToHistory(onChange: () => void) {

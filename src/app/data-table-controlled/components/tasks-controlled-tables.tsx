@@ -2,12 +2,16 @@
 
 import * as React from "react";
 
-import type { DataQuery } from "@/lib/data-table-types";
+import type { DataTableQuery } from "@/lib/data-table-types";
 
+import { useDataTableFetch } from "@/hooks/use-data-table-fetch";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
-import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import {
+  useDataTable,
+  useDataTableQuery,
+} from "@/registry/bases/radix/hooks/use-data-table";
 
 import { tasksApiColumns } from "../../components/tasks-api-columns";
 import { fetchTasks } from "../../lib/fetch-tasks";
@@ -27,18 +31,25 @@ export function TasksControlledTables() {
 
 interface TasksSectionProps {
   title: string;
-  initialQuery: DataQuery;
+  initialQuery: DataTableQuery;
 }
 
 function TasksSection({ title, initialQuery }: TasksSectionProps) {
   const headingId = React.useId();
   const [query, setQuery] = React.useState(initialQuery);
+  const { debouncedQuery } = useDataTableQuery({
+    config: tasksTableConfig,
+    query,
+    onQueryChange: setQuery,
+  });
+  const tasks = useDataTableFetch(fetchTasks, { query: debouncedQuery });
+
   const { table } = useDataTable({
     config: tasksTableConfig,
     columns: tasksApiColumns,
-    fetcher: fetchTasks,
     query,
     onQueryChange: setQuery,
+    ...tasks,
     getRowId: (row) => row.id,
   });
 
@@ -56,7 +67,7 @@ function TasksSection({ title, initialQuery }: TasksSectionProps) {
   );
 }
 
-function getStatusQuery(statuses: string[]): DataQuery {
+function getStatusQuery(statuses: string[]): DataTableQuery {
   return {
     ...tasksTableConfig.defaultQuery,
     filters: [

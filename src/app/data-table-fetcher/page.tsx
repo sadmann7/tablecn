@@ -10,7 +10,7 @@ import { TasksFetcherTable } from "./components/tasks-fetcher-table";
 export const metadata: Metadata = {
   title: "Data Table with a fetcher",
   description:
-    "A data table that fetches its own rows from a route handler with plain fetch.",
+    "A data table whose rows come from useDataTableFetch, a small fetch hook for apps without TanStack Query.",
 };
 
 export default function DataTableFetcherPage() {

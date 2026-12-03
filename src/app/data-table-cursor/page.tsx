@@ -10,7 +10,7 @@ import { TasksCursorTable } from "./components/tasks-cursor-table";
 export const metadata: Metadata = {
   title: "Data Table with Load more",
   description:
-    "A data table that pages with a keyset cursor and appends each page with a Load more row.",
+    "A data table that loads keyset pages with useInfiniteQuery and appends each page with a Load more row.",
 };
 
 export default function DataTableCursorPage() {

@@ -1,23 +1,35 @@
+import {
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+  useInfiniteQuery,
+} from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import * as React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type {
-  DataFetcher,
-  DataQuery,
-  DataResult,
-} from "@/lib/data-table-types";
+import type { DataResult, DataTableQuery } from "@/lib/data-table-types";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
+import { fromTanStackInfiniteQuery } from "@/lib/data-table-tanstack-query";
 import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
-import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/use-data-table";
+import {
+  useDataTable as useAriaDataTable,
+  useDataTableQuery as useAriaDataTableQuery,
+} from "@/registry/bases/aria/hooks/use-data-table";
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
-import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
+import {
+  useDataTable as useBaseDataTable,
+  useDataTableQuery as useBaseDataTableQuery,
+} from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
-import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import {
+  useDataTable as useRadixDataTable,
+  useDataTableQuery as useRadixDataTableQuery,
+} from "@/registry/bases/radix/hooks/use-data-table";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -36,29 +48,51 @@ interface Task {
 }
 
 interface Request {
-  query: DataQuery;
-  signal: AbortSignal;
+  query: DataTableQuery;
+  cursor: string;
   resolve: (result: DataResult<Task>) => void;
   reject: (error: unknown) => void;
 }
 
 const bases = [
-  { name: "radix", DataTable: RadixDataTable, useDataTable: useRadixDataTable },
-  { name: "base", DataTable: BaseDataTable, useDataTable: useBaseDataTable },
-  { name: "aria", DataTable: AriaDataTable, useDataTable: useAriaDataTable },
+  {
+    name: "radix",
+    DataTable: RadixDataTable,
+    useDataTable: useRadixDataTable,
+    useDataTableQuery: useRadixDataTableQuery,
+  },
+  {
+    name: "base",
+    DataTable: BaseDataTable,
+    useDataTable: useBaseDataTable,
+    useDataTableQuery: useBaseDataTableQuery,
+  },
+  {
+    name: "aria",
+    DataTable: AriaDataTable,
+    useDataTable: useAriaDataTable,
+    useDataTableQuery: useAriaDataTableQuery,
+  },
 ] as const;
 
 type Base = (typeof bases)[number];
 
+const renderedTitles: string[] = [];
+
+beforeAll(() => {
+  notifyManager.setScheduler(queueMicrotask);
+});
+
 afterEach(() => {
   vi.useRealTimers();
   window.history.replaceState(null, "", "/");
+  renderedTitles.length = 0;
 });
 
-describe.each(bases)("DataTable cursor pagination ($name)", (ui) => {
+describe.each(bases)("DataTable Load more ($name)", (ui) => {
   it("renders a Load more row in place of the pager", async () => {
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
 
     const button = screen.getByRole("button", { name: "Load more" });
     const loadMoreRow = button.closest("tr");
@@ -68,23 +102,20 @@ describe.each(bases)("DataTable cursor pagination ($name)", (ui) => {
     expect(
       container.querySelector("[data-slot=data-table-pagination]"),
     ).toBeNull();
-    expect(requests[0]?.query.cursor).toBeUndefined();
+    expect(requests[0]?.cursor).toBe("");
   });
 
   it("sets aria-rowcount and aria-rowindex", async () => {
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
 
     expect(getTable(container).getAttribute("aria-rowcount")).toBe("7");
-    expect(
-      container.querySelector("thead tr")?.getAttribute("aria-rowindex"),
-    ).toBe(ui.name === "aria" ? null : "1");
     expect(getRowIndexes(container)).toEqual(["2", "3"]);
   });
 
   it("uses -1 for aria-rowcount when the total is unknown", async () => {
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1")));
+    await settle(requests[0], getPage(["a", "b"], "c1"));
 
     expect(getTable(container).getAttribute("aria-rowcount")).toBe("-1");
     expect(screen.getByText("2 loaded")).toBeDefined();
@@ -92,14 +123,14 @@ describe.each(bases)("DataTable cursor pagination ($name)", (ui) => {
 
   it("appends each page in order and drops the row on the last page", async () => {
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 5)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 5));
 
-    clickLoadMore();
-    expect(requests[1]?.query.cursor).toBe("c1");
-    await act(async () => requests[1]?.resolve(getPage(["c", "d"], "c2", 5)));
-    clickLoadMore();
-    expect(requests[2]?.query.cursor).toBe("c2");
-    await act(async () => requests[2]?.resolve(getPage(["e"], null, 5)));
+    await clickLoadMore();
+    expect(requests[1]?.cursor).toBe("c1");
+    await settle(requests[1], getPage(["c", "d"], "c2"));
+    await clickLoadMore();
+    expect(requests[2]?.cursor).toBe("c2");
+    await settle(requests[2], getPage(["e"], null));
 
     expect(getTitles(container)).toEqual(["a", "b", "c", "d", "e"]);
     expect(getRowIndexes(container)).toEqual(["2", "3", "4", "5", "6"]);
@@ -107,63 +138,69 @@ describe.each(bases)("DataTable cursor pagination ($name)", (ui) => {
     expect(getTable(container).getAttribute("aria-rowcount")).toBe("6");
   });
 
-  it("keeps the loaded rows undimmed while loading more", async () => {
+  it("keeps the loaded rows undimmed and ignores clicks while loading more", async () => {
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
 
-    clickLoadMore();
+    await clickLoadMore();
 
     const button = screen.getByRole("button", { name: "Loading more..." });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(container.querySelector("tbody")?.dataset.status).toBeUndefined();
     expect(getTable(container).hasAttribute("aria-busy")).toBe(false);
-    expect(container.querySelector("[data-slot=data-table-progress]")).toBe(
-      null,
-    );
 
     fireEvent.click(button);
+    await flush();
     expect(requests).toHaveLength(2);
+  });
+
+  it("drops a row that a later page repeats", async () => {
+    const { container, requests } = renderTable(ui);
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
+
+    await clickLoadMore();
+    await settle(requests[1], getPage(["b", "c"], "c2", 6));
+
+    expect(getTitles(container)).toEqual(["a", "b", "c"]);
   });
 
   it("moves focus to the first new row and reads the loaded count", async () => {
     vi.useFakeTimers();
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
 
     screen.getByRole("button", { name: "Load more" }).focus();
-    clickLoadMore();
-    settleResultStatus();
+    await clickLoadMore();
+    await settleResultStatus();
     expect(getResultCount()).toBe("2 of 6 results loaded");
-    await act(async () => requests[1]?.resolve(getPage(["c", "d"], "c2", 6)));
+    await settle(requests[1], getPage(["c", "d"], "c2"));
 
     const rows = getTable(container).querySelectorAll("tbody tr");
     expect(document.activeElement).toBe(rows[2]);
     expect(rows[2]?.getAttribute("aria-rowindex")).toBe("4");
-    settleResultStatus();
+    await settleResultStatus();
     expect(getResultCount()).toBe("4 of 6 results loaded");
   });
 
   it("keeps focus on the button and offers Retry when loading more fails", async () => {
-    vi.useFakeTimers();
     const { container, requests } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
 
     const button = screen.getByRole("button", { name: "Load more" });
     button.focus();
-    clickLoadMore();
-    await act(async () => requests[1]?.reject(new Error("Network down")));
+    await clickLoadMore();
+    await fail(requests[1], new Error("Network down"));
 
     expect(screen.getByRole("alert").textContent).toBe("Network down");
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(retry).toBe(button);
     expect(document.activeElement).toBe(retry);
-    settleResultStatus();
-    expect(getResultCount()).toBe("2 of 6 results loaded");
     expect(getTitles(container)).toEqual(["a", "b"]);
 
     fireEvent.click(retry);
-    expect(requests[2]?.query.cursor).toBe("c1");
-    await act(async () => requests[2]?.resolve(getPage(["c"], "c2", 6)));
+    await flush();
+    expect(requests[2]?.cursor).toBe("c1");
+    await settle(requests[2], getPage(["c"], "c2"));
 
     expect(getTitles(container)).toEqual(["a", "b", "c"]);
     expect(document.activeElement).toBe(
@@ -171,43 +208,53 @@ describe.each(bases)("DataTable cursor pagination ($name)", (ui) => {
     );
   });
 
-  it("starts over from the first page when the query changes", async () => {
-    vi.useFakeTimers();
+  it("doesn't move focus later after a Load more failed", async () => {
     const { container, requests, getTable: getTanStackTable } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
-    clickLoadMore();
-    await act(async () => requests[1]?.resolve(getPage(["c", "d"], "c2", 6)));
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
 
-    act(() => getTanStackTable()?.setGlobalFilter("x"));
-    await act(() => vi.runAllTimersAsync());
+    screen.getByRole("button", { name: "Load more" }).focus();
+    await clickLoadMore();
+    await fail(requests[1], new Error("Network down"));
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
 
-    expect(requests[2]?.query.cursor).toBeUndefined();
-    expect(requests[2]?.query.search).toBe("x");
-    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    act(() => getTanStackTable()?.setSorting([{ id: "title", desc: true }]));
+    await flush();
+    await settle(requests.at(-1), getPage(["a", "b", "c", "d"], "c9", 6));
 
-    await act(async () => requests[2]?.resolve(getPage(["x1", "x2"], "x", 3)));
+    expect(getTitles(container)).toEqual(["a", "b", "c", "d"]);
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it("starts over from the first page when the query changes", async () => {
+    const { container, requests, getTable: getTanStackTable } = renderTable(ui);
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
+    await clickLoadMore();
+    await settle(requests[1], getPage(["c", "d"], "c2"));
+
+    act(() => getTanStackTable()?.setSorting([{ id: "title", desc: true }]));
+    await flush();
+
+    expect(requests[2]?.cursor).toBe("");
+    expect(requests[2]?.query.sorting).toEqual([{ id: "title", desc: true }]);
+    await settle(requests[2], getPage(["x1", "x2"], "x", 3));
 
     expect(getTitles(container)).toEqual(["x1", "x2"]);
     expect(getRowIndexes(container)).toEqual(["2", "3"]);
     expect(getTable(container).getAttribute("aria-rowcount")).toBe("4");
   });
 
-  it("aborts a Load more in flight when the query changes", async () => {
-    vi.useFakeTimers();
-    const { container, requests, getTable: getTanStackTable } = renderTable(ui);
-    await act(async () => requests[0]?.resolve(getPage(["a", "b"], "c1", 6)));
-    clickLoadMore();
-    const loadMore = requests[1];
+  it("renders only the new rows when a page is appended", async () => {
+    const { requests } = renderTable(ui);
+    await settle(requests[0], getPage(["a", "b"], "c1", 6));
+    await clickLoadMore();
+    renderedTitles.length = 0;
 
-    act(() => getTanStackTable()?.setGlobalFilter("x"));
-    await act(() => vi.runAllTimersAsync());
+    await settle(requests[1], getPage(["c", "d"], "c2"));
 
-    expect(loadMore?.signal.aborted).toBe(true);
-    await act(async () => requests[2]?.resolve(getPage(["x1"], "x", 3)));
-    await act(async () => loadMore?.resolve(getPage(["late"], "c2", 6)));
-
-    expect(getTitles(container)).toEqual(["x1"]);
-    expect(screen.getByRole("button", { name: "Load more" })).toBeDefined();
+    expect([...renderedTitles].sort()).toEqual(["c", "d"]);
   });
 });
 
@@ -217,7 +264,11 @@ const columns = columnHelper.columns([
   columnHelper.accessor("title", {
     id: "title",
     header: "Title",
-    meta: { label: "Title", variant: "text" },
+    cell: ({ getValue }) => {
+      const title = getValue();
+      renderedTitles.push(title);
+      return title;
+    },
   }),
   columnHelper.accessor("status", { id: "status", header: "Status" }),
 ]);
@@ -228,22 +279,39 @@ const config = createDataTableConfig({
 });
 
 function renderTable(ui: Base) {
-  const { DataTable, useDataTable } = ui;
+  const { DataTable, useDataTable, useDataTableQuery } = ui;
   const requests: Request[] = [];
-  const fetcher: DataFetcher<Task> = (query, { signal }) =>
-    new Promise((resolve, reject) => {
-      requests.push({ query, signal, resolve, reject });
-    });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const tableRef: {
     current: ReturnType<typeof useDataTable<Task>>["table"] | null;
   } = { current: null };
 
   function Harness() {
+    const { query, debouncedQuery, onQueryChange } = useDataTableQuery({
+      config,
+    });
+    const tasksQuery = useInfiniteQuery({
+      queryKey: ["tasks", debouncedQuery],
+      queryFn: ({ pageParam }) =>
+        new Promise<DataResult<Task>>((resolve, reject) => {
+          requests.push({
+            query: debouncedQuery,
+            cursor: pageParam,
+            resolve,
+            reject,
+          });
+        }),
+      initialPageParam: "",
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    });
     const { table } = useDataTable<Task>({
       config,
       columns,
-      fetcher,
-      pagination: "cursor",
+      query,
+      onQueryChange,
+      ...fromTanStackInfiniteQuery(tasksQuery),
       getRowId: (row) => row.id,
     });
     React.useEffect(() => {
@@ -253,9 +321,11 @@ function renderTable(ui: Base) {
   }
 
   const view = render(
-    <NuqsTestingAdapter hasMemory>
-      <Harness />
-    </NuqsTestingAdapter>,
+    <QueryClientProvider client={queryClient}>
+      <NuqsTestingAdapter hasMemory>
+        <Harness />
+      </NuqsTestingAdapter>
+    </QueryClientProvider>,
   );
   return { ...view, requests, getTable: () => tableRef.current };
 }
@@ -272,8 +342,27 @@ function getPage(
   };
 }
 
-function clickLoadMore() {
+async function flush() {
+  await act(async () => {
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+  });
+}
+
+async function settle(request: Request | undefined, page: DataResult<Task>) {
+  if (!request) throw new Error("No request to settle");
+  await act(async () => request.resolve(page));
+  await flush();
+}
+
+async function fail(request: Request | undefined, error: unknown) {
+  if (!request) throw new Error("No request to fail");
+  await act(async () => request.reject(error));
+  await flush();
+}
+
+async function clickLoadMore() {
   fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await flush();
 }
 
 function getTable(container: HTMLElement) {
@@ -301,6 +390,6 @@ function getResultCount() {
   );
 }
 
-function settleResultStatus() {
-  void act(() => vi.advanceTimersByTime(500));
+async function settleResultStatus() {
+  await act(() => vi.advanceTimersByTimeAsync(500));
 }

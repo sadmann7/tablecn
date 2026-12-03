@@ -1,15 +1,23 @@
 "use client";
 
+import { useInfiniteQuery } from "@tanstack/react-query";
+
 import type { DataTableColumnConfigs } from "@/lib/data-table-types";
 
 import { type Task } from "@/db/schema";
 import { createDataTableConfig } from "@/lib/data-table-config";
+import { fromTanStackInfiniteQuery } from "@/lib/data-table-tanstack-query";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
-import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import {
+  useDataTable,
+  useDataTableQuery,
+} from "@/registry/bases/radix/hooks/use-data-table";
 
 import { tasksApiColumns } from "../../components/tasks-api-columns";
-import { fetchTasksByCursor } from "../../lib/fetch-tasks";
+import { fetchTasksAfter } from "../../lib/fetch-tasks";
+
+const MAX_PAGES = 20;
 
 const tasksCursorTableConfig = createDataTableConfig({
   columns: {
@@ -24,11 +32,25 @@ const tasksCursorTableConfig = createDataTableConfig({
 });
 
 export function TasksCursorTable() {
+  const { query, debouncedQuery, onQueryChange } = useDataTableQuery({
+    config: tasksCursorTableConfig,
+  });
+
+  const tasksQuery = useInfiniteQuery({
+    queryKey: ["tasks", "cursor", { ...debouncedQuery, page: 1 }],
+    queryFn: ({ pageParam, signal }) =>
+      fetchTasksAfter(debouncedQuery, pageParam, { signal }),
+    initialPageParam: "",
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    maxPages: MAX_PAGES,
+  });
+
   const { table } = useDataTable({
     config: tasksCursorTableConfig,
     columns: tasksApiColumns,
-    fetcher: fetchTasksByCursor,
-    pagination: "cursor",
+    query,
+    onQueryChange,
+    ...fromTanStackInfiniteQuery(tasksQuery),
     getRowId: (row) => row.id,
   });
 
