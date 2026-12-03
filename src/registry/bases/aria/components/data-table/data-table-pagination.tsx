@@ -86,9 +86,14 @@ function DataTablePaginationContent<TData extends RowData>({
   const sizeOptions = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
-  const pageCount = Math.max(table.getPageCount(), 1);
-  const canPreviousPage = table.getCanPreviousPage();
-  const canNextPage = table.getCanNextPage();
+  const knownPageCount = table.getPageCount();
+  const pageCount = Math.max(knownPageCount, 1);
+  const status = table.options.status ?? "idle";
+  const isDisabled = status === "loading" || status === "error";
+  const isPageCountKnown = !isDisabled && knownPageCount >= 0;
+  const canPreviousPage = !isDisabled && table.getCanPreviousPage();
+  const canNextPage = !isDisabled && table.getCanNextPage();
+  const canLastPage = canNextPage && isPageCountKnown;
   const dir = useDirection();
 
   const hiddenSelectedRowCount = selectedRowCount - visibleSelectedRowCount;
@@ -130,6 +135,7 @@ function DataTablePaginationContent<TData extends RowData>({
               if (value == null) return;
               table.setPageSize(Number(value));
             }}
+            isDisabled={isDisabled}
             placeholder={`${pageSize}`}
           >
             <SelectTrigger className="w-18">
@@ -147,7 +153,8 @@ function DataTablePaginationContent<TData extends RowData>({
           </Select>
         </div>
         <div className="flex items-center justify-center text-sm font-medium">
-          Page {pageIndex + 1} of {pageCount}
+          Page {pageIndex + 1}
+          {isPageCountKnown ? ` of ${pageCount}` : null}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -205,7 +212,7 @@ function DataTablePaginationContent<TData extends RowData>({
             size="icon"
             className="hidden lg:flex"
             onPress={() => table.setPageIndex(pageCount - 1)}
-            isDisabled={!canNextPage}
+            isDisabled={!canLastPage}
           >
             <IconPlaceholder
               lucide="ChevronsRight"
