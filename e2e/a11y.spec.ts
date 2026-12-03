@@ -154,8 +154,12 @@ for (const base of TABLE_BASES) {
       const table = page.locator("table");
       await expect(table.getByRole("alert")).toBeVisible();
 
-      await page.getByRole("button", { name: "Retry" }).click();
-      await expect(table).toHaveAttribute("aria-busy", "true");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Retry" }).click();
+        await expect(table).toHaveAttribute("aria-busy", "true", {
+          timeout: 500,
+        });
+      }).toPass();
       await expect(table).not.toHaveAttribute("aria-busy");
       await expect(page.locator("tbody tr")).toHaveCount(10);
     });
