@@ -5,6 +5,7 @@ import { DEFAULT_STYLE_ID } from "@/lib/constants";
 import "./src/env";
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   cacheComponents: true,
   reactCompiler: true,
   async redirects() {

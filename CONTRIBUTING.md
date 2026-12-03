@@ -6,39 +6,10 @@ If you have any questions, feel free to reach out to [@sadmann17](https://x.com/
 
 ## Project Structure
 
-This repository contains two table implementations, each with its own hooks, components, and demo pages:
+This repository contains two table implementations. Their components and hooks live under `src/registry/bases/<base>`, once per base (Radix UI, Base UI, React Aria), with shared logic in `src/lib`:
 
 - **Data Table**: a server-driven table for displaying db records with sorting, filtering, pagination, and read-only rows.
 - **Data Grid**: an interactive spreadsheet-like grid with inline editing, virtualized rows, keyboard navigation, live data updates, and multiplayer collaboration.
-
-```text
-src/
-├── app/
-│   ├── page.tsx                  # Data Table demo (home page)
-│   ├── data-grid/                # Data Grid demo
-│   └── data-grid-multiplayer/    # Data Grid with real-time collaboration (PartyServer and TanStack DB)
-│
-├── components/
-│   ├── data-table/               # Data Table ui components (toolbar, filters, pagination…)
-│   ├── data-grid/                # Data Grid ui components (cells, menus, presence…)
-│   ├── layouts/                  # Site header and mobile navigation
-│   └── ui/                       # shadcn/ui primitives
-│
-├── hooks/
-│   ├── use-data-table.ts         # Data Table logic (sorting, filtering, pagination)
-│   ├── use-data-grid.ts          # Data Grid logic (editing, selection, virtualization…)
-│   └── use-multiplayer-room.ts   # Room WebSocket connection and presence
-│
-├── db/                           # Drizzle schema, migrations, and seed scripts
-├── config/                       # Site config and navigation links
-└── styles/                       # Global styles
-
-party/                            # PartyServer room server (runs separately via pnpm dev:multiplayer)
-├── index.ts                      # Rooms: connections, presence, writes, and acks
-├── types.ts                      # Shared message types (client ↔ server)
-├── constants.ts                  # Shared constants (colors, adjectives, animals…)
-└── seeds.ts                      # Seed rows for new rooms
-```
 
 ### Data Table vs Data Grid
 
