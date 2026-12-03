@@ -596,6 +596,60 @@ describe("DataGrid rendering", () => {
     expect(table.atoms.rowSelection.get()).toEqual({});
   });
 
+  it("keeps focus on a non-editing cell on Escape", () => {
+    const { container, table } = renderDataGrid();
+    const cell = getCellWrapper(container, "2", "trick");
+
+    act(() => {
+      table.setFocusedCell("2", "trick");
+      cell?.focus();
+    });
+    act(() => {
+      cell?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+
+    expect(document.activeElement).toBe(cell);
+    expect(table.getFocusedCell()?.id).toBe("2_trick");
+  });
+
+  it("keeps focus on a column header on Escape", () => {
+    const { container, table } = renderDataGrid();
+
+    act(() => {
+      table.setFocusedCell("1", "name");
+      getCellWrapper(container, "1", "name")?.focus();
+    });
+    act(() => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowUp",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    const trigger = getHeaderTrigger(container, "name");
+    expect(document.activeElement).toBe(trigger);
+
+    act(() => {
+      trigger?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("moves from the focused grid back into the last focused cell", () => {
     const { container, table } = renderDataGrid();
     const grid = screen.getByRole("grid");
@@ -605,11 +659,9 @@ describe("DataGrid rendering", () => {
       getCellWrapper(container, "2", "trick")?.focus();
     });
     act(() => {
-      document.activeElement?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      );
+      table.resetCellSelection(true);
+      grid.focus();
     });
-    expect(document.activeElement).toBe(grid);
     expect(table.getFocusedCell()).toBeUndefined();
 
     act(() => {
@@ -645,7 +697,10 @@ describe("DataGrid rendering", () => {
       table.setFocusedCell("2", "trick");
       getCellWrapper(container, "2", "trick")?.focus();
     });
-    press(document.activeElement, "Escape");
+    act(() => {
+      table.resetCellSelection(true);
+      grid.focus();
+    });
     press(grid, "ArrowDown");
     expect(table.getFocusedCell()?.id).toBe("2_trick");
 
@@ -655,8 +710,10 @@ describe("DataGrid rendering", () => {
     });
     press(document.activeElement, "ArrowUp");
     expect(document.activeElement).toBe(getHeaderTrigger(container, "name"));
-    press(document.activeElement, "Escape");
-    expect(document.activeElement).toBe(grid);
+    act(() => {
+      table.resetCellSelection(true);
+      grid.focus();
+    });
 
     press(grid, "ArrowDown");
     expect(table.getFocusedCell()?.id).toBe("1_name");
@@ -1356,6 +1413,39 @@ describe("DataGrid rendering", () => {
         header.getAttribute("aria-sort"),
       ]),
     ).toEqual([["Trick", "descending"]]);
+  });
+
+  it("moves focus on mousedown and edits only on a second click", () => {
+    const { container, table } = renderDataGrid();
+    const firstCell = getCellWrapper(container, "1", "name");
+    const secondCell = getCellWrapper(container, "2", "trick");
+    if (!firstCell || !secondCell) throw new Error("Cells did not render");
+
+    act(() => {
+      fireEvent.mouseDown(firstCell, { button: 0 });
+      fireEvent.mouseUp(firstCell, { button: 0 });
+      fireEvent.click(firstCell, { button: 0 });
+      fireEvent.mouseDown(secondCell, { button: 0 });
+    });
+
+    expect(firstCell.hasAttribute("data-focused")).toBe(false);
+    expect(secondCell.hasAttribute("data-focused")).toBe(true);
+    expect(document.activeElement).toBe(secondCell);
+
+    act(() => {
+      fireEvent.mouseUp(secondCell, { button: 0 });
+      fireEvent.click(secondCell, { button: 0 });
+    });
+
+    expect(table.getEditingCell()).toBeNull();
+
+    act(() => {
+      fireEvent.mouseDown(secondCell, { button: 0 });
+      fireEvent.mouseUp(secondCell, { button: 0 });
+      fireEvent.click(secondCell, { button: 0 });
+    });
+
+    expect(table.getEditingCell()).toEqual({ rowId: "2", columnId: "trick" });
   });
 });
 

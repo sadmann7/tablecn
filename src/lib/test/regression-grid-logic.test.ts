@@ -1,0 +1,194 @@
+import type { Table } from "@tanstack/react-table";
+
+import * as fc from "fast-check";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { DataGridFeatures } from "@/lib/data-grid-features";
+import type { DataGridColumnMeta } from "@/lib/data-grid-types";
+
+import {
+  formatDateToString,
+  getEmptyCellValue,
+  parseLocalDate,
+  parseTsv,
+  scrollCellIntoView,
+} from "@/lib/data-grid-utils";
+
+const plainFieldArbitrary = fc
+  .string({ minLength: 1, maxLength: 8 })
+  .filter((field) => !/[\t\n\r"]/.test(field));
+
+const plainGridArbitrary = fc.integer({ min: 1, max: 5 }).chain((columnCount) =>
+  fc.array(
+    fc.array(plainFieldArbitrary, {
+      minLength: columnCount,
+      maxLength: columnCount,
+    }),
+    { minLength: 1, maxLength: 5 },
+  ),
+);
+
+describe("parseTsv", () => {
+  it("parses Windows line endings the same as Unix ones", () => {
+    fc.assert(
+      fc.property(plainGridArbitrary, (grid) => {
+        const columnCount = grid[0]?.length ?? 1;
+        const crlf = grid.map((row) => row.join("\t")).join("\r\n");
+        const lf = grid.map((row) => row.join("\t")).join("\n");
+
+        expect(parseTsv(crlf, columnCount)).toEqual(grid);
+        expect(parseTsv(`${crlf}\r\n`, columnCount)).toEqual(
+          parseTsv(`${lf}\n`, columnCount),
+        );
+      }),
+    );
+  });
+
+  it("parses Windows line endings between quoted rows", () => {
+    expect(parseTsv('"a"\tb\r\nc\t"d\r\ne"\r\n', 2)).toEqual([
+      ["a", "b"],
+      ["c", "d\r\ne"],
+    ]);
+  });
+});
+
+describe("getEmptyCellValue", () => {
+  it.each([
+    ["select", null],
+    ["multi-select", []],
+    ["number", null],
+    ["date", null],
+    ["file", []],
+    ["boolean", false],
+    ["text", ""],
+    ["url", ""],
+  ] as const)("clears a %s cell to %j", (variant, emptyValue) => {
+    expect(getEmptyCellValue({ variant } as DataGridColumnMeta)).toEqual(
+      emptyValue,
+    );
+  });
+});
+
+describe("local dates", () => {
+  const initialTimeZone = process.env.TZ;
+
+  afterEach(() => {
+    if (initialTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = initialTimeZone;
+  });
+
+  it("keeps the calendar day of a date string in every time zone", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(
+          "UTC",
+          "America/Los_Angeles",
+          "America/New_York",
+          "Asia/Tokyo",
+          "Pacific/Kiritimati",
+          "Pacific/Pago_Pago",
+        ),
+        fc.date({
+          min: new Date(Date.UTC(1971, 0, 1)),
+          max: new Date(Date.UTC(2099, 11, 31)),
+          noInvalidDate: true,
+        }),
+        (timeZone, instant) => {
+          process.env.TZ = timeZone;
+          const dateString = instant.toISOString().slice(0, 10);
+          const [year, month, day] = dateString.split("-").map(Number);
+
+          const date = parseLocalDate(dateString);
+
+          expect(date?.getFullYear()).toBe(year);
+          expect(date?.getMonth()).toBe((month ?? 0) - 1);
+          expect(date?.getDate()).toBe(day);
+          expect(date && formatDateToString(date)).toBe(dateString);
+        },
+      ),
+    );
+  });
+});
+
+interface ScrollCase {
+  containerWidth: number;
+  startPinnedWidth: number;
+  endPinnedWidth: number;
+  cellLeft: number;
+  cellWidth: number;
+  isRtl: boolean;
+}
+
+const scrollCaseArbitrary = fc
+  .record({
+    containerWidth: fc.integer({ min: 400, max: 1600 }),
+    startPinnedWidth: fc.integer({ min: 0, max: 150 }),
+    endPinnedWidth: fc.integer({ min: 0, max: 150 }),
+    cellWidth: fc.integer({ min: 40, max: 90 }),
+    cellLeft: fc.integer({ min: -2000, max: 3000 }),
+    isRtl: fc.boolean(),
+  })
+  .filter(
+    ({ containerWidth, startPinnedWidth, endPinnedWidth, cellWidth }) =>
+      containerWidth - startPinnedWidth - endPinnedWidth > cellWidth,
+  );
+
+describe("scrollCellIntoView", () => {
+  it("scrolls a cell clear of the pinned columns on both sides", () => {
+    fc.assert(
+      fc.property(scrollCaseArbitrary, (scrollCase) => {
+        const { container, targetCell, tableRef } =
+          createScrollTarget(scrollCase);
+
+        scrollCellIntoView({
+          container,
+          targetCell,
+          tableRef,
+          viewportOffset: 0,
+          isRtl: scrollCase.isRtl,
+        });
+
+        const { left, right } = targetCell.getBoundingClientRect();
+        const [startEdge, endEdge] = scrollCase.isRtl
+          ? [scrollCase.endPinnedWidth, scrollCase.startPinnedWidth]
+          : [scrollCase.startPinnedWidth, scrollCase.endPinnedWidth];
+        expect(left).toBeGreaterThanOrEqual(startEdge);
+        expect(right).toBeLessThanOrEqual(scrollCase.containerWidth - endEdge);
+      }),
+    );
+  });
+});
+
+function createScrollTarget({
+  containerWidth,
+  startPinnedWidth,
+  endPinnedWidth,
+  cellLeft,
+  cellWidth,
+}: ScrollCase) {
+  const container = document.createElement("div");
+  const targetCell = document.createElement("div");
+  targetCell.dataset.columnId = "target";
+  let scrollLeft = 0;
+  Object.defineProperty(container, "scrollLeft", {
+    get: () => scrollLeft,
+    set: (value: number) => {
+      scrollLeft = value;
+    },
+  });
+  container.getBoundingClientRect = () =>
+    ({ left: 0, right: containerWidth }) as DOMRect;
+  targetCell.getBoundingClientRect = () =>
+    ({
+      left: cellLeft - scrollLeft,
+      right: cellLeft - scrollLeft + cellWidth,
+    }) as DOMRect;
+
+  const table = {
+    getColumn: () => ({ getIsPinned: () => false }),
+    getStartVisibleLeafColumns: () => [{ getSize: () => startPinnedWidth }],
+    getEndVisibleLeafColumns: () => [{ getSize: () => endPinnedWidth }],
+  } as unknown as Table<DataGridFeatures, Record<string, unknown>>;
+
+  return { container, targetCell, tableRef: { current: table } };
+}

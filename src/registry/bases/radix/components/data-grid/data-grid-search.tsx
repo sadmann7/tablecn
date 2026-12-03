@@ -95,6 +95,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
     }
 
     document.addEventListener("keydown", onEscape);
+
     return () => document.removeEventListener("keydown", onEscape);
   }, [searchOpen, table]);
 

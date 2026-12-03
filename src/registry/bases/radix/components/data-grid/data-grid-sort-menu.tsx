@@ -166,6 +166,7 @@ function DataGridSortMenuContent<TData extends RowData>({
     }
 
     window.addEventListener("keydown", onKeyDown);
+
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
