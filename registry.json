@@ -390,6 +390,72 @@
       ]
     },
     {
+      "name": "data-table-fetch",
+      "type": "registry:hook",
+      "title": "Data Table Fetch",
+      "description": "A hook that fetches data table rows with abort, stale response handling and retry, for apps without TanStack Query",
+      "dependencies": ["@tanstack/react-table"],
+      "files": [
+        {
+          "path": "src/hooks/use-data-table-fetch.ts",
+          "type": "registry:hook"
+        },
+        {
+          "path": "src/lib/data-table-utils.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/format.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-types.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-features.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-filters.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "data-table-tanstack-query",
+      "type": "registry:lib",
+      "title": "Data Table TanStack Query",
+      "description": "Adapters that turn a TanStack Query or infinite query result into the data table's rows, status and Load more props",
+      "dependencies": ["@tanstack/react-table"],
+      "files": [
+        {
+          "path": "src/lib/data-table-tanstack-query.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-utils.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/format.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-types.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-features.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-filters.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
       "name": "data-grid",
       "type": "registry:component",
       "title": "Data Grid",

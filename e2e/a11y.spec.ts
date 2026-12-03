@@ -125,6 +125,203 @@ for (const base of TABLE_BASES) {
   });
 }
 
+const TABLE_STATES = [
+  { name: "loading", search: "dataStatus=loading" },
+  { name: "refreshing", search: "dataStatus=refreshing" },
+  { name: "error", search: "dataStatus=error" },
+  { name: "empty", search: "search=zzzz" },
+] as const;
+
+for (const base of TABLE_BASES) {
+  test.describe(`${base} data table states`, () => {
+    for (const state of TABLE_STATES) {
+      test(`has no axe violations while ${state.name}`, async ({
+        page,
+      }, testInfo) => {
+        await page.goto(`/bases/${base}?view=table&${state.search}`, {
+          waitUntil: "networkidle",
+        });
+        await expect(page.locator("table tbody tr").first()).toBeVisible();
+
+        await expectNoAxeViolations(page, testInfo);
+      });
+    }
+
+    test("retries from the error state", async ({ page }) => {
+      await page.goto(`/bases/${base}?view=table&dataStatus=error`, {
+        waitUntil: "networkidle",
+      });
+      const table = page.locator("table");
+      await expect(table.getByRole("alert")).toBeVisible();
+
+      await expect(async () => {
+        await page.getByRole("button", { name: "Retry" }).click();
+        await expect(table).toHaveAttribute("aria-busy", "true", {
+          timeout: 500,
+        });
+      }).toPass();
+      await expect(table).not.toHaveAttribute("aria-busy");
+      await expect(page.locator("tbody tr")).toHaveCount(10);
+    });
+  });
+}
+
+const QUERY_DEMO_ROWS = Array.from({ length: 10 }, (_, index) => ({
+  id: `task-${index}`,
+  code: `TASK-${1000 + index}`,
+  title: `Task ${index}`,
+  status: "todo",
+  priority: "low",
+  label: "bug",
+  estimatedHours: index,
+  archived: false,
+  createdAt: "2026-11-01T00:00:00.000Z",
+  updatedAt: "2026-11-01T00:00:00.000Z",
+}));
+
+const QUERY_DEMOS = [
+  { name: "TanStack Query", path: "/data-table-query" },
+  { name: "a fetcher", path: "/data-table-fetcher" },
+] as const;
+
+for (const demo of QUERY_DEMOS) {
+  test.describe(`data table with ${demo.name}`, () => {
+    test("has no axe violations with rows", async ({ page }, testInfo) => {
+      await page.route("**/api/tasks**", (route) =>
+        route.fulfill({ json: { rows: QUERY_DEMO_ROWS, rowCount: 42 } }),
+      );
+      await page.goto(demo.path);
+      await expect(page.locator("tbody tr")).toHaveCount(10);
+      await expect(page.getByText("Page 1 of 5")).toBeVisible();
+
+      await expectNoAxeViolations(page, testInfo);
+    });
+
+    test("disables paging while the request fails, then retries", async ({
+      page,
+    }, testInfo) => {
+      let isFailing = true;
+      await page.route("**/api/tasks**", (route) =>
+        isFailing
+          ? route.fulfill({ status: 500, body: "" })
+          : route.fulfill({ json: { rows: QUERY_DEMO_ROWS, rowCount: 42 } }),
+      );
+      await page.goto(demo.path);
+      const retry = page.getByRole("button", { name: "Retry" });
+      await expect(retry).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.getByRole("button", { name: "Go to next page" }),
+      ).toBeDisabled();
+      await expectNoAxeViolations(page, testInfo);
+
+      isFailing = false;
+      await retry.click();
+      await expect(page.locator("tbody tr")).toHaveCount(10);
+      await expect(
+        page.getByRole("button", { name: "Go to next page" }),
+      ).toBeEnabled();
+    });
+  });
+}
+
+test.describe("data table with a fetcher", () => {
+  test("keeps the rows readable while refreshing", async ({
+    page,
+  }, testInfo) => {
+    let release = () => {};
+    await page.route("**/api/tasks**", async (route) => {
+      if (new URL(route.request().url()).searchParams.has("page")) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      await route.fulfill({ json: { rows: QUERY_DEMO_ROWS, rowCount: 42 } });
+    });
+    await page.goto("/data-table-fetcher");
+    await expect(page.locator("tbody tr")).toHaveCount(10);
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+    const table = page.locator("table");
+    await expect(table).toHaveAttribute("aria-busy", "true");
+    await expect(
+      page.getByRole("button", { name: "Refreshing..." }),
+    ).toBeDisabled();
+    await expectNoAxeViolations(page, testInfo);
+
+    release();
+    await expect(table).not.toHaveAttribute("aria-busy");
+    await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  });
+});
+
+test.describe("data tables with a controlled query", () => {
+  test("has no axe violations with two tables", async ({ page }, testInfo) => {
+    await page.route("**/api/tasks**", (route) =>
+      route.fulfill({ json: { rows: QUERY_DEMO_ROWS, rowCount: 42 } }),
+    );
+    await page.goto("/data-table-controlled");
+    await expect(page.locator("table")).toHaveCount(2);
+    await expect(page.getByText("Page 1 of 5")).toHaveCount(2);
+
+    await expectNoAxeViolations(page, testInfo);
+  });
+});
+
+test.describe("data table with Load more", () => {
+  test("has no axe violations before and after loading more", async ({
+    page,
+  }, testInfo) => {
+    let isFailing = false;
+    await page.route("**/api/tasks**", (route) => {
+      if (isFailing) return route.fulfill({ status: 500, body: "" });
+      const cursor = new URL(route.request().url()).searchParams.get("cursor");
+      const offset = cursor ? Number(cursor) : 0;
+      return route.fulfill({
+        json: {
+          rows: QUERY_DEMO_ROWS.map((row, index) => ({
+            ...row,
+            id: `task-${offset + index}`,
+            code: `TASK-${1000 + offset + index}`,
+          })),
+          rowCount: 30,
+          nextCursor: offset + 10 < 30 ? String(offset + 10) : null,
+        },
+      });
+    });
+    await page.goto("/data-table-cursor");
+    const table = page.locator("table");
+    const loadMore = page.getByRole("button", { name: "Load more" });
+    await expect(loadMore).toBeVisible();
+    await expect(table).toHaveAttribute("aria-rowcount", "31");
+    await expect(page.locator("[data-slot=data-table-pagination]")).toHaveCount(
+      0,
+    );
+    await expectNoAxeViolations(page, testInfo);
+
+    await loadMore.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("tbody tr[aria-rowindex]")).toHaveCount(20);
+    await expect(page.locator("tbody tr[aria-rowindex='12']")).toBeFocused();
+    await expect(resultCount(page)).toHaveText("20 of 30 results loaded");
+    await expectNoAxeViolations(page, testInfo);
+
+    isFailing = true;
+    await loadMore.click();
+    const retry = page.getByRole("button", { name: "Retry" });
+    await expect(retry).toBeFocused({ timeout: 15_000 });
+    await expect(table.getByRole("alert")).toBeVisible();
+    await expectNoAxeViolations(page, testInfo);
+
+    isFailing = false;
+    await page.keyboard.press("Enter");
+    await expect(page.locator("tbody tr[aria-rowindex]")).toHaveCount(30);
+    await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(
+      0,
+    );
+    await expect(table).toHaveAttribute("aria-rowcount", "31");
+  });
+});
+
 for (const base of GRID_BASES) {
   test.describe(`${base} data grid`, () => {
     test.beforeEach(async ({ page }) => {
@@ -424,6 +621,10 @@ function focusedCellPosition(page: Page) {
       col: Number(cell?.getAttribute("aria-colindex")),
     };
   });
+}
+
+function resultCount(page: Page) {
+  return page.locator("[data-slot=data-table] > [role=status]");
 }
 
 function announcer(page: Page) {
