@@ -297,5 +297,5 @@ function getResultCount() {
 }
 
 function settleResultStatus() {
-  act(() => vi.advanceTimersByTime(500));
+  void act(() => vi.advanceTimersByTime(500));
 }
