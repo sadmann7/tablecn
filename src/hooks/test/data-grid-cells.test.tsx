@@ -499,6 +499,53 @@ describe("DataGrid cells", () => {
         getCheckbox(getCell("2", "isPro")).getAttribute("aria-checked"),
       ).toBe("true");
     });
+
+    it("focuses on the first wrapper click and toggles on the second", () => {
+      const { getCell, getValue } = renderDataGrid();
+      const nameCell = getCell("1", "name");
+      const boolCell = getCell("2", "isPro");
+
+      clickCell(nameCell);
+      clickCell(boolCell);
+
+      expect(boolCell.hasAttribute("data-focused")).toBe(true);
+      expect(getValue("2", "isPro")).toBe(false);
+
+      clickCell(boolCell);
+
+      expect(getValue("2", "isPro")).toBe(true);
+    });
+
+    it("neither toggles nor starts editing after a drag off and back", () => {
+      const { getCell, getValue, table } = renderDataGrid();
+      const boolCell = getCell("2", "isPro");
+      const wrapper = getCheckbox(boolCell).parentElement;
+      if (!wrapper) throw new Error("No boolean wrapper");
+
+      clickCell(boolCell);
+      act(() => {
+        fireEvent.mouseDown(boolCell, { button: 0 });
+        fireEvent.mouseLeave(wrapper);
+        fireEvent.mouseUp(boolCell, { button: 0 });
+        fireEvent.click(boolCell, { button: 0 });
+      });
+
+      expect(getValue("2", "isPro")).toBe(false);
+      expect(table.getEditingCell()).toBeNull();
+    });
+
+    it("leaves a ctrl-click on a focused cell to the grid", () => {
+      const { getCell, getValue, table } = renderDataGrid();
+      const boolCell = getCell("2", "isPro");
+
+      clickCell(getCell("1", "name"));
+      clickCell(boolCell, { ctrlKey: true });
+      clickCell(boolCell, { ctrlKey: true });
+
+      expect(getValue("2", "isPro")).toBe(false);
+      expect(table.getIsCellSelected("1", "name")).toBe(true);
+      expect(table.getIsCellSelected("2", "isPro")).toBe(false);
+    });
   });
 
   describe("select", () => {
@@ -1664,6 +1711,18 @@ function getTextarea() {
 
 async function wait(ms: number) {
   await act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+}
+
+function clickCell(cell: HTMLElement, init: MouseEventInit = {}) {
+  for (const fire of [
+    fireEvent.mouseDown,
+    fireEvent.mouseUp,
+    fireEvent.click,
+  ]) {
+    act(() => {
+      fire(cell, { button: 0, ...init });
+    });
+  }
 }
 
 function getCheckbox(cell: HTMLElement) {

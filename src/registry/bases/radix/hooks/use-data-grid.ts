@@ -135,6 +135,11 @@ function useDataGrid<TData extends RowData>({
     cell: CellPosition;
     shouldScroll: boolean;
   } | null>(null);
+  const mouseDownCellRef = React.useRef<{
+    cell: CellPosition;
+    wasAlreadyFocused: boolean;
+    didDrag: boolean;
+  } | null>(null);
   const onEscapeKeyDownRef = useValueAsRef(onEscapeKeyDown);
   const messagesRef = useValueAsRef({
     ...defaultDataGridMessages,
@@ -289,10 +294,10 @@ function useDataGrid<TData extends RowData>({
   );
 
   const focusCell = React.useCallback(
-    (rowId: string, columnId: string) => {
+    (rowId: string, columnId: string, shouldScroll = true) => {
       tableRef.current?.setFocusedCell(rowId, columnId);
       tableRef.current?.setEditingCell(null);
-      focusCellElement({ rowId, columnId });
+      focusCellElement({ rowId, columnId }, shouldScroll);
     },
     [focusCellElement],
   );
@@ -340,6 +345,7 @@ function useDataGrid<TData extends RowData>({
   }, []);
 
   const blurCell = React.useCallback(() => {
+    mouseDownCellRef.current = null;
     const element = activeElement(ownerDocument(dataGridRef.current));
     if (tableRef.current?.getEditingCell() && element instanceof HTMLElement) {
       element.blur();
@@ -376,6 +382,9 @@ function useDataGrid<TData extends RowData>({
       const currentTable = tableRef.current;
       if (!currentTable) return;
 
+      const mouseDown = mouseDownCellRef.current;
+      mouseDownCellRef.current = null;
+
       const ranges = currentTable.atoms.cellSelection.get();
       const currentFocused = getFocusedCellPosition(ranges);
 
@@ -410,6 +419,23 @@ function useDataGrid<TData extends RowData>({
 
       if (columnId !== "select") currentTable.clearRowSelection();
 
+      const isSameMouseDownCell =
+        mouseDown?.cell.rowId === rowId && mouseDown.cell.columnId === columnId;
+
+      if (isSameMouseDownCell) {
+        if (mouseDown.wasAlreadyFocused && !mouseDown.didDrag) {
+          startEditing(rowId, columnId);
+        } else if (currentTable.getSearchOpen()) {
+          revealCell(
+            { rowId, columnId },
+            { shouldFocus: false, shouldScroll: true },
+          );
+        } else {
+          focusCellElement({ rowId, columnId });
+        }
+        return;
+      }
+
       if (
         !getHasCellRangeSelection(ranges) &&
         currentFocused?.rowId === rowId &&
@@ -420,7 +446,7 @@ function useDataGrid<TData extends RowData>({
         focusCell(rowId, columnId);
       }
     },
-    [focusCell, focusCellElement, startEditing],
+    [focusCell, focusCellElement, revealCell, startEditing],
   );
 
   const onCellDoubleClick = React.useCallback(
@@ -437,18 +463,53 @@ function useDataGrid<TData extends RowData>({
       if (event.button === 2) return;
 
       event.preventDefault();
+      if (event.button !== 0) return;
 
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
-        tableRef.current?.startCellDrag({ rowId, columnId });
+      const currentTable = tableRef.current;
+      if (!currentTable) return;
+
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        mouseDownCellRef.current = null;
+        return;
+      }
+
+      const ranges = currentTable.atoms.cellSelection.get();
+      const currentFocused = getFocusedCellPosition(ranges);
+      const isAlreadyFocused =
+        !getHasCellRangeSelection(ranges) &&
+        !currentTable.getHasRowSelection() &&
+        !currentTable.getEditingCell() &&
+        currentTable.getFocusedHeaderColumnId() === null &&
+        currentFocused?.rowId === rowId &&
+        currentFocused?.columnId === columnId;
+
+      mouseDownCellRef.current = {
+        cell: { rowId, columnId },
+        wasAlreadyFocused: isAlreadyFocused,
+        didDrag: false,
+      };
+
+      currentTable.startCellDrag({ rowId, columnId });
+      if (!isAlreadyFocused) {
+        focusCell(rowId, columnId, false);
+      } else {
+        focusCellElement({ rowId, columnId }, false);
       }
     },
-    [],
+    [focusCell, focusCellElement],
   );
 
   const onCellMouseEnter = React.useCallback(
     (rowId: string, columnId: string) => {
       const dragStartCell = tableRef.current?.getCellDragAnchor();
       if (!dragStartCell) return;
+
+      if (
+        mouseDownCellRef.current &&
+        (rowId !== dragStartCell.rowId || columnId !== dragStartCell.columnId)
+      ) {
+        mouseDownCellRef.current.didDrag = true;
+      }
 
       const currentFocused = getFocusedCell();
       if (
@@ -464,8 +525,16 @@ function useDataGrid<TData extends RowData>({
     [selectRange, getFocusedCell, focusCellElement],
   );
 
-  const onCellMouseUp = React.useCallback(() => {
+  const onCellMouseUp = React.useCallback((cell: CellPosition) => {
     tableRef.current?.endCellDrag();
+    const mouseDown = mouseDownCellRef.current;
+    if (
+      mouseDown &&
+      (mouseDown.cell.rowId !== cell.rowId ||
+        mouseDown.cell.columnId !== cell.columnId)
+    ) {
+      mouseDownCellRef.current = null;
+    }
   }, []);
 
   const onCellContextMenu = React.useCallback(
@@ -632,7 +701,8 @@ function useDataGrid<TData extends RowData>({
         hoveredCellKey = null;
       },
       onMouseUp: (event) => {
-        if (getEventCell(event)) onCellMouseUp();
+        const cell = getEventCell(event);
+        if (cell) onCellMouseUp(cell);
       },
       onContextMenu: (event) => {
         const cell = getEventCell(event);
@@ -928,8 +998,7 @@ function useDataGrid<TData extends RowData>({
           break;
         }
         case "Escape":
-          dataGridRef.current?.focus();
-          break;
+          return true;
         case "Tab":
           if (shiftKey) {
             if (headerIndex === 0) {
@@ -968,6 +1037,7 @@ function useDataGrid<TData extends RowData>({
 
   const onDataGridKeyDown = React.useCallback(
     (event: KeyboardEvent) => {
+      mouseDownCellRef.current = null;
       const currentTable = tableRef.current;
       if (!currentTable) return;
 
@@ -1232,12 +1302,9 @@ function useDataGrid<TData extends RowData>({
           break;
         case "Escape":
           if (event.defaultPrevented) return;
-          event.preventDefault();
           if (hasCellRangeSelection || currentTable.getHasRowSelection()) {
+            event.preventDefault();
             currentTable.clearSelection();
-          } else {
-            blurCell();
-            dataGridRef.current?.focus();
           }
           return;
         case "Tab": {
@@ -1264,7 +1331,6 @@ function useDataGrid<TData extends RowData>({
     [
       dir,
       propsRef,
-      blurCell,
       getNavigableColumnIds,
       getIsDataColumnId,
       onRowsDelete,
@@ -1549,8 +1615,11 @@ function useDataGrid<TData extends RowData>({
       prevEdgeKey = edgeKey;
 
       if (isFocusChanged && focusedCell) {
+        const shouldScroll = !table.atoms.cellDragAnchor.get();
         if (table.getSearchOpen()) {
-          revealCell(focusedCell, { shouldFocus: false, shouldScroll: true });
+          if (shouldScroll) {
+            revealCell(focusedCell, { shouldFocus: false, shouldScroll: true });
+          }
         } else if (
           table.getFocusedHeaderColumnId() === null &&
           contains(
@@ -1558,7 +1627,7 @@ function useDataGrid<TData extends RowData>({
             activeElement(ownerDocument(dataGridRef.current)),
           )
         ) {
-          focusCellElement(focusedCell);
+          focusCellElement(focusedCell, shouldScroll);
         }
         return;
       }
@@ -2047,9 +2116,23 @@ function useDataGrid<TData extends RowData>({
       mouseReady = true;
     }
 
-    function onUp() {
+    function onUp(event: MouseEvent) {
       onAutoScrollStop();
       tableRef.current?.endCellDrag();
+      const mouseDown = mouseDownCellRef.current;
+      if (!mouseDown) return;
+      const cellElement =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>(
+              '[data-slot="data-grid-cell"]:not([data-utility])',
+            )
+          : null;
+      if (
+        cellElement?.dataset.rowId !== mouseDown.cell.rowId ||
+        cellElement?.dataset.columnId !== mouseDown.cell.columnId
+      ) {
+        mouseDownCellRef.current = null;
+      }
     }
 
     function onAutoScrollStart() {
