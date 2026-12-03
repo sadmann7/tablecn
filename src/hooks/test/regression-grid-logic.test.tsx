@@ -86,6 +86,73 @@ describe("useDataGrid regressions", () => {
       ]);
     });
 
+    it("fills only the cells picked with Ctrl-click, not the box around them", async () => {
+      readText.mockResolvedValue("Filled");
+      const { result } = renderGridHook();
+
+      act(() => {
+        result.current.table.selectCellRange({
+          anchorRowId: "1",
+          anchorColumnId: "name",
+          focusRowId: "1",
+          focusColumnId: "name",
+        });
+        result.current.table.selectCellRange(
+          {
+            anchorRowId: "3",
+            anchorColumnId: "trick",
+            focusRowId: "3",
+            focusColumnId: "trick",
+          },
+          { mode: "include" },
+        );
+      });
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      expect(result.current.data).toEqual([
+        { id: "1", name: "Filled", trick: "900" },
+        testData[1],
+        { id: "3", name: "Nyjah Huston", trick: "Filled" },
+      ]);
+      expect(result.current.table.getIsCellSelected("1", "name")).toBe(true);
+      expect(result.current.table.getIsCellSelected("2", "name")).toBe(false);
+      expect(result.current.table.getIsCellSelected("3", "trick")).toBe(true);
+    });
+
+    it("leaves a cell deselected with Ctrl-click out of a fill", async () => {
+      readText.mockResolvedValue("Filled");
+      const { result } = renderGridHook();
+
+      act(() => {
+        result.current.table.selectCellRange({
+          anchorRowId: "1",
+          anchorColumnId: "name",
+          focusRowId: "2",
+          focusColumnId: "trick",
+        });
+        result.current.table.selectCellRange(
+          {
+            anchorRowId: "1",
+            anchorColumnId: "trick",
+            focusRowId: "1",
+            focusColumnId: "trick",
+          },
+          { mode: "exclude" },
+        );
+      });
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      expect(result.current.data).toEqual([
+        { id: "1", name: "Filled", trick: "900" },
+        { id: "2", name: "Filled", trick: "Filled" },
+        testData[2],
+      ]);
+    });
+
     it("writes pasted values into the rows the paste adds", async () => {
       readText.mockResolvedValue("a\nb\nc");
       vi.useFakeTimers();
