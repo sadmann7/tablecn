@@ -21,6 +21,7 @@ import * as React from "react";
 
 import type {
   ColumnFilterItem,
+  DataStatus,
   DataTableQuery,
   JoinOperator,
 } from "@/lib/data-table-types";
@@ -312,7 +313,9 @@ function useDataTable<TData extends RowData>({
     );
   }
 
-  const rows = loadMore && getRowId ? getUniqueRows(data, getRowId) : data;
+  const shown = useRowsOnError({ data, rowCount, status });
+  const rows =
+    loadMore && getRowId ? getUniqueRows(shown.data, getRowId) : shown.data;
 
   const table = useTable(
     {
@@ -326,13 +329,13 @@ function useDataTable<TData extends RowData>({
       initialState: initialTableState,
       pageCount: isServer
         ? (pageCount ??
-          (rowCount !== undefined
+          (shown.rowCount !== undefined
             ? undefined
             : hasNextPage === false
               ? page
               : -1))
         : undefined,
-      rowCount,
+      rowCount: shown.rowCount,
       hasNextPage,
       loadMore,
       status: status ?? "idle",
@@ -664,6 +667,35 @@ function mergeQuery(
 }
 
 const uniqueRowsCache = new WeakMap<object, readonly unknown[]>();
+
+interface ShownRows<TData> {
+  data: readonly TData[];
+  rowCount: number | undefined;
+}
+
+interface RowsSnapshot<TData> extends ShownRows<TData> {
+  status: DataStatus | undefined;
+}
+
+function useRowsOnError<TData>({
+  data,
+  rowCount,
+  status,
+}: RowsSnapshot<TData>): ShownRows<TData> {
+  const [snapshot, setSnapshot] = React.useState<RowsSnapshot<TData>>({
+    data,
+    rowCount,
+    status,
+  });
+  if (status !== snapshot.status) {
+    setSnapshot(
+      status === "error" ? { ...snapshot, status } : { data, rowCount, status },
+    );
+  }
+  return status === "error" && data.length === 0
+    ? snapshot
+    : { data, rowCount };
+}
 
 function getUniqueRows<TData>(
   data: readonly TData[],

@@ -278,6 +278,41 @@ describe.each(["url", "controlled"] as const)(
   },
 );
 
+describe("a TanStack Query refresh that fails", () => {
+  it("keeps the last rows and row count for a new query", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderWithUrl(
+      "",
+      () => {
+        const state = useQueryState("controlled");
+        const tasksQuery = useQuery({
+          queryKey: ["tasks", state.debouncedQuery],
+          queryFn: () =>
+            state.debouncedQuery.page === 1
+              ? Promise.resolve(getResult(state.debouncedQuery))
+              : Promise.reject(new Error("Network down")),
+          placeholderData: keepPreviousData,
+        });
+        return useFetchedTable(state, fromTanStackQuery(tasksQuery));
+      },
+      queryClient,
+    );
+    await act(async () => {});
+    expect(result.current.table.getRowModel().rows).toHaveLength(1);
+
+    await act(async () => result.current.table.setPageIndex(1));
+
+    expect(result.current.table.options.status).toBe("error");
+    expect(result.current.table.getRowModel().rows[0]?.original.title).toBe(
+      "a",
+    );
+    expect(result.current.table.options.rowCount).toBe(1);
+    queryClient.clear();
+  });
+});
+
 function useQueryState(mode: "url" | "controlled") {
   const [query, setQuery] = React.useState(config.defaultQuery);
   const isControlled = mode === "controlled";
