@@ -2110,6 +2110,12 @@ async function pasteCells(
         const columnIndex = target.columnIndex + pasteColumnIndex;
         const columnId = dataColumnIds[columnIndex];
         if (!columnId) break;
+        if (
+          target.filledCellKeys &&
+          !target.filledCellKeys.has(getCellKey(rowId, columnId))
+        ) {
+          continue;
+        }
 
         endRowIndex = Math.max(endRowIndex, rowIndex);
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
@@ -2126,7 +2132,7 @@ async function pasteCells(
         updates.push({ rowId, columnId, value: parsed.value });
         writtenCellKeys.add(getCellKey(rowId, columnId));
 
-        const sourceCell = target.isFill
+        const sourceCell = target.filledCellKeys
           ? cutCellGrid[0]?.[0]
           : cutCellGrid[pasteRowIndex]?.[pasteColumnIndex];
         if (sourceCell) movedSourceCells.push(sourceCell);
@@ -2151,7 +2157,13 @@ async function pasteCells(
       const startColumnId = dataColumnIds[target.columnIndex];
       const endRowId = rows[endRowIndex]?.id;
       const endColumnId = dataColumnIds[endColumnIndex];
-      if (startRowId && startColumnId && endRowId && endColumnId) {
+      if (
+        !target.filledCellKeys &&
+        startRowId &&
+        startColumnId &&
+        endRowId &&
+        endColumnId
+      ) {
         table.selectCellRange({
           anchorRowId: startRowId,
           anchorColumnId: startColumnId,
@@ -2198,7 +2210,7 @@ function getPasteTarget(
     rowIndex: getRowDisplayIndex(table, focusedCell.rowId),
     columnIndex: dataColumnIds.indexOf(focusedCell.columnId),
     values: clipboardRows,
-    isFill: false,
+    filledCellKeys: null as Set<string> | null,
   };
 
   const singleValue = clipboardRows[0]?.[0];
@@ -2210,6 +2222,7 @@ function getPasteTarget(
   }
 
   const rowIndexById = new Map(rows.map((row, index) => [row.id, index]));
+  const filledCellKeys = new Set<string>();
   let minRow = Infinity;
   let maxRow = -Infinity;
   let minColumn = Infinity;
@@ -2218,6 +2231,7 @@ function getPasteTarget(
     const rowIndex = rowIndexById.get(rowId) ?? -1;
     const columnIndex = dataColumnIds.indexOf(columnId);
     if (rowIndex === -1 || columnIndex === -1) continue;
+    filledCellKeys.add(getCellKey(rowId, columnId));
     minRow = Math.min(minRow, rowIndex);
     maxRow = Math.max(maxRow, rowIndex);
     minColumn = Math.min(minColumn, columnIndex);
@@ -2231,7 +2245,7 @@ function getPasteTarget(
     values: Array.from({ length: maxRow - minRow + 1 }, () =>
       Array.from({ length: maxColumn - minColumn + 1 }, () => singleValue),
     ),
-    isFill: true,
+    filledCellKeys,
   };
 }
 
