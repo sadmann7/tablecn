@@ -28,11 +28,17 @@
   "rules": {
     "typescript/consistent-type-imports": [
       "warn",
-      { "fixStyle": "inline-type-imports", "disallowTypeAnnotations": false }
+      {
+        "fixStyle": "inline-type-imports",
+        "disallowTypeAnnotations": false
+      }
     ],
     "sort-imports": [
       "warn",
-      { "ignoreCase": true, "ignoreDeclarationSort": true }
+      {
+        "ignoreCase": true,
+        "ignoreDeclarationSort": true
+      }
     ],
     "no-unused-vars": "warn",
     "typescript/no-unused-vars": "warn",
@@ -52,7 +58,12 @@
     "typescript/no-misused-spread": "warn",
     "typescript/no-base-to-string": "warn",
     "typescript/no-duplicate-type-constituents": "warn",
-    "typescript/array-type": ["warn", { "default": "array" }],
+    "typescript/array-type": [
+      "warn",
+      {
+        "default": "array"
+      }
+    ],
     "no-shadow": "off",
     "no-new": "off",
     "no-underscore-dangle": "off",
@@ -62,7 +73,12 @@
     "react/react-in-jsx-scope": "off",
     "react/no-array-index-key": "off",
     "react/no-danger": "off",
-    "react/no-unstable-nested-components": ["warn", { "allowAsProps": true }],
+    "react/no-unstable-nested-components": [
+      "warn",
+      {
+        "allowAsProps": true
+      }
+    ],
     "react/refs": "warn",
     "react/set-state-in-effect": "warn",
     "react/set-state-in-render": "warn",
@@ -92,10 +108,24 @@
     "unicorn/no-new-array": "warn",
     "unicorn/no-invalid-remove-event-listener": "warn",
     "unicorn/no-array-sort": "off",
-    "unicorn/catch-error-name": ["warn", { "name": "error" }],
+    "unicorn/catch-error-name": [
+      "warn",
+      {
+        "name": "error"
+      }
+    ],
     "tablecn/top-down-order": "warn",
     "tablecn/comment-style": "error",
-    "tablecn/no-low-value-comments": "error"
+    "tablecn/no-low-value-comments": "error",
+    "tablecn/jsdoc-placement": "error",
+    "tablecn/reset-to-initial": "error",
+    "import/no-default-export": "error",
+    "unicorn/filename-case": [
+      "error",
+      {
+        "case": "kebabCase"
+      }
+    ]
   },
   "overrides": [
     {
@@ -107,7 +137,8 @@
         "unicorn/consistent-function-scoping": "off",
         "no-shadow": "off",
         "react/refs": "off",
-        "react/immutability": "off"
+        "react/immutability": "off",
+        "tablecn/reset-to-initial": "off"
       }
     },
     {
@@ -116,7 +147,19 @@
         "tablecn/top-down-order": "off",
         "tablecn/comment-style": "off",
         "tablecn/no-low-value-comments": "off",
-        "nextjs/no-img-element": "off"
+        "nextjs/no-img-element": "off",
+        "tablecn/jsdoc-placement": "off"
+      }
+    },
+    {
+      "files": [
+        "src/app/**",
+        "party/index.ts",
+        "lint/plugin.ts",
+        "*.config.ts"
+      ],
+      "rules": {
+        "import/no-default-export": "off"
       }
     }
   ]
