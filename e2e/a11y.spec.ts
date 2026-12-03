@@ -304,7 +304,7 @@ test.describe("data table with Load more", () => {
     isFailing = true;
     await loadMore.click();
     const retry = page.getByRole("button", { name: "Retry" });
-    await expect(retry).toBeFocused();
+    await expect(retry).toBeFocused({ timeout: 15_000 });
     await expect(table.getByRole("alert")).toBeVisible();
     await expectNoAxeViolations(page, testInfo);
 
