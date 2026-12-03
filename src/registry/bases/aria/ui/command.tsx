@@ -41,7 +41,7 @@ function Command({
   ...props
 }: Omit<AutocompleteProps, "className" | "style"> & {
   className?: string;
-  dir?: React.ComponentProps<"div">["dir"];
+  dir?: React.HTMLAttributes<HTMLDivElement>["dir"];
   style?: React.CSSProperties;
 }) {
   const { contains } = useFilter({ sensitivity: "base" });
