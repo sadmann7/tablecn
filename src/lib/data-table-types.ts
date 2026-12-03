@@ -75,8 +75,6 @@ export type FilterVariant = (typeof FILTER_VARIANTS)[number];
 export type FilterOperator = keyof typeof FILTER_OPERATORS;
 export type JoinOperator = (typeof JOIN_OPERATORS)[number];
 
-export type DataStatus = "idle" | "loading" | "refreshing" | "error";
-
 export interface FilterOperatorOption {
   label: string;
   value: FilterOperator;
@@ -114,30 +112,6 @@ export interface DataTableQuery<
   filters: ColumnFilterItem<TFilterColumnId>[];
   joinOperator: JoinOperator;
   globalFilter: string;
-}
-
-export interface DataResult<TData> {
-  rows: TData[];
-  rowCount?: number;
-  nextCursor?: string | null;
-}
-
-export type DataLoadMoreStatus = "idle" | "loading" | "error";
-
-export interface DataLoadMore {
-  status: DataLoadMoreStatus;
-  error?: unknown;
-  onLoadMore: () => void;
-}
-
-export interface DataTableAsyncProps<TData> {
-  data: TData[];
-  rowCount?: number;
-  hasNextPage?: boolean;
-  status: DataStatus;
-  error?: unknown;
-  onRetry: () => void;
-  loadMore?: DataLoadMore;
 }
 
 export interface DataTableRowAction<TData extends RowData> {

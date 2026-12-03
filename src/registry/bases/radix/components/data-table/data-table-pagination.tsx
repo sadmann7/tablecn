@@ -85,14 +85,9 @@ function DataTablePaginationContent<TData extends RowData>({
   const sizeOptions = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
-  const knownPageCount = table.getPageCount();
-  const pageCount = Math.max(knownPageCount, 1);
-  const status = table.options.status ?? "idle";
-  const isDisabled = status === "loading" || status === "error";
-  const isPageCountKnown = !isDisabled && knownPageCount >= 0;
-  const canPreviousPage = !isDisabled && table.getCanPreviousPage();
-  const canNextPage = !isDisabled && table.getCanNextPage();
-  const canLastPage = canNextPage && isPageCountKnown;
+  const pageCount = Math.max(table.getPageCount(), 1);
+  const canPreviousPage = table.getCanPreviousPage();
+  const canNextPage = table.getCanNextPage();
 
   const hiddenSelectedRowCount = selectedRowCount - visibleSelectedRowCount;
   const selectionStatus = `${selectedRowCount.toLocaleString()} ${
@@ -131,7 +126,6 @@ function DataTablePaginationContent<TData extends RowData>({
             onValueChange={(value) => {
               table.setPageSize(Number(value));
             }}
-            disabled={isDisabled}
           >
             <SelectTrigger aria-labelledby={pageSizeLabelId} className="w-18">
               <SelectValue placeholder={pageSize} />
@@ -148,8 +142,7 @@ function DataTablePaginationContent<TData extends RowData>({
           </Select>
         </div>
         <div className="flex items-center justify-center text-sm font-medium">
-          Page {pageIndex + 1}
-          {isPageCountKnown ? ` of ${pageCount}` : null}
+          Page {pageIndex + 1} of {pageCount}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -207,7 +200,7 @@ function DataTablePaginationContent<TData extends RowData>({
             size="icon"
             className="hidden lg:flex"
             onClick={() => table.setPageIndex(pageCount - 1)}
-            disabled={!canLastPage}
+            disabled={!canNextPage}
           >
             <IconPlaceholder
               lucide="ChevronsRight"

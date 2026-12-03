@@ -54,11 +54,7 @@ async function TasksTableWrapper(props: PageProps<"/">) {
 
   const tasksPromise =
     dataMode === "client"
-      ? getRecentTasks().then((data) => ({
-          data,
-          pageCount: 0,
-          rowCount: data.length,
-        }))
+      ? getRecentTasks().then((data) => ({ data, pageCount: 0 }))
       : getTasks(tasksTableConfig.parse(searchParams));
 
   const promises = Promise.all([
