@@ -218,6 +218,47 @@ describe("useDataTableQuery", () => {
   });
 });
 
+describe("a TanStack Query refresh that fails", () => {
+  it("keeps the last rows and row count for a new query", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderWithUrl(
+      "",
+      () => {
+        const state = useQueryState("controlled");
+        const tasksQuery = useQuery({
+          queryKey: ["tasks", state.debouncedQuery],
+          queryFn: () =>
+            state.debouncedQuery.page === 1
+              ? Promise.resolve(getResult(state.debouncedQuery))
+              : Promise.reject(new Error("Network down")),
+          placeholderData: keepPreviousData,
+        });
+        return useDataTable({
+          config,
+          columns,
+          query: state.query,
+          onQueryChange: state.onQueryChange,
+          ...fromTanStackQuery(tasksQuery),
+        });
+      },
+      queryClient,
+    );
+    await act(async () => {});
+    expect(result.current.table.getRowModel().rows).toHaveLength(1);
+
+    await act(async () => result.current.table.setPageIndex(1));
+
+    expect(result.current.table.options.status).toBe("error");
+    expect(result.current.table.getRowModel().rows[0]?.original.title).toBe(
+      "a",
+    );
+    expect(result.current.table.options.rowCount).toBe(1);
+    queryClient.clear();
+  });
+});
+
 describe.each(["url", "controlled"] as const)(
   "typing 13 characters into a filter (%s query)",
   (mode) => {
@@ -278,51 +319,6 @@ describe.each(["url", "controlled"] as const)(
   },
 );
 
-describe("a TanStack Query refresh that fails", () => {
-  it("keeps the last rows and row count for a new query", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const { result } = renderWithUrl(
-      "",
-      () => {
-        const state = useQueryState("controlled");
-        const tasksQuery = useQuery({
-          queryKey: ["tasks", state.debouncedQuery],
-          queryFn: () =>
-            state.debouncedQuery.page === 1
-              ? Promise.resolve(getResult(state.debouncedQuery))
-              : Promise.reject(new Error("Network down")),
-          placeholderData: keepPreviousData,
-        });
-        return useFetchedTable(state, fromTanStackQuery(tasksQuery));
-      },
-      queryClient,
-    );
-    await act(async () => {});
-    expect(result.current.table.getRowModel().rows).toHaveLength(1);
-
-    await act(async () => result.current.table.setPageIndex(1));
-
-    expect(result.current.table.options.status).toBe("error");
-    expect(result.current.table.getRowModel().rows[0]?.original.title).toBe(
-      "a",
-    );
-    expect(result.current.table.options.rowCount).toBe(1);
-    queryClient.clear();
-  });
-});
-
-function useQueryState(mode: "url" | "controlled") {
-  const [query, setQuery] = React.useState(config.defaultQuery);
-  const isControlled = mode === "controlled";
-  return useDataTableQuery({
-    config,
-    query: isControlled ? query : undefined,
-    onQueryChange: isControlled ? setQuery : undefined,
-  });
-}
-
 function useFetchedTable(
   state: ReturnType<typeof useQueryState>,
   fetched: DataTableAsyncProps<Task>,
@@ -347,6 +343,16 @@ async function typeTitle(getTable: () => { setColumnFilters: Function }) {
     await act(() => vi.advanceTimersByTimeAsync(40));
   }
   await act(() => vi.advanceTimersByTimeAsync(400));
+}
+
+function useQueryState(mode: "url" | "controlled") {
+  const [query, setQuery] = React.useState(config.defaultQuery);
+  const isControlled = mode === "controlled";
+  return useDataTableQuery({
+    config,
+    query: isControlled ? query : undefined,
+    onQueryChange: isControlled ? setQuery : undefined,
+  });
 }
 
 function getResult(query: DataTableQuery): DataResult<Task> {
