@@ -5961,6 +5961,59 @@ describe("useDataGrid", () => {
     });
   });
 
+  describe("stable props", () => {
+    function renderWithProps(
+      initialProps: Partial<UseDataGridProps<TestData>>,
+    ) {
+      return renderHook(
+        (props: Partial<UseDataGridProps<TestData>>) =>
+          useDataGrid({ data: testData, columns: testColumns, ...props }),
+        { wrapper: createWrapper(), initialProps },
+      );
+    }
+
+    it("keeps the options when only a callback changes", () => {
+      const meta = {};
+      const { result, rerender } = renderWithProps({
+        meta,
+        getRowId: (row) => row.id,
+      });
+      const { getRowId } = result.current.table.options;
+
+      rerender({ meta, getRowId: (row) => `new-${row.id}` });
+
+      expect(result.current.table.options.getRowId).toBe(getRowId);
+    });
+
+    it("rebuilds the options when a non-function prop changes identity", () => {
+      const getRowIdProp = (row: TestData) => row.id;
+      const { result, rerender } = renderWithProps({
+        meta: {},
+        getRowId: getRowIdProp,
+      });
+      const { getRowId } = result.current.table.options;
+
+      rerender({ meta: {}, getRowId: getRowIdProp });
+
+      expect(result.current.table.options.getRowId).not.toBe(getRowId);
+    });
+
+    it("calls the latest callback through the stable wrapper", () => {
+      const meta = {};
+      const { result, rerender } = renderWithProps({
+        meta,
+        getRowId: (row) => row.id,
+      });
+      const { getRowId } = result.current.table.options;
+
+      rerender({ meta, getRowId: (row) => `new-${row.id}` });
+
+      const row = { id: "1", name: "Tony Hawk", trick: "900", score: 95 };
+
+      expect(getRowId?.(row, 0)).toBe("new-1");
+    });
+  });
+
   describe("row identity", () => {
     const sortedByScoreDesc = {
       data: testData,

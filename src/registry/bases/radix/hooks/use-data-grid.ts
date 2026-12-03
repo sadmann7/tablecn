@@ -2,6 +2,7 @@ import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual";
 
 import { clamp } from "@base-ui/utils/clamp";
 import { EMPTY_ARRAY } from "@base-ui/utils/empty";
+import { fastObjectShallowCompare } from "@base-ui/utils/fastObjectShallowCompare";
 import { useIsHydrated } from "@base-ui/utils/hydration";
 import { ownerDocument, ownerWindow } from "@base-ui/utils/owner";
 import { platform } from "@base-ui/utils/platform";
@@ -2226,41 +2227,60 @@ function useDataGrid<TData extends RowData>({
   );
 }
 
-let nextObjectId = 0;
-const objectIds = new WeakMap<object, number>();
+const CALLBACK = Symbol("callback");
+
+interface StablePropsCache<TProps> {
+  values: object;
+  props: TProps;
+}
 
 function useStableProps<TProps extends object>(
   props: TProps,
   propsRef: React.RefObject<TProps>,
 ): TProps {
-  let propsKey = "";
-  for (const [name, value] of Object.entries(props)) {
-    let valueKey = `${typeof value}${String(value)}`;
-    if (typeof value === "function") {
-      valueKey = "fn";
-    } else if (typeof value === "object" && value !== null) {
-      let id = objectIds.get(value);
-      if (id === undefined) {
-        id = nextObjectId++;
-        objectIds.set(value, id);
-      }
-      valueKey = `obj${id}`;
-    }
-    propsKey += `${name}:${valueKey}\u0000`;
-  }
+  const cacheRef = React.useRef<StablePropsCache<TProps>>(null);
+  // oxlint-disable-next-line react/refs -- a cache read from an earlier commit can only cause an extra rebuild.
+  const cache = getStablePropsCache(cacheRef.current, props, propsRef);
 
-  return React.useMemo(() => {
-    const stableProps = { ...props };
-    for (const [key, value] of Object.entries(props)) {
-      if (typeof value !== "function") continue;
-      Reflect.set(stableProps, key, (...args: unknown[]) => {
-        const callback: unknown = Reflect.get(propsRef.current, key);
-        if (typeof callback === "function") return callback(...args);
-      });
-    }
-    return stableProps;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- callbacks read `propsRef`, so only non-function prop changes rebuild
-  }, [propsKey]);
+  useIsoLayoutEffect(() => {
+    cacheRef.current = cache;
+  });
+
+  return cache.props;
+}
+
+function getStablePropsCache<TProps extends object>(
+  cached: StablePropsCache<TProps> | null,
+  props: TProps,
+  propsRef: React.RefObject<TProps>,
+): StablePropsCache<TProps> {
+  const values = getComparableValues(props);
+  if (cached && fastObjectShallowCompare(cached.values, values)) return cached;
+  return { values, props: createStableProps(props, propsRef) };
+}
+
+function getComparableValues(props: object) {
+  return Object.fromEntries(
+    Object.entries(props).map(([key, value]) => [
+      key,
+      typeof value === "function" ? CALLBACK : value,
+    ]),
+  );
+}
+
+function createStableProps<TProps extends object>(
+  props: TProps,
+  propsRef: React.RefObject<TProps>,
+): TProps {
+  const stableProps = { ...props };
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value !== "function") continue;
+    Reflect.set(stableProps, key, (...args: unknown[]) => {
+      const callback: unknown = Reflect.get(propsRef.current, key);
+      if (typeof callback === "function") return callback(...args);
+    });
+  }
+  return stableProps;
 }
 
 function selectTableState(state: TableState<DataGridFeatures>) {
