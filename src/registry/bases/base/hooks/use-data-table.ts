@@ -89,6 +89,14 @@ type StatusProps<TData extends RowData> = Pick<
   "status" | "error" | "onRetry"
 >;
 
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+type OneOf<TBranches extends readonly unknown[]> = {
+  [I in keyof TBranches]: TBranches[I] & {
+    [K in Exclude<KeysOfUnion<TBranches[number]>, keyof TBranches[I]>]?: never;
+  };
+}[number];
+
 interface FetchRequest {
   query: DataQuery;
   attempt: number;
@@ -129,8 +137,7 @@ const INITIAL_FETCH_STATE: FetchState<never> = {
   more: null,
 };
 
-type UseDataTableProps<TData extends RowData> = Omit<
-  TableOptions<DataTableFeatures, TData>,
+type ManagedTableOption =
   | "state"
   | "data"
   | "rowCount"
@@ -150,65 +157,68 @@ type UseDataTableProps<TData extends RowData> = Omit<
   | "manualSorting"
   | "status"
   | "error"
-  | "onRetry"
-> &
-  Pick<
-    QueryStateOptions,
-    "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
-  > & {
-    debounceMs?: number;
-    config?: DataTableConfigInput;
-    query?: DataQuery;
-    onQueryChange?: (query: DataQuery) => void;
-    initialState?: Omit<
-      InitialTableState,
-      | "columnFilters"
-      | "globalFilter"
-      | "sorting"
-      | "pagination"
-      | "joinOperator"
-    >;
-  } & (
-    | (StatusProps<TData> & {
-        mode?: "server";
-        data: TableOptions<DataTableFeatures, TData>["data"];
-        pageCount: number;
-        rowCount?: number;
-        result?: never;
-        fetcher?: never;
-        pagination?: never;
-      })
-    | (StatusProps<TData> & {
-        mode: "client";
-        data: TableOptions<DataTableFeatures, TData>["data"];
-        pageCount?: never;
-        rowCount?: number;
-        result?: never;
-        fetcher?: never;
-        pagination?: never;
-      })
-    | (StatusProps<TData> & {
-        mode?: "server";
-        result: DataResult<TData> | undefined;
-        data?: never;
-        pageCount?: never;
-        rowCount?: never;
-        fetcher?: never;
-        pagination?: never;
-      })
-    | {
-        mode?: "server";
-        fetcher: DataFetcher<TData>;
-        pagination?: "offset" | "cursor";
-        data?: never;
-        result?: never;
-        pageCount?: never;
-        rowCount?: never;
-        status?: never;
-        error?: never;
-        onRetry?: never;
-      }
-  );
+  | "onRetry";
+
+type QueryStateKey =
+  | "columnFilters"
+  | "globalFilter"
+  | "sorting"
+  | "pagination"
+  | "joinOperator";
+
+type TableOptionsInput<TData extends RowData> = Omit<
+  TableOptions<DataTableFeatures, TData>,
+  ManagedTableOption
+>;
+
+type QueryStateInput = Pick<
+  QueryStateOptions,
+  "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
+>;
+
+interface DataTableOptions {
+  debounceMs?: number;
+  config?: DataTableConfigInput;
+  query?: DataQuery;
+  onQueryChange?: (query: DataQuery) => void;
+  initialState?: Omit<InitialTableState, QueryStateKey>;
+}
+
+interface ServerRowsInput<TData extends RowData> extends StatusProps<TData> {
+  mode?: "server";
+  data: TableOptions<DataTableFeatures, TData>["data"];
+  pageCount: number;
+  rowCount?: number;
+}
+
+interface ClientRowsInput<TData extends RowData> extends StatusProps<TData> {
+  mode: "client";
+  data: TableOptions<DataTableFeatures, TData>["data"];
+  rowCount?: number;
+}
+
+interface ResultInput<TData extends RowData> extends StatusProps<TData> {
+  mode?: "server";
+  result: DataResult<TData> | undefined;
+}
+
+interface FetcherInput<TData extends RowData> {
+  mode?: "server";
+  fetcher: DataFetcher<TData>;
+  pagination?: "offset" | "cursor";
+}
+
+type UseDataTableProps<TData extends RowData> = TableOptionsInput<TData> &
+  QueryStateInput &
+  DataTableOptions &
+  OneOf<
+    [
+      ServerRowsInput<TData>,
+      ClientRowsInput<TData>,
+      ResultInput<TData>,
+      FetcherInput<TData>,
+    ]
+  >;
 
 function useDataTable<TData extends RowData>({
   config: configProp,
