@@ -50,8 +50,6 @@ export const JOIN_OPERATORS = ["and", "or"] as const;
 
 export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const;
 
-const MAX_SKELETON_ROWS = 10;
-
 export const SORT_ORDERS = [
   { label: "Asc", value: "asc" },
   { label: "Desc", value: "desc" },
@@ -501,19 +499,6 @@ export function getResultStatusText<TData extends RowData>(
   table: Table<DataTableFeatures, TData>,
   pageIndex: number,
 ) {
-  const status = table.options.status ?? "idle";
-  if (status === "loading" || status === "error") return "";
-
-  if (table.options.loadMore) {
-    const loadedCount = table.getRowModel().rows.length;
-    const totalCount = table.options.rowCount;
-    if (loadedCount === 0) return "No results";
-    if (totalCount === undefined) {
-      return `${pluralize(loadedCount, "result")} loaded`;
-    }
-    return `${formatCount(loadedCount)} of ${pluralize(totalCount, "result")} loaded`;
-  }
-
   const pageCount = table.getPageCount();
   const pageNumber = formatCount(pageIndex + 1);
   const rowCount =
@@ -574,28 +559,6 @@ export function getColumnSizingStyle<TData extends RowData>(
   }
 
   return style;
-}
-
-export function getStatusErrorMessage(error: unknown) {
-  if (typeof error === "string") return error.trim() || null;
-  if (error instanceof Error) return error.message.trim() || null;
-  return null;
-}
-
-export function getLoadMoreRowCount<TData extends RowData>(
-  table: Table<DataTableFeatures, TData>,
-  headerRowCount: number,
-) {
-  if (table.options.status === "loading") return -1;
-  if (!table.options.hasNextPage) {
-    return headerRowCount + table.getRowModel().rows.length;
-  }
-  const { rowCount } = table.options;
-  return rowCount === undefined ? -1 : headerRowCount + rowCount;
-}
-
-export function getSkeletonRowCount(pageSize: number) {
-  return Math.max(1, Math.min(pageSize, MAX_SKELETON_ROWS));
 }
 
 export function getIsEditableTarget(target: EventTarget | null) {

@@ -1,5 +1,3 @@
-import { useStableCallback } from "@base-ui/utils/useStableCallback";
-import { useTimeout } from "@base-ui/utils/useTimeout";
 import { useQueryStates } from "nuqs";
 import * as React from "react";
 import { toast } from "sonner";
@@ -9,11 +7,9 @@ import type { Task } from "@/db/schema";
 import { getBasesFixture } from "../lib/fixtures";
 import { basesSearchParams } from "../lib/search-params";
 
-const RETRY_DELAY_MS = 1000;
-
 export function useBasesDataTable() {
-  const [{ filterMode, dir, data: dataMode, dataStatus }, setControls] =
-    useQueryStates(basesSearchParams, { clearOnDefault: true });
+  const [{ filterMode, dir, data: dataMode }] =
+    useQueryStates(basesSearchParams);
   const [{ rows, copy }] = React.useState(() =>
     getBasesFixture(dataMode ?? "demo"),
   );
@@ -29,25 +25,5 @@ export function useBasesDataTable() {
     toast.success(`Deleted ${task.code}`);
   }, []);
 
-  const retryTimeout = useTimeout();
-
-  const onRetry = useStableCallback(() => {
-    void setControls({ dataStatus: "loading" });
-    retryTimeout.start(
-      RETRY_DELAY_MS,
-      () => void setControls({ dataStatus: "idle" }),
-    );
-  });
-
-  return {
-    filterMode,
-    dir,
-    data,
-    copy,
-    status: dataStatus,
-    error: "The tasks service didn't respond.",
-    onRetry,
-    onCopy,
-    onDelete,
-  };
+  return { filterMode, dir, data, copy, onCopy, onDelete };
 }
