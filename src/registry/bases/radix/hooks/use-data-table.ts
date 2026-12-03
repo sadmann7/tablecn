@@ -666,8 +666,6 @@ function mergeQuery(
   };
 }
 
-const uniqueRowsCache = new WeakMap<object, readonly unknown[]>();
-
 interface ShownRows<TData> {
   data: readonly TData[];
   rowCount: number | undefined;
@@ -696,6 +694,8 @@ function useRowsOnError<TData>({
     ? snapshot
     : { data, rowCount };
 }
+
+const uniqueRowsCache = new WeakMap<object, readonly unknown[]>();
 
 function getUniqueRows<TData>(
   data: readonly TData[],
