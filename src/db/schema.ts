@@ -47,8 +47,8 @@ export const tasks = pgTable(
       table.code.op("gin_trgm_ops"),
     ),
     index("tablecn_tasks_created_at_id_idx").on(
-      table.createdAt.desc(),
-      table.id.desc(),
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
     ),
   ],
 );
