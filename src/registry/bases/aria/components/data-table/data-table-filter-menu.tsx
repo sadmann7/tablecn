@@ -151,6 +151,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
     }
 
     window.addEventListener("keydown", onKeyDown);
+
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled, open]);
 

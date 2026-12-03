@@ -8,7 +8,15 @@ import {
   screen,
 } from "@testing-library/react";
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
@@ -25,6 +33,14 @@ import {
   type UseDataGridProps,
 } from "@/registry/bases/radix/hooks/use-data-grid";
 import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
+
+const { engine } = vi.hoisted(() => ({ engine: { gecko: false } }));
+
+vi.mock("@base-ui/utils/platform", async (importOriginal) => {
+  const { platform } =
+    await importOriginal<typeof import("@base-ui/utils/platform")>();
+  return { platform: { ...platform, engine } };
+});
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -99,9 +115,10 @@ describe("DataGrid shell regressions", () => {
   });
 
   it("positions rows with top instead of a transform in Firefox when columns are pinned", () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-      "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
-    );
+    engine.gecko = true;
+    onTestFinished(() => {
+      engine.gecko = false;
+    });
 
     fc.assert(
       fc.property(fc.boolean(), (isPinned) => {
