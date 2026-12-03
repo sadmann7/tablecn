@@ -114,7 +114,7 @@ type SortableProps<T> = DndContextProps &
       event: DragEndEvent & { activeIndex: number; overIndex: number },
     ) => void;
     strategy?: SortableContextProps["strategy"];
-    orientation?: "vertical" | "horizontal" | "mixed";
+    orientation?: "horizontal" | "vertical" | "mixed";
     flatCursor?: boolean;
     getItemLabel?: (item: T) => string;
   };
