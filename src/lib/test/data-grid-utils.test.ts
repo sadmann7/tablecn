@@ -16,6 +16,7 @@ import {
   getTabTargetCell,
   getWindowedColumns,
   insertTextAtSelection,
+  moveCaretToEdge,
   parseCellKey,
   parsePastedCellValue,
   parseTsv,
@@ -735,5 +736,42 @@ describe("replaceEditableText", () => {
     expect(selection?.isCollapsed).toBe(true);
     expect(selection?.focusOffset).toBe(1);
     expect(inputData).toBe("a");
+  });
+});
+
+describe("moveCaretToEdge", () => {
+  it("moves or extends the selection to either edge and updates scrollLeft", () => {
+    const element = document.createElement("div");
+    element.contentEditable = "true";
+    element.textContent = "Tony Hawk";
+    document.body.replaceChildren(element);
+    Object.defineProperty(element, "scrollWidth", { value: 240 });
+    let scrollLeft = 80;
+    Object.defineProperty(element, "scrollLeft", {
+      get: () => scrollLeft,
+      set: (value: number) => {
+        scrollLeft = value;
+      },
+    });
+
+    moveCaretToEdge(element, "start");
+    expect(window.getSelection()?.isCollapsed).toBe(true);
+    expect(window.getSelection()?.focusOffset).toBe(0);
+    expect(scrollLeft).toBe(0);
+
+    moveCaretToEdge(element, "end");
+    expect(window.getSelection()?.isCollapsed).toBe(true);
+    expect(window.getSelection()?.focusOffset).toBe(1);
+    expect(scrollLeft).toBe(240);
+
+    const textNode = element.firstChild;
+    if (textNode) window.getSelection()?.collapse(textNode, 4);
+    moveCaretToEdge(element, "start", true);
+    expect(window.getSelection()?.toString()).toBe("Tony");
+    expect(scrollLeft).toBe(0);
+
+    moveCaretToEdge(element, "end", true);
+    expect(window.getSelection()?.toString()).toBe(" Hawk");
+    expect(scrollLeft).toBe(240);
   });
 });
