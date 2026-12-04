@@ -3,6 +3,7 @@
 import { contains } from "@base-ui/utils/shadowDom";
 import {
   type Cell,
+  type Column,
   type ColumnPinningPosition,
   FlexRender,
   type Header,
@@ -277,11 +278,12 @@ function DataTableBody<TData extends RowData>({
   table,
 }: DataTableBodyProps<TData>) {
   const rows = table.getRowModel().rows;
+  const leafColumns = table.getAllLeafColumns();
 
   return (
     <TableBody renderEmptyState={() => "No results."}>
       {rows.map((row) => (
-        <DataTableRow key={row.id} row={row} />
+        <DataTableRow key={row.id} row={row} leafColumns={leafColumns} />
       ))}
     </TableBody>
   );
@@ -345,13 +347,17 @@ function DataTableActionBar<TData extends RowData>({
 
 interface DataTableRowProps<TData extends RowData> {
   row: Row<DataTableFeatures, TData>;
+  leafColumns: Column<DataTableFeatures, TData>[];
 }
 
 const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl;
 
 function DataTableRowImpl<TData extends RowData>({
   row,
+  leafColumns: _leafColumns,
 }: DataTableRowProps<TData>) {
+  // Re-renders on `leafColumns` changes; React Compiler would otherwise skip the unused prop.
+  "use no memo";
   return (
     <Subscribe
       source={row.table.store}
