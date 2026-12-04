@@ -7,10 +7,20 @@ import { describe, expect, it, vi } from "vitest";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
+import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
+import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/use-data-table";
+import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
+import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 
+vi.mock("@/registry/bases/aria/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -20,6 +30,14 @@ interface Task {
   title: string;
   status: string;
 }
+
+const bases = [
+  { name: "radix", DataTable, useDataTable },
+  { name: "base", DataTable: BaseDataTable, useDataTable: useBaseDataTable },
+  { name: "aria", DataTable: AriaDataTable, useDataTable: useAriaDataTable },
+] as const;
+
+type Base = (typeof bases)[number];
 
 describe("DataTable rendering", () => {
   it("only re-renders the row when one row is selected", () => {
@@ -95,6 +113,83 @@ describe("DataTable rendering", () => {
 
     expect(counts).toEqual({ cells: 0, headers: 0 });
   });
+
+  it("does not re-render cells on an unrelated parent render", () => {
+    const { rerenderParent, measure } = renderTable();
+
+    const counts = measure(() => rerenderParent());
+
+    expect(counts).toEqual({ cells: 0, headers: 0 });
+  });
+
+  it("keeps row selection isolated after columns change", () => {
+    const { container, table, setEditable, measure } = renderTable();
+
+    act(() => setEditable(true));
+    expect(screen.getAllByRole("textbox")).toHaveLength(10);
+
+    const rowSpies = table
+      .getRowModel()
+      .rows.map((row) => vi.spyOn(row, "getVisibleCells"));
+    const checkbox = screen.getAllByRole("checkbox", { name: "Select row" })[0];
+    if (!checkbox) throw new Error("Missing row checkbox");
+
+    const counts = measure(() => fireEvent.click(checkbox));
+
+    expect(counts).toEqual({ cells: 0, headers: 0 });
+    expect(rowSpies.map((spy) => spy.mock.calls.length)).toEqual([
+      1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]);
+    expect(checkbox.getAttribute("data-state")).toBe("checked");
+    expect(
+      container.querySelectorAll('tr[data-state="selected"]'),
+    ).toHaveLength(1);
+  });
+});
+
+describe.each(bases)("DataTable column updates ($name)", (ui) => {
+  it("re-renders rows when columns change without changing data", () => {
+    const { setEditable } = renderColumnUpdateTable(ui);
+
+    expect(screen.getByRole("columnheader", { name: "Title" })).toBeTruthy();
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+
+    act(() => setEditable(true));
+
+    expect(
+      screen.getByRole("columnheader", { name: "Title (editable)" }),
+    ).toBeTruthy();
+    const inputs = screen.getAllByRole("textbox");
+    expect(inputs).toHaveLength(3);
+    expect(inputs.map((input) => (input as HTMLInputElement).value)).toEqual([
+      "Task 00",
+      "Task 01",
+      "Task 02",
+    ]);
+
+    act(() => setEditable(false));
+
+    expect(screen.getByRole("columnheader", { name: "Title" })).toBeTruthy();
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(screen.getByText("Task 00")).toBeTruthy();
+  });
+
+  it("updates rows when a column is added or removed without changing data", () => {
+    const { setShowStatus } = renderColumnUpdateTable(ui);
+
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeTruthy();
+    expect(screen.getAllByText("done")).toHaveLength(2);
+
+    act(() => setShowStatus(false));
+
+    expect(screen.queryByRole("columnheader", { name: "Status" })).toBeNull();
+    expect(screen.queryAllByText("done")).toHaveLength(0);
+
+    act(() => setShowStatus(true));
+
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeTruthy();
+    expect(screen.getAllByText("done")).toHaveLength(2);
+  });
 });
 
 const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
@@ -103,48 +198,63 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
   status: index % 2 ? "todo" : "done",
 }));
 
-const config = createDataTableConfig({ columns: { title: {}, status: {} } });
-
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
+
+const config = createDataTableConfig({ columns: { title: {}, status: {} } });
 
 function renderTable() {
   const cellRenders = new Map<string, number>();
   const headerRenders = new Map<string, number>();
-  const tableRef: {
-    current?: ReturnType<typeof useDataTable<Task>>["table"];
+  const controls: {
+    table?: ReturnType<typeof useDataTable<Task>>["table"];
+    setEditable?: React.Dispatch<React.SetStateAction<boolean>>;
+    rerenderParent?: () => void;
   } = {};
 
   function countRender(counts: Map<string, number>, id: string) {
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
 
-  const columns = columnHelper.columns([
-    getDataTableSelectColumn<Task>(),
-    columnHelper.accessor("title", {
-      id: "title",
-      header: () => {
-        countRender(headerRenders, "title");
-        return "Title";
-      },
-      cell: ({ getValue }) => {
-        countRender(cellRenders, "title");
-        return getValue();
-      },
-    }),
-    columnHelper.accessor("status", {
-      id: "status",
-      header: () => {
-        countRender(headerRenders, "status");
-        return "Status";
-      },
-      cell: ({ getValue }) => {
-        countRender(cellRenders, "status");
-        return getValue();
-      },
-    }),
-  ]);
+  function buildColumns(isEditable: boolean) {
+    return columnHelper.columns([
+      getDataTableSelectColumn<Task>(),
+      columnHelper.accessor("title", {
+        id: "title",
+        header: () => {
+          countRender(headerRenders, "title");
+          return isEditable ? "Title (editable)" : "Title";
+        },
+        cell: ({ getValue }) => {
+          countRender(cellRenders, "title");
+          return isEditable ? (
+            <input aria-label="Edit title" defaultValue={getValue()} />
+          ) : (
+            getValue()
+          );
+        },
+      }),
+      columnHelper.accessor("status", {
+        id: "status",
+        header: () => {
+          countRender(headerRenders, "status");
+          return "Status";
+        },
+        cell: ({ getValue }) => {
+          countRender(cellRenders, "status");
+          return getValue();
+        },
+      }),
+    ]);
+  }
 
   function Harness() {
+    const [isEditable, setEditable] = React.useState(false);
+    const [, setTick] = React.useState(0);
+    controls.setEditable = setEditable;
+    controls.rerenderParent = () => setTick((tick) => tick + 1);
+
+    const columns = React.useMemo(() => buildColumns(isEditable), [isEditable]);
+
     const { table } = useDataTable<Task>({
       config,
       mode: "client",
@@ -153,7 +263,7 @@ function renderTable() {
       getRowId: (row) => row.id,
       enableRowRangeSelection: true,
     });
-    tableRef.current = table;
+    controls.table = table;
     return <DataTable table={table} />;
   }
 
@@ -163,8 +273,10 @@ function renderTable() {
     </NuqsTestingAdapter>,
   );
 
-  const table = tableRef.current;
-  if (!table) throw new Error("Table did not render");
+  const { table, setEditable, rerenderParent } = controls;
+  if (!table || !setEditable || !rerenderParent) {
+    throw new Error("Table did not render");
+  }
 
   function measure(action: () => void) {
     cellRenders.clear();
@@ -175,5 +287,69 @@ function renderTable() {
     return { cells: sum(cellRenders), headers: sum(headerRenders) };
   }
 
-  return { ...view, table, measure };
+  return { ...view, table, measure, setEditable, rerenderParent };
+}
+
+const smallData = data.slice(0, 3);
+
+function renderColumnUpdateTable(ui: Base) {
+  const controls: {
+    setEditable?: React.Dispatch<React.SetStateAction<boolean>>;
+    setShowStatus?: React.Dispatch<React.SetStateAction<boolean>>;
+  } = {};
+
+  function Harness() {
+    const [isEditable, setEditable] = React.useState(false);
+    const [showStatus, setShowStatus] = React.useState(true);
+    controls.setEditable = setEditable;
+    controls.setShowStatus = setShowStatus;
+
+    const columns = React.useMemo(
+      () =>
+        columnHelper.columns([
+          columnHelper.accessor("title", {
+            id: "title",
+            header: isEditable ? "Title (editable)" : "Title",
+            cell: ({ getValue }) =>
+              isEditable ? (
+                <input aria-label="Edit title" defaultValue={getValue()} />
+              ) : (
+                getValue()
+              ),
+          }),
+          ...(showStatus
+            ? [
+                columnHelper.accessor("status", {
+                  id: "status",
+                  header: "Status",
+                  cell: ({ getValue }) => getValue(),
+                }),
+              ]
+            : []),
+        ]),
+      [isEditable, showStatus],
+    );
+
+    const { table } = ui.useDataTable<Task>({
+      mode: "client",
+      data: smallData,
+      columns,
+      getRowId: (row) => row.id,
+    });
+
+    return <ui.DataTable table={table} aria-label="Tasks" />;
+  }
+
+  const view = render(
+    <NuqsTestingAdapter hasMemory>
+      <Harness />
+    </NuqsTestingAdapter>,
+  );
+
+  const { setEditable, setShowStatus } = controls;
+  if (!setEditable || !setShowStatus) {
+    throw new Error("Table did not render");
+  }
+
+  return { ...view, setEditable, setShowStatus };
 }
