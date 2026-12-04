@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { JsonLd } from "@/components/json-ld";
 import { DataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
 
 import { TasksTable } from "./components/tasks-table";
@@ -20,6 +21,7 @@ export default function IndexPage(props: PageProps<"/">) {
   return (
     <div className="container flex flex-col gap-4 py-4">
       <h1 className="sr-only">Data Table</h1>
+      <JsonLd pathname="/" />
       <Suspense fallback={<TasksTableControlMenuSkeleton />}>
         <TasksTableControlMenu />
       </Suspense>
