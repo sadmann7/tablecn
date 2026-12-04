@@ -1,13 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 export function proxy(request: NextRequest) {
-  const response = getIsMarkdownPreferred(request.headers.get("accept"))
-    ? NextResponse.rewrite(
-        new URL(`/markdown${request.nextUrl.pathname}`, request.url),
-      )
-    : NextResponse.next();
-  response.headers.set("Vary", "Accept");
-  return response;
+  if (!getIsMarkdownPreferred(request.headers.get("accept"))) return;
+  return NextResponse.rewrite(
+    new URL(`/markdown${request.nextUrl.pathname}`, request.url),
+  );
 }
 
 export const config = {

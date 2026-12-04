@@ -7,8 +7,6 @@ import {
 } from "@/lib/markdown-pages";
 import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
-export const dynamic = "force-static";
-
 export function GET() {
   const demos = Object.entries(MARKDOWN_PAGES)
     .map(
