@@ -3352,6 +3352,158 @@ describe("useDataGrid", () => {
       expect(result.current.columnSizeVars["--col-trick-size"]).toBeDefined();
       expect(result.current.columnSizeVars["--col-score-size"]).toBeDefined();
     });
+
+    it("should populate size vars when a column hidden on initial render is shown", () => {
+      const sizedColumns: ColumnDef<DataGridFeatures, TestData>[] = [
+        { id: "name", accessorKey: "name", size: 180 },
+        { id: "trick", accessorKey: "trick", size: 260 },
+        { id: "score", accessorKey: "score", size: 120 },
+      ];
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: sizedColumns,
+            initialState: {
+              columnVisibility: { trick: false },
+            },
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(
+        result.current.columnSizeVars["--header-trick-size"],
+      ).toBeUndefined();
+      expect(result.current.columnSizeVars["--col-trick-size"]).toBeUndefined();
+
+      act(() => {
+        result.current.table.getColumn("trick")?.toggleVisibility(true);
+      });
+
+      expect(result.current.columnSizeVars["--header-trick-size"]).toBe(260);
+      expect(result.current.columnSizeVars["--col-trick-size"]).toBe(260);
+    });
+
+    it("should update size vars when controlled columnVisibility shows a hidden column", () => {
+      const sizedColumns: ColumnDef<DataGridFeatures, TestData>[] = [
+        { id: "name", accessorKey: "name", size: 180 },
+        { id: "trick", accessorKey: "trick", size: 260 },
+        { id: "score", accessorKey: "score", size: 120 },
+      ];
+
+      const initialVisibility: Record<string, boolean> = { trick: false };
+      const { result, rerender } = renderHook(
+        ({ columnVisibility }: { columnVisibility: Record<string, boolean> }) =>
+          useDataGrid({
+            data: testData,
+            columns: sizedColumns,
+            state: { columnVisibility },
+          }),
+        {
+          wrapper: createWrapper(),
+          initialProps: {
+            columnVisibility: initialVisibility,
+          },
+        },
+      );
+
+      expect(
+        result.current.columnSizeVars["--header-trick-size"],
+      ).toBeUndefined();
+
+      rerender({ columnVisibility: {} });
+
+      expect(result.current.columnSizeVars["--header-trick-size"]).toBe(260);
+      expect(result.current.columnSizeVars["--col-trick-size"]).toBe(260);
+    });
+
+    it("should update group header size vars when a child column visibility or pinning changes", () => {
+      const groupedColumns: ColumnDef<DataGridFeatures, TestData>[] = [
+        {
+          id: "details",
+          header: "Details",
+          columns: [
+            { id: "name", accessorKey: "name", size: 180 },
+            { id: "trick", accessorKey: "trick", size: 260 },
+          ],
+        },
+        { id: "score", accessorKey: "score", size: 120 },
+      ];
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: groupedColumns,
+            initialState: {
+              columnVisibility: { trick: false },
+            },
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      const initialDetailsHeader = result.current.table
+        .getFlatHeaders()
+        .find((header) => header.column.id === "details");
+      expect(initialDetailsHeader).toBeDefined();
+      expect(
+        initialDetailsHeader &&
+          result.current.columnSizeVars[
+            `--header-${initialDetailsHeader.id}-size`
+          ],
+      ).toBe(180);
+
+      act(() => {
+        result.current.table.getColumn("trick")?.toggleVisibility(true);
+      });
+
+      const expandedDetailsHeader = result.current.table
+        .getFlatHeaders()
+        .find((header) => header.column.id === "details");
+      expect(expandedDetailsHeader).toBeDefined();
+      expect(
+        expandedDetailsHeader &&
+          result.current.columnSizeVars[
+            `--header-${expandedDetailsHeader.id}-size`
+          ],
+      ).toBe(440);
+      expect(result.current.columnSizeVars["--header-trick-size"]).toBe(260);
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: [], end: ["name"] });
+      });
+
+      const pinnedHeaders = result.current.table.getFlatHeaders();
+      const splitDetailsHeaders = pinnedHeaders.filter(
+        (header) => header.column.id === "details",
+      );
+      expect(splitDetailsHeaders).toHaveLength(2);
+      for (const header of pinnedHeaders) {
+        expect(
+          result.current.columnSizeVars[`--header-${header.id}-size`],
+        ).toBe(header.getSize());
+      }
+    });
+
+    it("should keep columnSizeVars stable across unrelated state changes", () => {
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      const initialVars = result.current.columnSizeVars;
+
+      act(() => {
+        result.current.table.setRowHeight("tall");
+      });
+
+      expect(result.current.columnSizeVars).toBe(initialVars);
+    });
   });
 
   describe("refs", () => {
