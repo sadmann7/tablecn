@@ -8,7 +8,12 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|api/|r/|markdown(?:/|$)|.*\\.).*)"],
+  matcher: [
+    {
+      source: "/((?!_next/|api/|r/|markdown(?:/|$)|.*\\.).*)",
+      has: [{ type: "header", key: "accept", value: ".*text/markdown.*" }],
+    },
+  ],
 };
 
 function getIsMarkdownPreferred(accept: string | null) {

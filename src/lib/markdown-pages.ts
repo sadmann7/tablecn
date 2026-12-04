@@ -130,10 +130,10 @@ ${page.body}
 `;
 }
 
-export function getMarkdownNotFound(pathname: string) {
+export function getMarkdownNotFound() {
   return `# Page not found
 
-There is no page at \`${pathname}\` on ${SITE_NAME}.
+There is no page at this address on ${SITE_NAME}.
 
 - [Home](${SITE_URL}/)
 - [llms.txt](${SITE_URL}/llms.txt)

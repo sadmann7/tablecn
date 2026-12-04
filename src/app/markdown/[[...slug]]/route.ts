@@ -8,7 +8,7 @@ export async function GET(
   const pathname = `/${slug?.join("/") ?? ""}`;
   const page = getMarkdownPage(pathname);
 
-  return new Response(page ?? getMarkdownNotFound(pathname), {
+  return new Response(page ?? getMarkdownNotFound(), {
     status: page ? 200 : 404,
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
