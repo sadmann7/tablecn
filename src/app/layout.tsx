@@ -26,6 +26,9 @@ export const metadata: Metadata = {
     template: `%s - ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "./",
+  },
   keywords: [
     "nextjs",
     "react",
@@ -49,6 +52,7 @@ export const metadata: Metadata = {
   creator: "sadmann7",
   openGraph: {
     type: "website",
+    url: "./",
     locale: "en_US",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,

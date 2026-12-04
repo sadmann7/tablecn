@@ -1,3 +1,5 @@
+import { DEFAULT_BASE } from "@/lib/constants";
+
 export const SITE_NAME = "tablecn";
 
 export const SITE_DESCRIPTION =
@@ -6,6 +8,8 @@ export const SITE_DESCRIPTION =
 export const SITE_URL = "https://tablecn.com";
 
 export const GITHUB_URL = "https://github.com/sadmann7/tablecn";
+
+export const DOCS_URL = `https://diceui.com/docs/components/${DEFAULT_BASE}`;
 
 export const NAV_LINKS = [
   { href: "/", label: "Data Table" },

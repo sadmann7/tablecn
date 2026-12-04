@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: "/:path((?!_next/|api/|r/|.*\\.).*)",
+        headers: [{ key: "Vary", value: "Accept" }],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
