@@ -9,6 +9,7 @@ import type {
 import type * as React from "react";
 
 import { clamp } from "@base-ui/utils/clamp";
+import { ownerDocument } from "@base-ui/utils/owner";
 import {
   BaselineIcon,
   CalendarIcon,
@@ -1038,14 +1039,37 @@ export function replaceEditableText(element: HTMLElement, text: string) {
 }
 
 export function moveCaretToEnd(element: HTMLElement) {
-  const selection = window.getSelection();
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  range.collapse(false);
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-  element.scrollLeft =
-    getComputedStyle(element).direction === "rtl"
+  moveCaretToEdge(element, "end");
+}
+
+export function moveCaretToEdge(
+  element: HTMLElement,
+  edge: "start" | "end",
+  extend = false,
+) {
+  const doc = ownerDocument(element);
+  const selection = doc.getSelection();
+  if (!selection) return;
+
+  const isStart = edge === "start";
+  if (
+    extend &&
+    selection.anchorNode &&
+    element.contains(selection.anchorNode) &&
+    typeof selection.extend === "function"
+  ) {
+    selection.extend(element, isStart ? 0 : element.childNodes.length);
+  } else {
+    const range = doc.createRange();
+    range.selectNodeContents(element);
+    range.collapse(isStart);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  element.scrollLeft = isStart
+    ? 0
+    : getComputedStyle(element).direction === "rtl"
       ? -element.scrollWidth
       : element.scrollWidth;
 }

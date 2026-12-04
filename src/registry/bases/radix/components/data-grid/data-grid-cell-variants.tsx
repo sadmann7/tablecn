@@ -4,6 +4,7 @@ import type { RowData } from "@tanstack/react-table";
 import type { ExternalToast } from "sonner";
 
 import { ownerDocument } from "@base-ui/utils/owner";
+import { platform } from "@base-ui/utils/platform";
 import { activeElement, contains, getTarget } from "@base-ui/utils/shadowDom";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useTimeout } from "@base-ui/utils/useTimeout";
@@ -41,6 +42,7 @@ import {
   getTextCellValue,
   getUrlHref,
   insertTextAtSelection,
+  moveCaretToEdge,
   moveCaretToEnd,
   parseLocalDate,
   replaceEditableText,
@@ -294,6 +296,43 @@ export function NumberCell<TData extends RowData>(
     inputRef.current?.blur();
   }, [clearDraft]);
 
+  const onInputKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
+      const edge = getInlineNavigationEdge(event);
+      if (!edge) return;
+
+      const isPageKey = event.key === "PageUp" || event.key === "PageDown";
+      // Gecko keeps input selection private, so only block keys that scroll.
+      if (platform.engine.gecko) {
+        if (isPageKey || (platform.os.mac && !event.shiftKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const input = event.currentTarget;
+      const selection = ownerDocument(input).getSelection();
+      if (selection && typeof selection.modify === "function") {
+        selection.modify(
+          event.shiftKey ? "extend" : "move",
+          edge === "start" ? "backward" : "forward",
+          "lineboundary",
+        );
+      }
+      input.scrollLeft =
+        edge === "start"
+          ? 0
+          : getComputedStyle(input).direction === "rtl"
+            ? -input.scrollWidth
+            : input.scrollWidth;
+    },
+    [],
+  );
+
   React.useEffect(() => {
     const wasEditing = prevIsEditingRef.current;
     prevIsEditingRef.current = isEditing;
@@ -332,6 +371,7 @@ export function NumberCell<TData extends RowData>(
           defaultValue={value}
           onChange={onChange}
           onBlur={onBlur}
+          onKeyDown={onInputKeyDown}
         />
       ) : (
         <span
@@ -1696,6 +1736,18 @@ function useEditableText<TData extends RowData>({
     element.blur();
   }, [initialValue, clearDraft]);
 
+  const onKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!isEditing) return;
+      const edge = getInlineNavigationEdge(event);
+      if (!edge) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveCaretToEdge(event.currentTarget, edge, event.shiftKey);
+    },
+    [isEditing],
+  );
+
   return {
     value,
     onCommit: onSave,
@@ -1707,6 +1759,7 @@ function useEditableText<TData extends RowData>({
       value,
       onBlur,
       onInput,
+      onKeyDown,
     },
   };
 }
@@ -1852,6 +1905,18 @@ function onEditingCellMouseDown(event: React.MouseEvent) {
 
 function onCellEditorKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
   if (event.key === "Tab" || event.key === "Enter") event.stopPropagation();
+}
+
+function getInlineNavigationEdge(
+  event: React.KeyboardEvent,
+): "start" | "end" | null {
+  if (event.nativeEvent.isComposing || event.altKey) return null;
+  if (event.key === "Home") return "start";
+  if (event.key === "End") return "end";
+  if (event.ctrlKey || event.metaKey) return null;
+  if (event.key === "PageUp") return "start";
+  if (event.key === "PageDown") return "end";
+  return null;
 }
 
 function getOptionLabel(options: ColumnSelectOption[], value: string) {

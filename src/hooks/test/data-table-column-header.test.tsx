@@ -104,4 +104,18 @@ describe.each([
     expect(screen.getByText("createdAt")).toBeDefined();
     expect(screen.getByText("Code")).toBeDefined();
   });
+
+  it("expands the trigger max width to offset its start margin", () => {
+    const { result } = renderHook(() =>
+      useTable({ features: dataTableFeatures, columns, data }),
+    );
+    const code = result.current.getColumn("code");
+    if (!code) throw new Error("Missing column");
+
+    render(<DataTableColumnHeader column={code} />);
+    const trigger = screen.getByRole("button", { name: "Task" });
+
+    expect(trigger.className).toContain("-ms-1.5");
+    expect(trigger.className).toContain("max-w-[calc(100%+(--spacing(1.5)))]");
+  });
 });

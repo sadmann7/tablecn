@@ -281,6 +281,69 @@ describe("DataGrid cells", () => {
       expect(getValue("1", "name")).toBe("The Birdman");
       expect(table.getEditingCell()).toBeNull();
     });
+
+    it("keeps Home, End, PageUp, and PageDown inside the editor", () => {
+      const { getCell, focus, table } = renderDataGrid();
+
+      focus("1", "name");
+      press(getCell("1", "name"), "Enter");
+      const editable = getEditable(getCell("1", "name"));
+      const textNode = editable.firstChild;
+      expect(textNode).not.toBeNull();
+
+      const homeEvent = press(editable, "Home");
+      expect(homeEvent.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.isCollapsed).toBe(true);
+      expect(window.getSelection()?.focusOffset).toBe(0);
+
+      const endEvent = press(editable, "End");
+      expect(endEvent.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.isCollapsed).toBe(true);
+      expect(window.getSelection()?.focusOffset).toBe(
+        editable.childNodes.length,
+      );
+
+      if (textNode) {
+        window.getSelection()?.collapse(textNode, 4);
+      }
+      const shiftHomeEvent = press(editable, "Home", { shiftKey: true });
+      expect(shiftHomeEvent.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.toString()).toBe("Tony");
+
+      const shiftEndEvent = press(editable, "End", { shiftKey: true });
+      expect(shiftEndEvent.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.toString()).toBe(" Hawk");
+
+      const pageUpEvent = press(editable, "PageUp");
+      expect(pageUpEvent.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.focusOffset).toBe(0);
+
+      const pageDownEvent = press(editable, "PageDown");
+      expect(pageDownEvent.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.focusOffset).toBe(
+        editable.childNodes.length,
+      );
+
+      expect(press(editable, "Home", { ctrlKey: true }).defaultPrevented).toBe(
+        true,
+      );
+      expect(press(editable, "End", { metaKey: true }).defaultPrevented).toBe(
+        true,
+      );
+      expect(press(editable, "Home", { altKey: true }).defaultPrevented).toBe(
+        false,
+      );
+      expect(
+        press(editable, "PageDown", { ctrlKey: true }).defaultPrevented,
+      ).toBe(false);
+
+      expect(table.getEditingCell()).toEqual({
+        rowId: "1",
+        columnId: "name",
+      });
+      expect(table.getFocusedCell()?.row.id).toBe("1");
+      expect(table.getFocusedCell()?.column.id).toBe("name");
+    });
   });
 
   describe("url", () => {
@@ -319,6 +382,27 @@ describe("DataGrid cells", () => {
 
       expect(getValue("1", "website")).toBe("https://tonyhawk.com");
       expect(getCell("1", "website").textContent).toBe("https://tonyhawk.com");
+    });
+
+    it("keeps Home and End inside the editor", () => {
+      const { getCell, focus, table } = renderDataGrid();
+
+      focus("1", "website");
+      press(getCell("1", "website"), "Enter");
+      const editable = getEditable(getCell("1", "website"));
+
+      expect(press(editable, "Home").defaultPrevented).toBe(true);
+      expect(window.getSelection()?.focusOffset).toBe(0);
+
+      expect(press(editable, "End").defaultPrevented).toBe(true);
+      expect(window.getSelection()?.focusOffset).toBe(
+        editable.childNodes.length,
+      );
+
+      expect(table.getEditingCell()).toEqual({
+        rowId: "1",
+        columnId: "website",
+      });
     });
   });
 
@@ -360,6 +444,100 @@ describe("DataGrid cells", () => {
       expect(getValue("1", "age")).toBe(56);
       expect(getCell("1", "age").textContent).toBe("56");
       expect(table.getEditingCell()).toBeNull();
+    });
+
+    it("keeps Home, End, PageUp, and PageDown inside the editor", () => {
+      const { getCell, focus, table } = renderDataGrid();
+
+      focus("1", "age");
+      press(getCell("1", "age"), "Enter");
+      const input = getInput(getCell("1", "age"));
+
+      const modify = vi.fn();
+      const selection = window.getSelection();
+      expect(selection).not.toBeNull();
+      Object.defineProperty(selection, "modify", {
+        value: modify,
+        configurable: true,
+      });
+      let scrollLeft = 0;
+      Object.defineProperty(input, "scrollWidth", { value: 240 });
+      Object.defineProperty(input, "scrollLeft", {
+        get: () => scrollLeft,
+        set: (value: number) => {
+          scrollLeft = value;
+        },
+      });
+
+      try {
+        scrollLeft = 120;
+        expect(press(input, "Home").defaultPrevented).toBe(true);
+        expect(modify).toHaveBeenLastCalledWith(
+          "move",
+          "backward",
+          "lineboundary",
+        );
+        expect(input.scrollLeft).toBe(0);
+
+        expect(press(input, "End").defaultPrevented).toBe(true);
+        expect(modify).toHaveBeenLastCalledWith(
+          "move",
+          "forward",
+          "lineboundary",
+        );
+        expect(input.scrollLeft).toBe(240);
+
+        expect(press(input, "Home", { shiftKey: true }).defaultPrevented).toBe(
+          true,
+        );
+        expect(modify).toHaveBeenLastCalledWith(
+          "extend",
+          "backward",
+          "lineboundary",
+        );
+
+        expect(press(input, "End", { shiftKey: true }).defaultPrevented).toBe(
+          true,
+        );
+        expect(modify).toHaveBeenLastCalledWith(
+          "extend",
+          "forward",
+          "lineboundary",
+        );
+
+        expect(press(input, "PageUp").defaultPrevented).toBe(true);
+        expect(modify).toHaveBeenLastCalledWith(
+          "move",
+          "backward",
+          "lineboundary",
+        );
+
+        expect(press(input, "PageDown").defaultPrevented).toBe(true);
+        expect(modify).toHaveBeenLastCalledWith(
+          "move",
+          "forward",
+          "lineboundary",
+        );
+
+        expect(press(input, "End", { metaKey: true }).defaultPrevented).toBe(
+          true,
+        );
+        expect(press(input, "Home", { altKey: true }).defaultPrevented).toBe(
+          false,
+        );
+        expect(
+          press(input, "PageDown", { ctrlKey: true }).defaultPrevented,
+        ).toBe(false);
+
+        expect(table.getEditingCell()).toEqual({
+          rowId: "1",
+          columnId: "age",
+        });
+        expect(table.getFocusedCell()?.row.id).toBe("1");
+        expect(table.getFocusedCell()?.column.id).toBe("age");
+      } finally {
+        Reflect.deleteProperty(selection as object, "modify");
+      }
     });
   });
 
@@ -1675,11 +1853,16 @@ function press(
   init: KeyboardEventInit = {},
 ) {
   if (!target) throw new Error(`No target for ${key}`);
-  act(() => {
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", { key, bubbles: true, ...init }),
-    );
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
   });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
 }
 
 function getEditable(cell: HTMLElement) {
