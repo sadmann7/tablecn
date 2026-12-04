@@ -460,14 +460,24 @@ describe("DataGrid cells", () => {
         value: modify,
         configurable: true,
       });
+      let scrollLeft = 0;
+      Object.defineProperty(input, "scrollWidth", { value: 240 });
+      Object.defineProperty(input, "scrollLeft", {
+        get: () => scrollLeft,
+        set: (value: number) => {
+          scrollLeft = value;
+        },
+      });
 
       try {
+        scrollLeft = 120;
         expect(press(input, "Home").defaultPrevented).toBe(true);
         expect(modify).toHaveBeenLastCalledWith(
           "move",
           "backward",
           "lineboundary",
         );
+        expect(input.scrollLeft).toBe(0);
 
         expect(press(input, "End").defaultPrevented).toBe(true);
         expect(modify).toHaveBeenLastCalledWith(
@@ -475,6 +485,7 @@ describe("DataGrid cells", () => {
           "forward",
           "lineboundary",
         );
+        expect(input.scrollLeft).toBe(240);
 
         expect(press(input, "Home", { shiftKey: true }).defaultPrevented).toBe(
           true,

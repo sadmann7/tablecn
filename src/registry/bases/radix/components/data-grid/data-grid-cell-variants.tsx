@@ -314,7 +314,8 @@ export function NumberCell<TData extends RowData>(
       event.preventDefault();
       event.stopPropagation();
 
-      const selection = ownerDocument(event.currentTarget).getSelection();
+      const input = event.currentTarget;
+      const selection = ownerDocument(input).getSelection();
       if (selection && typeof selection.modify === "function") {
         selection.modify(
           event.shiftKey ? "extend" : "move",
@@ -322,6 +323,12 @@ export function NumberCell<TData extends RowData>(
           "lineboundary",
         );
       }
+      input.scrollLeft =
+        edge === "start"
+          ? 0
+          : getComputedStyle(input).direction === "rtl"
+            ? -input.scrollWidth
+            : input.scrollWidth;
     },
     [],
   );
