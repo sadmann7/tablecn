@@ -698,6 +698,7 @@
       "title": "Data Grid Keyboard Shortcuts",
       "description": "A keyboard shortcuts dialog component for the data grid showing all available shortcuts",
       "registryDependencies": ["button", "dialog", "input", "kbd", "separator"],
+      "dependencies": ["@tanstack/react-table"],
       "files": [
         {
           "path": "src/registry/bases/radix/components/data-grid/data-grid-keyboard-shortcuts.tsx",
@@ -708,6 +709,22 @@
           "path": "src/registry/bases/radix/ui/direction.tsx",
           "type": "registry:ui",
           "target": "src/components/ui/direction.tsx"
+        },
+        {
+          "path": "src/lib/data-grid-features.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-grid-row-models.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-grid-utils.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-grid-types.ts",
+          "type": "registry:lib"
         }
       ]
     },

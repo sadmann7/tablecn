@@ -76,13 +76,7 @@ export function BaseDataGridDemo() {
           <DataGridRowHeightMenu table={table} align="end" />
           <DataGridViewMenu table={table} align="end" />
         </div>
-        <DataGridKeyboardShortcuts
-          enableSearch
-          enableUndoRedo
-          enablePaste
-          enableRowCreation
-          enableRowDeletion
-        />
+        <DataGridKeyboardShortcuts table={table} />
         <DataGrid
           {...dataGridProps}
           table={table}

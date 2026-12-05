@@ -535,13 +535,7 @@ export function DataGridMultiplayerDemo({
               <Languages className="text-muted-foreground" />
               {dir === "ltr" ? "LTR" : "RTL"}
             </Toggle>
-            <DataGridKeyboardShortcuts
-              enableSearch
-              enableUndoRedo
-              enablePaste
-              enableRowCreation
-              enableRowDeletion
-            />
+            <DataGridKeyboardShortcuts table={table} />
             <DataGridFilterMenu table={table} align="end" />
             <DataGridSortMenu table={table} align="end" />
             <DataGridRowHeightMenu table={table} align="end" />
