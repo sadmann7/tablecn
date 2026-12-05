@@ -1222,7 +1222,7 @@ function useDataGrid<TData extends RowData>({
         if (cellsToClear.length > 0) {
           event.preventDefault();
 
-          currentTable.clearCells(cellsToClear);
+          if (currentTable.clearCells(cellsToClear) === 0) return;
 
           if (hasCellRangeSelection) {
             currentTable.clearSelection();

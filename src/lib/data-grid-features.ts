@@ -1854,7 +1854,10 @@ const dataGridClipboardFeature: TableFeature = {
         fn: () => getCanEditSelectedCells(instance),
       },
       table_getCanPaste: {
-        fn: () => !instance.options.readOnly && !!instance.options.enablePaste,
+        fn: () =>
+          !instance.options.readOnly &&
+          instance.options.enableCellEditing !== false &&
+          !!instance.options.enablePaste,
       },
       table_getCutCellGrid: {
         fn: () => instance.atoms.cutCellGrid.get(),
@@ -1898,14 +1901,25 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const serialized = serializeSelectedCells(table, isCut);
   if (!serialized) return;
 
+  const cutCellGrid = isCut
+    ? serialized.cellGrid.map((row) =>
+        row.map((cell) =>
+          cell && getCanEditCell(table, cell.columnId) ? cell : null,
+        ),
+      )
+    : [];
+  const cellCount = isCut
+    ? cutCellGrid.flat().filter(Boolean).length
+    : serialized.cellCount;
+
   try {
     await navigator.clipboard.writeText(serialized.text);
-    if (isCut) table.setCutCellGrid(serialized.cellGrid);
+    if (isCut) table.setCutCellGrid(cutCellGrid);
     else if (table.atoms.cutCellGrid.get().length > 0)
       table.resetCutCellGrid(true);
     notify?.({
       variant: "success",
-      message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "cut" : "copied"}`,
+      message: `${pluralizeCells(cellCount)} ${isCut ? "cut" : "copied"}`,
     });
   } catch (error) {
     notify?.({

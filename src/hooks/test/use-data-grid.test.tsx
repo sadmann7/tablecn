@@ -5773,6 +5773,60 @@ describe("useDataGrid", () => {
       expect(onClipboardNotice).not.toHaveBeenCalled();
     });
 
+    it("should not allow paste when cell editing is disabled", () => {
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            enableCellEditing: false,
+            enablePaste: true,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(result.current.table.getCanPaste()).toBe(false);
+    });
+
+    it("should only cut cells in editable columns", async () => {
+      const onClipboardNotice = vi.fn();
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns.map((column) =>
+              column.id === "trick"
+                ? { ...column, enableCellEditing: false }
+                : column,
+            ),
+            onClipboardNotice,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+        result.current.table.extendCellSelectionTo({
+          rowId: "0",
+          columnId: "trick",
+        });
+      });
+      expect(result.current.table.getCanEditSelectedCells()).toBe(true);
+
+      await act(async () => {
+        await result.current.table.cutSelectedCells();
+      });
+
+      expect(mockClipboard.writeText).toHaveBeenCalledWith("Tony Hawk\t900");
+      expect(result.current.table.getCutCellGrid()).toEqual([
+        [{ rowId: "0", columnId: "name" }, null],
+      ]);
+      expect(onClipboardNotice).toHaveBeenCalledWith({
+        variant: "success",
+        message: "1 cell cut",
+      });
+    });
+
     it("should only clear and count cells in editable columns", () => {
       const onDataChange = vi.fn();
       const { result } = renderHook(
