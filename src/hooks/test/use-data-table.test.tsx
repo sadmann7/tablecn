@@ -1030,7 +1030,7 @@ function useTestDataTable(props: Partial<UseDataTableProps<Task>>) {
     pageCount: 10,
     debounceMs: 10,
     ...props,
-  } as UseDataTableProps<Task>);
+  });
 }
 
 function useClientTable(rows: Task[]) {
