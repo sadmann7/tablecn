@@ -1901,16 +1901,30 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const serialized = serializeSelectedCells(table, isCut);
   if (!serialized) return;
 
-  const cutCellGrid = isCut
-    ? serialized.cellGrid.map((row) =>
-        row.map((cell) =>
-          cell && getCanEditCell(table, cell.columnId) ? cell : null,
-        ),
-      )
-    : [];
-  const cellCount = isCut
-    ? cutCellGrid.flat().filter(Boolean).length
-    : serialized.cellCount;
+  let cutCellGrid = isCut ? serialized.cellGrid : [];
+  let cellCount = serialized.cellCount;
+  if (
+    isCut &&
+    !getDataColumnIds(table).every((columnId) =>
+      getCanEditCell(table, columnId),
+    )
+  ) {
+    const canEditByColumnId = new Map<string, boolean>();
+    cellCount = 0;
+    cutCellGrid = serialized.cellGrid.map((row) =>
+      row.map((cell) => {
+        if (!cell) return null;
+        let canEdit = canEditByColumnId.get(cell.columnId);
+        if (canEdit === undefined) {
+          canEdit = getCanEditCell(table, cell.columnId);
+          canEditByColumnId.set(cell.columnId, canEdit);
+        }
+        if (!canEdit) return null;
+        cellCount++;
+        return cell;
+      }),
+    );
+  }
 
   try {
     await navigator.clipboard.writeText(serialized.text);
