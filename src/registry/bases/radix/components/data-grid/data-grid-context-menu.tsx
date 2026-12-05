@@ -59,8 +59,8 @@ function ContextMenuImpl<TData extends RowData>({
   dataGridRef,
   contextMenu,
 }: ContextMenuProps<TData>) {
-  const readOnly = table.getIsReadOnly();
-  const canDeleteRows = !readOnly && !!table.options.enableRowDeletion;
+  const canEditCells = table.getCanEditSelectedCells();
+  const canDeleteRows = table.getCanDeleteRows();
 
   const triggerStyle = React.useMemo<React.CSSProperties>(
     () => ({
@@ -111,13 +111,11 @@ function ContextMenuImpl<TData extends RowData>({
   }, [table]);
 
   const onClear = React.useCallback(() => {
-    const cells = table.getSelectedCells();
-    if (cells.length === 0) return;
-
-    table.clearCells(cells);
+    const clearedCount = table.clearCells(table.getSelectedCells());
+    if (clearedCount === 0) return;
 
     toast.success(
-      `${cells.length} cell${cells.length !== 1 ? "s" : ""} cleared`,
+      `${clearedCount} cell${clearedCount !== 1 ? "s" : ""} cleared`,
     );
   }, [table]);
 
@@ -149,7 +147,7 @@ function ContextMenuImpl<TData extends RowData>({
           />
           Copy
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onCut} disabled={readOnly}>
+        <DropdownMenuItem onSelect={onCut} disabled={!canEditCells}>
           <IconPlaceholder
             lucide="ScissorsIcon"
             tabler="IconCut"
@@ -159,7 +157,7 @@ function ContextMenuImpl<TData extends RowData>({
           />
           Cut
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onClear} disabled={readOnly}>
+        <DropdownMenuItem onSelect={onClear} disabled={!canEditCells}>
           <IconPlaceholder
             lucide="EraserIcon"
             tabler="IconEraser"

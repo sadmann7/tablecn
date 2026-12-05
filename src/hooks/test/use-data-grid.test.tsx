@@ -5717,6 +5717,98 @@ describe("useDataGrid", () => {
     });
   });
 
+  describe("edit permissions", () => {
+    it("should derive capabilities from table options", () => {
+      const { result, rerender } = renderHook(
+        ({ readOnly }: { readOnly: boolean }) =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            createRow: () => ({ id: "new", name: "", trick: "", score: 0 }),
+            enableRowDeletion: true,
+            enablePaste: true,
+            readOnly,
+          }),
+        { wrapper: createWrapper(), initialProps: { readOnly: false } },
+      );
+
+      expect(result.current.table.getCanAddRows()).toBe(true);
+      expect(result.current.table.getCanDeleteRows()).toBe(true);
+      expect(result.current.table.getCanPaste()).toBe(true);
+      expect(result.current.table.getIsUndoRedoEnabled()).toBe(true);
+
+      rerender({ readOnly: true });
+
+      expect(result.current.table.getCanAddRows()).toBe(false);
+      expect(result.current.table.getCanDeleteRows()).toBe(false);
+      expect(result.current.table.getCanPaste()).toBe(false);
+      expect(result.current.table.getIsUndoRedoEnabled()).toBe(false);
+    });
+
+    it("should not cut cells when cell editing is disabled", async () => {
+      const onClipboardNotice = vi.fn();
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            enableCellEditing: false,
+            onClipboardNotice,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+
+      expect(result.current.table.getCanEditSelectedCells()).toBe(false);
+
+      await act(async () => {
+        await result.current.table.cutSelectedCells();
+      });
+
+      expect(mockClipboard.writeText).not.toHaveBeenCalled();
+      expect(result.current.table.getCutCellGrid()).toEqual([]);
+      expect(onClipboardNotice).not.toHaveBeenCalled();
+    });
+
+    it("should only clear and count cells in editable columns", () => {
+      const onDataChange = vi.fn();
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns.map((column) =>
+              column.id === "name"
+                ? { ...column, enableCellEditing: false }
+                : column,
+            ),
+            onDataChange,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+      expect(result.current.table.getCanEditSelectedCells()).toBe(false);
+
+      let clearedCount = -1;
+      act(() => {
+        clearedCount = result.current.table.clearCells([
+          { rowId: "0", columnId: "name" },
+          { rowId: "0", columnId: "trick" },
+        ]);
+      });
+
+      expect(clearedCount).toBe(1);
+      expect(onDataChange).toHaveBeenCalledTimes(1);
+      const [data] = onDataChange.mock.calls[0] ?? [];
+      expect(data[0]).toMatchObject({ name: testData[0]?.name, trick: "" });
+    });
+  });
+
   describe("column operations", () => {
     it("should handle column resizing", () => {
       const { result } = renderHook(
