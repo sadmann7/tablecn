@@ -105,7 +105,7 @@ ${LINKS}`,
     description: "DOOM rendered as colored cells in the data grid.",
     intro: [
       `This page runs DOOM and draws each frame into the cells of the ${SITE_NAME} data grid, as a showcase of how many cell updates the grid can take.`,
-      `Frames are 192 by 120 cells by default, and the resolution goes up to the native 320 by 200. Move with W, A, S and D or the up and down arrows, turn with the left and right arrows, fire with a click, F or Ctrl, use doors and switches with E or Space, run with Shift, and switch weapons with 1 to 7.`,
+      `Frames are 192 by 120 cells by default, and the resolution goes up to the native 320 by 200. Move with W and S or the up and down arrows, sidestep with A and D, turn with the left and right arrows, fire with F or Ctrl (or a click while playing), use doors and switches with E or Space, run with Shift, and switch weapons with 1 to 7.`,
     ],
     body: `${INSTALL}
 
