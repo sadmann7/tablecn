@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { JsonLd } from "@/components/json-ld";
+import { PageIntro } from "@/components/page-intro";
 import { getPageMetadata } from "@/lib/markdown-pages";
 
 import { DataGridDoomPlayer } from "./components/data-grid-doom-player";
@@ -13,7 +14,7 @@ export const metadata: Metadata = getPageMetadata("/data-grid-doom");
 export default function DataGridDoomPage() {
   return (
     <>
-      <h1 className="sr-only">Data Grid DOOM</h1>
+      <PageIntro pathname="/data-grid-doom" />
       <JsonLd pathname="/data-grid-doom" />
       <Suspense fallback={<DataGridDoomSkeleton />}>
         <DataGridDoomPlayer />

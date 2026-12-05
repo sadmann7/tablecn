@@ -11,6 +11,7 @@ import {
 interface MarkdownPage {
   title: string;
   description: string;
+  intro: string[];
   body: string;
 }
 
@@ -44,11 +45,11 @@ export const MARKDOWN_PAGES: Record<string, MarkdownPage> = {
   "/": {
     title: "Data Table",
     description: SITE_DESCRIPTION,
-    body: `${SITE_NAME} is the home of two open source React components built with shadcn/ui and TanStack Table: a server-side data table and a spreadsheet-like data grid. You copy them into your project with the shadcn CLI and own the code.
-
-This page is a live demo of the data table. It reads tasks from PostgreSQL through Drizzle, with pagination, sorting and filtering done on the server. Switch between server and client data modes, and between plain, advanced (Notion and Airtable style) and command (Linear style) filters. Selecting rows opens an action bar for bulk updates, export and deletion.
-
-${WHEN_TO_USE}
+    intro: [
+      `${SITE_NAME} is the home of two open source React components built with shadcn/ui and TanStack Table: a server-side data table and a spreadsheet-like data grid. You copy them into your project with the shadcn CLI and own the code.`,
+      `This page is a live demo of the data table. It reads tasks from PostgreSQL through Drizzle, with pagination, sorting and filtering done on the server. Switch between server and client data modes, and between plain, advanced (Notion and Airtable style) and command (Linear style) filters. Selecting rows opens an action bar for bulk updates, export and deletion.`,
+    ],
+    body: `${WHEN_TO_USE}
 
 ${INSTALL}
 
@@ -66,11 +67,11 @@ ${LINKS}`,
     title: "Data Grid",
     description:
       "A spreadsheet-like data grid for shadcn/ui with virtualization, keyboard navigation, cell editing, copy and paste, and undo and redo.",
-    body: `This page is a live demo of the ${SITE_NAME} data grid. It renders 10,000, 100,000 or 500,000 generated rows on the client, virtualized so only the visible cells mount.
-
-Try selecting ranges of cells, editing them in place, pasting from a spreadsheet, searching, sorting and filtering, adding and deleting rows, and undoing changes.
-
-${WHEN_TO_USE}
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data grid. It renders 10,000, 100,000 or 500,000 generated rows on the client, virtualized so only the visible cells mount.`,
+      `Try selecting ranges of cells, editing them in place, pasting from a spreadsheet, searching, sorting and filtering, adding and deleting rows, and undoing changes.`,
+    ],
+    body: `${WHEN_TO_USE}
 
 ${INSTALL}
 
@@ -80,11 +81,11 @@ ${LINKS}`,
     title: "Data Grid Multiplayer",
     description:
       "Real-time collaboration for the data grid, with shared rooms and presence.",
-    body: `This page is a live demo of the ${SITE_NAME} data grid with real-time collaboration. Everyone in a room sees who is in the room, which cells others have focused, and their edits as they happen. Rooms run on PartyServer on Cloudflare Durable Objects, and rows sync through TanStack DB.
-
-The multiplayer layer is part of this demo app, not of the installable data grid component.
-
-${INSTALL}
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data grid with real-time collaboration. Everyone in a room sees who is in the room, which cells others have focused, and their edits as they happen. Rooms run on PartyServer on Cloudflare Durable Objects, and rows sync through TanStack DB.`,
+      `The multiplayer layer is part of this demo app, not of the installable data grid component.`,
+    ],
+    body: `${INSTALL}
 
 ${LINKS}`,
   },
@@ -92,27 +93,31 @@ ${LINKS}`,
     title: "Data Grid Rapid",
     description:
       "The data grid under live data, with prices updating many times a second, flashing cells and sparklines.",
-    body: `This page is a stress demo of the ${SITE_NAME} data grid. Simulated market data updates many times a second, with cells that flash on change and sparklines that redraw, while the page reports frames per second.
-
-${INSTALL}
+    intro: [
+      `This page is a stress demo of the ${SITE_NAME} data grid. Simulated market data updates many times a second, with cells that flash on change and sparklines that redraw, while the page reports frames per second.`,
+    ],
+    body: `${INSTALL}
 
 ${LINKS}`,
   },
   "/data-grid-doom": {
     title: "Data Grid DOOM",
     description: "DOOM rendered as colored cells in the data grid.",
-    body: `This page runs DOOM and draws each frame into the cells of the ${SITE_NAME} data grid, as a showcase of how many cell updates the grid can take.
-
-${INSTALL}
+    intro: [
+      `This page runs DOOM and draws each frame into the cells of the ${SITE_NAME} data grid, as a showcase of how many cell updates the grid can take.`,
+      `Frames are 192 by 120 cells by default, and the resolution goes up to the native 320 by 200. Move with W and S or the up and down arrows, sidestep with A and D, turn with the left and right arrows, fire with F or Ctrl (or a click while playing), use doors and switches with E or Space, run with Shift, and switch weapons with 1 to 7.`,
+    ],
+    body: `${INSTALL}
 
 ${LINKS}`,
   },
   "/data-table-launch": {
     title: "Data Table Launch",
     description: "A self-playing launch demo of the tablecn data table.",
-    body: `This page plays a scripted, self-playing walkthrough of the ${SITE_NAME} data table.
-
-${INSTALL}
+    intro: [
+      `This page plays a scripted, self-playing walkthrough of the ${SITE_NAME} data table.`,
+    ],
+    body: `${INSTALL}
 
 ${LINKS}`,
   },
@@ -126,7 +131,7 @@ export function getMarkdownPage(pathname: string) {
 
 > ${page.description}
 
-${page.body}
+${[...page.intro, page.body].join("\n\n")}
 `;
 }
 

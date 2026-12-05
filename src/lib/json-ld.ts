@@ -5,6 +5,8 @@ const AUTHOR = {
   "@type": "Person",
   name: "sadmann7",
   url: "https://www.sadmn.com",
+  description:
+    "Creator of tablecn and Dice UI, open source React components built on shadcn/ui.",
   sameAs: ["https://github.com/sadmann7", "https://x.com/sadmann17"],
 };
 
