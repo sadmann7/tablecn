@@ -1099,8 +1099,7 @@ function useDataGrid<TData extends RowData>({
       if (
         isCtrlPressed &&
         (key === "Backspace" || key === "Delete") &&
-        !propsRef.current.readOnly &&
-        propsRef.current.enableRowDeletion
+        currentTable.getCanDeleteRows()
       ) {
         const rowIds = new Set<string>();
 
@@ -1193,7 +1192,7 @@ function useDataGrid<TData extends RowData>({
         !shiftKey &&
         key === "x" &&
         canCopyCells &&
-        !propsRef.current.readOnly
+        currentTable.getCanEditSelectedCells()
       ) {
         event.preventDefault();
         void currentTable.cutSelectedCells();
@@ -1201,12 +1200,11 @@ function useDataGrid<TData extends RowData>({
       }
 
       if (
-        propsRef.current.enablePaste &&
         isCtrlPressed &&
         !shiftKey &&
         key === "v" &&
         !isUtilityCellFocused &&
-        !propsRef.current.readOnly
+        currentTable.getCanPaste()
       ) {
         event.preventDefault();
         void currentTable.pasteCells();
@@ -1224,7 +1222,7 @@ function useDataGrid<TData extends RowData>({
         if (cellsToClear.length > 0) {
           event.preventDefault();
 
-          currentTable.clearCells(cellsToClear);
+          if (currentTable.clearCells(cellsToClear) === 0) return;
 
           if (hasCellRangeSelection) {
             currentTable.clearSelection();
@@ -1237,12 +1235,7 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      if (
-        key === "Enter" &&
-        shiftKey &&
-        !propsRef.current.readOnly &&
-        propsRef.current.createRow
-      ) {
+      if (key === "Enter" && shiftKey && currentTable.getCanAddRows()) {
         event.preventDefault();
         const currentColumnId = isUtilityCellFocused
           ? getNavigableColumnIds()[0]
@@ -1407,8 +1400,7 @@ function useDataGrid<TData extends RowData>({
         currentTable &&
         isCommandPressed &&
         (undoRedoKey === "z" || undoRedoKey === "y") &&
-        (currentTable.options.enableUndoRedo ??
-          !currentTable.options.readOnly) &&
+        currentTable.getIsUndoRedoEnabled() &&
         !getIsEditableTarget(target) &&
         !(getIsInPopover(target) && !target.closest('[role="toolbar"]')) &&
         (isInDataGrid || !target.closest('[role="grid"]'))

@@ -458,13 +458,7 @@ function DataGridDemoContent({
             <DataGridViewMenu table={table} align="end" />
           </div>
         </div>
-        <DataGridKeyboardShortcuts
-          enableSearch
-          enableUndoRedo
-          enablePaste
-          enableRowCreation
-          enableRowDeletion
-        />
+        <DataGridKeyboardShortcuts table={table} />
         <DataGrid
           {...dataGridProps}
           table={table}

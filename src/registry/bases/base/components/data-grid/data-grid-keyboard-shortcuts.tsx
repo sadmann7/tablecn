@@ -1,6 +1,10 @@
 "use client";
 
+import type { ReactTable, RowData } from "@tanstack/react-table";
+
 import * as React from "react";
+
+import type { DataGridFeatures } from "@/lib/data-grid-features";
 
 import { Button } from "@/registry/bases/base/ui/button";
 import {
@@ -27,7 +31,8 @@ interface ShortcutGroup {
   }[];
 }
 
-interface DataGridKeyboardShortcutsProps {
+interface DataGridKeyboardShortcutsProps<TData extends RowData> {
+  table?: ReactTable<DataGridFeatures, TData, unknown>;
   enableSearch?: boolean;
   enableUndoRedo?: boolean;
   enablePaste?: boolean;
@@ -37,15 +42,24 @@ interface DataGridKeyboardShortcutsProps {
 
 export const DataGridKeyboardShortcuts = React.memo(
   DataGridKeyboardShortcutsImpl,
-);
+) as typeof DataGridKeyboardShortcutsImpl;
 
-function DataGridKeyboardShortcutsImpl({
-  enableSearch = false,
-  enableUndoRedo = false,
-  enablePaste = false,
-  enableRowCreation = false,
-  enableRowDeletion = false,
-}: DataGridKeyboardShortcutsProps) {
+function DataGridKeyboardShortcutsImpl<TData extends RowData>({
+  table,
+  enableSearch,
+  enableUndoRedo,
+  enablePaste,
+  enableRowCreation,
+  enableRowDeletion,
+}: DataGridKeyboardShortcutsProps<TData>) {
+  const canSearch = enableSearch ?? !!table?.options.enableSearch;
+  const canUndoRedo = enableUndoRedo ?? !!table?.getIsUndoRedoEnabled();
+  const canPaste = enablePaste ?? !!table?.getCanPaste();
+  const canAddRows = enableRowCreation ?? !!table?.getCanAddRows();
+  const canDeleteRows = enableRowDeletion ?? !!table?.getCanDeleteRows();
+  const canEditCells =
+    !table ||
+    (!table.getIsReadOnly() && table.options.enableCellEditing !== false);
   const dir = useDirection();
   const [open, setOpen] = React.useState(false);
   const [input, setInput] = React.useState("");
@@ -236,7 +250,7 @@ function DataGridKeyboardShortcutsImpl({
             keys: [modKey, "Enter"],
             description: "Open link (in URL cell)",
           },
-          ...(enableRowCreation
+          ...(canAddRows
             ? [
                 {
                   keys: ["Shift", "Enter"],
@@ -248,11 +262,15 @@ function DataGridKeyboardShortcutsImpl({
             keys: [modKey, "C"],
             description: "Copy selected cells",
           },
-          {
-            keys: [modKey, "X"],
-            description: "Cut selected cells",
-          },
-          ...(enablePaste
+          ...(canEditCells
+            ? [
+                {
+                  keys: [modKey, "X"],
+                  description: "Cut selected cells",
+                },
+              ]
+            : []),
+          ...(canPaste
             ? [
                 {
                   keys: [modKey, "V"],
@@ -260,15 +278,19 @@ function DataGridKeyboardShortcutsImpl({
                 },
               ]
             : []),
-          {
-            keys: ["Delete"],
-            description: "Clear selected cells",
-          },
-          {
-            keys: ["Backspace"],
-            description: "Clear selected cells",
-          },
-          ...(enableRowDeletion
+          ...(canEditCells
+            ? [
+                {
+                  keys: ["Delete"],
+                  description: "Clear selected cells",
+                },
+                {
+                  keys: ["Backspace"],
+                  description: "Clear selected cells",
+                },
+              ]
+            : []),
+          ...(canDeleteRows
             ? [
                 {
                   keys: [modKey, "Backspace"],
@@ -280,7 +302,7 @@ function DataGridKeyboardShortcutsImpl({
                 },
               ]
             : []),
-          ...(enableUndoRedo
+          ...(canUndoRedo
             ? [
                 {
                   keys: [modKey, "Z"],
@@ -294,7 +316,7 @@ function DataGridKeyboardShortcutsImpl({
             : []),
         ],
       },
-      ...(enableSearch
+      ...(canSearch
         ? [
             {
               title: "Search",
@@ -365,11 +387,12 @@ function DataGridKeyboardShortcutsImpl({
     ],
     [
       modKey,
-      enableSearch,
-      enableUndoRedo,
-      enablePaste,
-      enableRowCreation,
-      enableRowDeletion,
+      canSearch,
+      canUndoRedo,
+      canPaste,
+      canAddRows,
+      canDeleteRows,
+      canEditCells,
     ],
   );
 
