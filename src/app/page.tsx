@@ -2,13 +2,13 @@ import { Suspense } from "react";
 
 import { JsonLd } from "@/components/json-ld";
 import { PageIntro } from "@/components/page-intro";
-import { DataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
 
 import { TasksTable } from "./components/tasks-table";
 import {
   TasksTableControlMenu,
   TasksTableControlMenuSkeleton,
 } from "./components/tasks-table-control-menu";
+import { TasksTableSkeleton } from "./components/tasks-table-skeleton";
 import {
   getEstimatedHoursRange,
   getRecentTasks,
@@ -26,25 +26,7 @@ export default function IndexPage(props: PageProps<"/">) {
       <Suspense fallback={<TasksTableControlMenuSkeleton />}>
         <TasksTableControlMenu />
       </Suspense>
-      <Suspense
-        fallback={
-          <DataTableSkeleton
-            columnCount={7}
-            filterCount={2}
-            cellWidths={[
-              "10rem",
-              "30rem",
-              "10rem",
-              "10rem",
-              "6rem",
-              "6rem",
-              "6rem",
-            ]}
-            shrinkZero
-            className="max-h-[calc(100svh-9rem)]"
-          />
-        }
-      >
+      <Suspense fallback={<TasksTableSkeleton />}>
         <TasksTableWrapper {...props} />
       </Suspense>
     </div>
