@@ -5,7 +5,7 @@
     "components/data-grid/data-grid-cell-variants.tsx": "dc3a308ce709",
     "components/data-grid/data-grid-cell.tsx": "identical",
     "components/data-grid/data-grid-column-header.tsx": "37846d66badd",
-    "components/data-grid/data-grid-context-menu.tsx": "60acddda5b2d",
+    "components/data-grid/data-grid-context-menu.tsx": "0cf865b178e2",
     "components/data-grid/data-grid-data-cell.tsx": "identical",
     "components/data-grid/data-grid-filter-menu.tsx": "940496f18067",
     "components/data-grid/data-grid-keyboard-shortcuts.tsx": "8126939476c9",

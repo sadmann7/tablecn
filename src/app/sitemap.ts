@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
 
-import { NAV_LINKS, SITE_URL } from "@/lib/site";
+import { MARKDOWN_PAGES } from "@/lib/markdown-pages";
+import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", ...NAV_LINKS.map(({ href }) => href)].map((route) => ({
-    url: `${SITE_URL}${route}`,
-    lastModified: new Date().toISOString(),
-  }));
+  const lastModified = new Date().toISOString();
 
-  return [...routes];
+  return Object.keys(MARKDOWN_PAGES).map((pathname) => ({
+    url: pathname === "/" ? SITE_URL : `${SITE_URL}${pathname}`,
+    lastModified,
+  }));
 }

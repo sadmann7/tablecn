@@ -175,6 +175,9 @@ interface TableOptions_DataGridData<TData extends RowData> {
 
 interface Table_DataGridData<TData extends RowData> {
   getIsReadOnly: () => boolean;
+  getCanAddRows: () => boolean;
+  getCanDeleteRows: () => boolean;
+  getIsUndoRedoEnabled: () => boolean;
   updateCells: (
     updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
     options?: UpdateCellsOptions,
@@ -185,7 +188,7 @@ interface Table_DataGridData<TData extends RowData> {
     columnId: string,
     listener: () => void,
   ) => () => void;
-  clearCells: (cells: CellPosition[]) => void;
+  clearCells: (cells: CellPosition[]) => number;
   addRows: (rows: TData[], options?: AddRowsOptions) => string[];
   deleteRows: (rowIds: string[]) => void;
   undo: () => number;
@@ -250,6 +253,8 @@ interface PasteCellsOptions {
 
 interface Table_DataGridClipboard {
   getSelectedCells: () => CellPosition[];
+  getCanEditSelectedCells: () => boolean;
+  getCanPaste: () => boolean;
   getCutCellGrid: () => (CellPosition | null)[][];
   setCutCellGrid: (updater: Updater<(CellPosition | null)[][]>) => void;
   resetCutCellGrid: (defaultState?: boolean) => void;
@@ -736,6 +741,16 @@ const dataGridDataFeature: TableFeature = {
       table_getIsReadOnly: {
         fn: () => !!instance.options.readOnly,
       },
+      table_getCanAddRows: {
+        fn: () => !instance.options.readOnly && !!instance.options.createRow,
+      },
+      table_getCanDeleteRows: {
+        fn: () =>
+          !instance.options.readOnly && !!instance.options.enableRowDeletion,
+      },
+      table_getIsUndoRedoEnabled: {
+        fn: () => getIsUndoRedoEnabled(instance),
+      },
       table_updateCells: {
         fn: (
           updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
@@ -994,14 +1009,14 @@ function updateEditableCells(
   table: DataGridInstance,
   updates: CellUpdate | CellUpdate[],
 ) {
-  if (table.options.readOnly) return;
+  if (table.options.readOnly) return 0;
   const updateArray = Array.isArray(updates) ? updates : [updates];
-  runWithReason(table, "edit", () =>
-    updateCells(
-      table,
-      updateArray.filter(({ columnId }) => getCanEditCell(table, columnId)),
-    ),
+  const editableUpdates = updateArray.filter(({ columnId }) =>
+    getCanEditCell(table, columnId),
   );
+  if (editableUpdates.length === 0) return 0;
+  runWithReason(table, "edit", () => updateCells(table, editableUpdates));
+  return editableUpdates.length;
 }
 
 function runWithReason<T>(
@@ -1835,6 +1850,15 @@ const dataGridClipboardFeature: TableFeature = {
       table_getSelectedCells: {
         fn: () => getSelectedCells(instance),
       },
+      table_getCanEditSelectedCells: {
+        fn: () => getCanEditSelectedCells(instance),
+      },
+      table_getCanPaste: {
+        fn: () =>
+          !instance.options.readOnly &&
+          instance.options.enableCellEditing !== false &&
+          !!instance.options.enablePaste,
+      },
       table_getCutCellGrid: {
         fn: () => instance.atoms.cutCellGrid.get(),
       },
@@ -1872,19 +1896,44 @@ const dataGridClipboardFeature: TableFeature = {
 
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
-  if (isCut && table.options.readOnly) return;
+  if (isCut && !table.getCanEditSelectedCells()) return;
 
   const serialized = serializeSelectedCells(table, isCut);
   if (!serialized) return;
 
+  let cutCellGrid = isCut ? serialized.cellGrid : [];
+  let cellCount = serialized.cellCount;
+  if (
+    isCut &&
+    !getDataColumnIds(table).every((columnId) =>
+      getCanEditCell(table, columnId),
+    )
+  ) {
+    const canEditByColumnId = new Map<string, boolean>();
+    cellCount = 0;
+    cutCellGrid = serialized.cellGrid.map((row) =>
+      row.map((cell) => {
+        if (!cell) return null;
+        let canEdit = canEditByColumnId.get(cell.columnId);
+        if (canEdit === undefined) {
+          canEdit = getCanEditCell(table, cell.columnId);
+          canEditByColumnId.set(cell.columnId, canEdit);
+        }
+        if (!canEdit) return null;
+        cellCount++;
+        return cell;
+      }),
+    );
+  }
+
   try {
     await navigator.clipboard.writeText(serialized.text);
-    if (isCut) table.setCutCellGrid(serialized.cellGrid);
+    if (isCut) table.setCutCellGrid(cutCellGrid);
     else if (table.atoms.cutCellGrid.get().length > 0)
       table.resetCutCellGrid(true);
     notify?.({
       variant: "success",
-      message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "cut" : "copied"}`,
+      message: `${pluralizeCells(cellCount)} ${isCut ? "cut" : "copied"}`,
     });
   } catch (error) {
     notify?.({
@@ -1995,17 +2044,40 @@ function quoteTsvField(field: string) {
     : field;
 }
 
+function getCanEditSelectedCells(table: DataGridInstance) {
+  const bounds = table.getCellSelectionBounds();
+  if (bounds.length === 0) return false;
+
+  const rowCount = table.getRowModel().rows.length;
+  const columnIds = getSelectionColumnIds(table);
+  const dataColumnIds = new Set(getDataColumnIds(table));
+
+  return bounds.some((bound) => {
+    if (bound.minRowIndex >= rowCount) return false;
+    for (
+      let columnIndex = bound.minColumnIndex;
+      columnIndex <= bound.maxColumnIndex;
+      columnIndex++
+    ) {
+      const columnId = columnIds[columnIndex];
+      if (
+        columnId &&
+        dataColumnIds.has(columnId) &&
+        getCanEditCell(table, columnId)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
 function getSelectedCells(table: DataGridInstance) {
   const bounds = table.getCellSelectionBounds();
   if (bounds.length === 0) return [];
 
   const rows = table.getRowModel().rows;
-  const columnIds: string[] = [];
-  for (const [columnId, columnIndex] of Object.entries(
-    table.getCellSelectionColumnIndexes(),
-  )) {
-    columnIds[columnIndex] = columnId;
-  }
+  const columnIds = getSelectionColumnIds(table);
   const dataColumnIds = new Set(getDataColumnIds(table));
 
   const cells: CellPosition[] = [];
@@ -2031,6 +2103,16 @@ function getSelectedCells(table: DataGridInstance) {
     }
   }
   return cells;
+}
+
+function getSelectionColumnIds(table: DataGridInstance) {
+  const columnIds: string[] = [];
+  for (const [columnId, columnIndex] of Object.entries(
+    table.getCellSelectionColumnIndexes(),
+  )) {
+    columnIds[columnIndex] = columnId;
+  }
+  return columnIds;
 }
 
 function getDataColumnIds(table: DataGridInstance) {

@@ -1,3 +1,5 @@
+"use client";
+
 import type * as React from "react";
 
 import { Skeleton } from "@/registry/bases/radix/ui/skeleton";
