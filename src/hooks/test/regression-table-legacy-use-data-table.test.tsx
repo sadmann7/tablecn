@@ -163,7 +163,7 @@ function useTestDataTable(props: Partial<UseDataTableProps<Task>>) {
     pageCount: 10,
     debounceMs: 10,
     ...props,
-  } as UseDataTableProps<Task>);
+  });
 }
 
 function renderTable(search: string, props: Partial<UseDataTableProps<Task>>) {
