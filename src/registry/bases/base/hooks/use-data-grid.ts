@@ -850,8 +850,8 @@ function useDataGrid<TData extends RowData>({
 
   const addRow = React.useCallback(
     async (trigger: CreateRowDetails, columnId: string | undefined) => {
-      const { readOnly, createRow } = propsRef.current;
-      if (readOnly || !createRow) return;
+      const { createRow } = propsRef.current;
+      if (!tableRef.current?.getCanAddRows() || !createRow) return;
 
       let row: TData | null;
       try {
@@ -1215,7 +1215,7 @@ function useDataGrid<TData extends RowData>({
         (key === "Delete" || key === "Backspace") &&
         !isCtrlPressed &&
         !isUtilityCellFocused &&
-        !propsRef.current.readOnly
+        currentTable.getCanEditSelectedCells()
       ) {
         const cellsToClear = currentTable.getSelectedCells();
 
@@ -1330,7 +1330,6 @@ function useDataGrid<TData extends RowData>({
     },
     [
       dir,
-      propsRef,
       getNavigableColumnIds,
       getIsDataColumnId,
       onRowsDelete,

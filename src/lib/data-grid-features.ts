@@ -127,6 +127,7 @@ interface Column_DataGridColumnOrdering {
 }
 
 interface Table_DataGridCellEditing {
+  getCanEditCells: () => boolean;
   getEditingCell: () => EditingCell | null;
   setEditingCell: (updater: Updater<EditingCell | null>) => void;
   resetEditingCell: (defaultState?: boolean) => void;
@@ -499,6 +500,11 @@ const dataGridCellEditingFeature: TableFeature = {
     };
 
     assignTableAPIs("dataGridCellEditingFeature", table, {
+      table_getCanEditCells: {
+        fn: () =>
+          !instance.options.readOnly &&
+          instance.options.enableCellEditing !== false,
+      },
       table_getEditingCell: {
         fn: () => instance.atoms.editingCell.get(),
       },
@@ -573,10 +579,8 @@ const dataGridCellEditingFeature: TableFeature = {
 function getCanEditColumn<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
 ) {
-  const { options } = column.table;
   return (
-    !options.readOnly &&
-    options.enableCellEditing !== false &&
+    column.table.getCanEditCells() &&
     column.columnDef.enableCellEditing !== false &&
     !getHasCustomCell(column)
   );
@@ -1009,7 +1013,7 @@ function updateEditableCells(
   table: DataGridInstance,
   updates: CellUpdate | CellUpdate[],
 ) {
-  if (table.options.readOnly) return 0;
+  if (!table.getCanEditCells()) return 0;
   const updateArray = Array.isArray(updates) ? updates : [updates];
   const editableUpdates = updateArray.filter(({ columnId }) =>
     getCanEditCell(table, columnId),
@@ -1293,9 +1297,7 @@ function setUndoRedoState(table: DataGridInstance, store: CellUpdateStore) {
 
 function getCanEditCell(table: DataGridInstance, columnId: string) {
   const column = table.getAllFlatColumnsById()[columnId];
-  return column
-    ? column.getCanEdit()
-    : !table.options.readOnly && table.options.enableCellEditing !== false;
+  return column ? column.getCanEdit() : table.getCanEditCells();
 }
 
 function getEmptyValueForColumn(table: DataGridInstance, columnId: string) {
@@ -1854,10 +1856,7 @@ const dataGridClipboardFeature: TableFeature = {
         fn: () => getCanEditSelectedCells(instance),
       },
       table_getCanPaste: {
-        fn: () =>
-          !instance.options.readOnly &&
-          instance.options.enableCellEditing !== false &&
-          !!instance.options.enablePaste,
+        fn: () => instance.getCanEditCells() && !!instance.options.enablePaste,
       },
       table_getCutCellGrid: {
         fn: () => instance.atoms.cutCellGrid.get(),
@@ -2130,9 +2129,9 @@ async function pasteCells(
   table: DataGridInstance,
   { expandRows = false }: PasteCellsOptions = {},
 ) {
-  const { readOnly, createRow } = table.options;
+  const { createRow } = table.options;
   const notify = table.options.onClipboardNotice;
-  if (readOnly) return;
+  if (!table.getCanEditCells()) return;
 
   const focusedCell = table.getFocusedCell();
   if (!focusedCell) return;
