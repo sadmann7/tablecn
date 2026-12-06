@@ -1,12 +1,11 @@
-import { MARKDOWN_PAGES } from "@/lib/markdown-pages";
+import { MARKDOWN_PAGES, type MarkdownPathname } from "@/lib/markdown-pages";
 
 interface PageIntroProps {
-  pathname: string;
+  pathname: MarkdownPathname;
 }
 
 export function PageIntro({ pathname }: PageIntroProps) {
   const page = MARKDOWN_PAGES[pathname];
-  if (!page) return null;
 
   return (
     <div className="sr-only">

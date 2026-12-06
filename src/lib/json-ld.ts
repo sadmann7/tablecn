@@ -1,4 +1,4 @@
-import { MARKDOWN_PAGES } from "@/lib/markdown-pages";
+import { MARKDOWN_PAGES, type MarkdownPathname } from "@/lib/markdown-pages";
 import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const AUTHOR = {
@@ -20,20 +20,18 @@ const WEBSITE = {
   publisher: AUTHOR,
 };
 
-export function getJsonLd(pathname: string) {
+export function getJsonLd(pathname: MarkdownPathname) {
   const sourceCode = getSourceCode(pathname);
   const graph = pathname === "/" ? [WEBSITE, sourceCode] : [sourceCode];
 
   return {
     "@context": "https://schema.org",
-    "@graph": graph.filter(Boolean),
+    "@graph": graph,
   };
 }
 
-function getSourceCode(pathname: string) {
+function getSourceCode(pathname: MarkdownPathname) {
   const page = MARKDOWN_PAGES[pathname];
-  if (!page) return null;
-
   const isGrid = pathname.startsWith("/data-grid");
 
   return {
