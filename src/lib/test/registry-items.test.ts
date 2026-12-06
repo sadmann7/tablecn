@@ -7,7 +7,7 @@ import {
   type Registry,
   type RegistryItem,
   resolveBaseItems,
-} from "../../../scripts/build-registry";
+} from "../../../scripts/resolve-registry-items";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const IMPORT_SPECIFIER = /\bfrom\s+["']([^"']+)["']/g;
