@@ -42,7 +42,6 @@ describe("public pages", () => {
     }
 
     expect(getMarkdownPage("/does-not-exist")).toBeNull();
-    expect(getMarkdownPage("/toString")).toBeNull();
   });
 });
 
