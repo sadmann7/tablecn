@@ -2,32 +2,88 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { BASES } from "../../../registry/bases";
+import {
+  type Registry,
+  type RegistryItem,
+  resolveBaseItems,
+} from "../../../scripts/build-registry";
+
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const LOCAL_IMPORT = /\bfrom\s+["']@\/([^"']+)["']/g;
-const PRIMITIVE = /^registry\/bases\/radix\/ui\/([\w-]+)$/;
-const ICONS = "registry/icons/icon-placeholder";
-const BASES = ["radix", "base", "aria"];
+const IMPORT_SPECIFIER = /\bfrom\s+["']([^"']+)["']/g;
+const ICONS = "@/registry/icons/icon-placeholder";
+const BASE_NAMES = BASES.map((base) => base.name);
 
-interface RegistryItem {
-  name: string;
-  registryDependencies?: string[];
-  files?: { path: string }[];
-}
+const FILE_DIRECTORIES: Record<string, RegExp> = {
+  "registry:lib": /^src\/lib\/[^/]+\.tsx?$/,
+  "registry:hook": /^src\/(registry\/bases\/radix\/)?hooks\/[^/]+\.tsx?$/,
+  "registry:ui": /^src\/registry\/bases\/radix\/ui\/[^/]+\.tsx$/,
+  "registry:component": /^src\/registry\/bases\/radix\/components\//,
+};
 
-const registry: { items: RegistryItem[] } = JSON.parse(
+// Peer, icon, and shadcn-rewritten packages installed outside item dependencies.
+const IMPLICIT_PACKAGES = new Set(["cn", "lucide-react", "react", "react-dom"]);
+
+const PRIMITIVE_PACKAGES: Record<string, string> = {
+  cmdk: "command",
+  "react-day-picker": "calendar",
+};
+
+const registry = JSON.parse(
   readFileSync(path.join(ROOT, "registry.json"), "utf8"),
-);
+) as Registry;
 
 describe("registry.json", () => {
-  it.each(registry.items.map((item) => [item.name, item] as const))(
-    "%s ships every local file its files import",
-    (_, item) => {
-      expect(findMissingImports(item)).toEqual([]);
+  it("lists only files that exist", () => {
+    const missing = registry.items.flatMap((item) =>
+      (item.files ?? [])
+        .filter((file) => !existsSync(path.join(ROOT, file.path)))
+        .map((file) => `${item.name}: ${file.path}`),
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps each file type in the folder the shadcn CLI installs it from", () => {
+    const misplaced = registry.items.flatMap((item) =>
+      (item.files ?? [])
+        .filter((file) => !FILE_DIRECTORIES[file.type]?.test(file.path))
+        .map((file) => `${item.name}: ${file.type} ${file.path}`),
+    );
+
+    expect(misplaced).toEqual([]);
+  });
+
+  it.each(BASE_NAMES)(
+    "ships every local module its %s items import",
+    (base) => {
+      const unresolved = resolveBaseItems(registry, base).flatMap((item) =>
+        findMissingLocalImports(item, base).map(
+          (specifier) => `${item.name}: ${specifier}`,
+        ),
+      );
+
+      expect(unresolved).toEqual([]);
     },
   );
 
-  it("flags an import the item doesn't ship", () => {
-    const item = registry.items.find((entry) => entry.name === "data-grid");
+  it.each(BASE_NAMES)(
+    "declares every external package its %s items import",
+    (base) => {
+      const undeclared = resolveBaseItems(registry, base).flatMap((item) =>
+        findMissingPackageDependencies(item, base).map(
+          (pkg) => `${item.name}: ${pkg}`,
+        ),
+      );
+
+      expect(undeclared).toEqual([]);
+    },
+  );
+
+  it("flags a local import the item doesn't ship", () => {
+    const item = resolveBaseItems(registry, "radix").find(
+      (entry) => entry.name === "data-grid",
+    );
     if (!item) throw new Error("Expected a data-grid item");
     const trimmed = {
       ...item,
@@ -35,46 +91,102 @@ describe("registry.json", () => {
         (file) => !file.path.endsWith("data-grid-utils.ts"),
       ),
     };
-    expect(findMissingImports(trimmed)).toContain("src/lib/data-grid-utils.ts");
+    expect(findMissingLocalImports(trimmed, "radix")).toContain(
+      "src/lib/data-grid-utils.ts",
+    );
+  });
+
+  it("flags an external package missing from dependencies", () => {
+    const item = resolveBaseItems(registry, "radix").find(
+      (entry) => entry.name === "data-table-sort-menu",
+    );
+    if (!item) throw new Error("Expected a data-table-sort-menu item");
+    const trimmed = {
+      ...item,
+      dependencies: item.dependencies?.filter(
+        (dep) => !dep.startsWith("@dnd-kit/"),
+      ),
+    };
+    expect(findMissingPackageDependencies(trimmed, "radix")).toContain(
+      "@dnd-kit/core",
+    );
   });
 });
 
-function findMissingImports(item: RegistryItem) {
+function findMissingLocalImports(item: RegistryItem, base: string) {
   const shipped = new Set(item.files?.map((file) => file.path));
-  const dependencies = new Set(item.registryDependencies);
+  const registryDependencies = new Set(item.registryDependencies ?? []);
+  const primitivePattern = new RegExp(
+    `^@/registry/bases/${base}/ui/([\\w-]+)$`,
+  );
   const missing = new Set<string>();
+
   for (const file of item.files ?? []) {
-    if (!existsSync(path.join(ROOT, file.path))) {
-      missing.add(file.path);
-      continue;
-    }
-    for (const specifier of getLocalImports(file.path)) {
-      if (specifier === ICONS) continue;
-      const primitive = PRIMITIVE.exec(specifier)?.[1];
-      if (primitive && dependencies.has(primitive)) continue;
-      const resolved = resolveImport(`src/${specifier}`);
+    for (const specifier of getImportSpecifiers(file.path)) {
+      if (!specifier.startsWith("@/") || specifier === ICONS) continue;
+      const primitive = primitivePattern.exec(specifier)?.[1];
+      if (primitive && registryDependencies.has(primitive)) continue;
+      const resolved = resolveLocalPath(`src/${specifier.slice(2)}`);
       if (!shipped.has(resolved)) missing.add(resolved);
     }
   }
+
   return [...missing].sort();
 }
 
-function getLocalImports(radixPath: string) {
-  const copies = BASES.map((base) =>
-    radixPath.replace("/bases/radix/", `/bases/${base}/`),
-  ).filter((copy) => existsSync(path.join(ROOT, copy)));
-  return copies.flatMap((copy) =>
-    Array.from(
-      readFileSync(path.join(ROOT, copy), "utf8").matchAll(LOCAL_IMPORT),
-      ([, specifier = ""]) =>
-        specifier.replace(/^registry\/bases\/\w+\//, "registry/bases/radix/"),
-    ),
+function findMissingPackageDependencies(item: RegistryItem, base: string) {
+  const declared = new Set((item.dependencies ?? []).map(stripPackageVersion));
+  const registryDependencies = new Set(item.registryDependencies ?? []);
+  const missing = new Set<string>();
+
+  for (const file of item.files ?? []) {
+    for (const specifier of getImportSpecifiers(file.path)) {
+      if (
+        specifier.startsWith(".") ||
+        specifier.startsWith("@/") ||
+        specifier.startsWith("node:")
+      ) {
+        continue;
+      }
+      const pkg = getPackageName(specifier);
+      if (IMPLICIT_PACKAGES.has(pkg)) continue;
+      if (base === "radix" && pkg === "radix-ui") continue;
+      const requiredPrimitive = PRIMITIVE_PACKAGES[pkg];
+      if (requiredPrimitive && registryDependencies.has(requiredPrimitive)) {
+        continue;
+      }
+      if (!declared.has(pkg)) missing.add(pkg);
+    }
+  }
+
+  return [...missing].sort();
+}
+
+function getImportSpecifiers(filePath: string) {
+  const source = readFileSync(path.join(ROOT, filePath), "utf8");
+  return Array.from(
+    source.matchAll(IMPORT_SPECIFIER),
+    ([, specifier = ""]) => specifier,
   );
 }
 
-function resolveImport(specifier: string) {
+function resolveLocalPath(specifier: string) {
   const extension = [".ts", ".tsx"].find((candidate) =>
     existsSync(path.join(ROOT, specifier + candidate)),
   );
   return specifier + (extension ?? "");
+}
+
+function getPackageName(specifier: string) {
+  if (specifier.startsWith("@")) {
+    return specifier.split("/").slice(0, 2).join("/");
+  }
+  return specifier.split("/")[0] ?? specifier;
+}
+
+function stripPackageVersion(dependency: string) {
+  const versionAt = dependency.startsWith("@")
+    ? dependency.indexOf("@", 1)
+    : dependency.indexOf("@");
+  return versionAt === -1 ? dependency : dependency.slice(0, versionAt);
 }
