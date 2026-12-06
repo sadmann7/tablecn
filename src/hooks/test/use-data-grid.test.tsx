@@ -5732,6 +5732,7 @@ describe("useDataGrid", () => {
         { wrapper: createWrapper(), initialProps: { readOnly: false } },
       );
 
+      expect(result.current.table.getCanEditCells()).toBe(true);
       expect(result.current.table.getCanAddRows()).toBe(true);
       expect(result.current.table.getCanDeleteRows()).toBe(true);
       expect(result.current.table.getCanPaste()).toBe(true);
@@ -5739,6 +5740,7 @@ describe("useDataGrid", () => {
 
       rerender({ readOnly: true });
 
+      expect(result.current.table.getCanEditCells()).toBe(false);
       expect(result.current.table.getCanAddRows()).toBe(false);
       expect(result.current.table.getCanDeleteRows()).toBe(false);
       expect(result.current.table.getCanPaste()).toBe(false);
@@ -5785,7 +5787,89 @@ describe("useDataGrid", () => {
         { wrapper: createWrapper() },
       );
 
+      expect(result.current.table.getCanEditCells()).toBe(false);
       expect(result.current.table.getCanPaste()).toBe(false);
+    });
+
+    it("should not paste or expand rows when cell editing is disabled", async () => {
+      const createRow = vi.fn(() => ({
+        id: "new",
+        name: "",
+        trick: "",
+        score: 0,
+      }));
+      const onDataChange = vi.fn();
+      const onClipboardNotice = vi.fn();
+      mockClipboard.readText.mockResolvedValue("A\nB\nC\nD");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            enableCellEditing: false,
+            enablePaste: true,
+            createRow,
+            onDataChange,
+            onClipboardNotice,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+
+      await act(async () => {
+        await result.current.table.pasteCells({ expandRows: true });
+      });
+
+      expect(mockClipboard.readText).not.toHaveBeenCalled();
+      expect(createRow).not.toHaveBeenCalled();
+      expect(onDataChange).not.toHaveBeenCalled();
+      expect(onClipboardNotice).not.toHaveBeenCalled();
+      expect(result.current.table.getPasteDialog().open).toBe(false);
+    });
+
+    it("should not swallow Delete or Backspace when selected cells cannot be edited", () => {
+      const onDataChange = vi.fn();
+      const tableRef: {
+        current: ReturnType<typeof useDataGrid<TestData>>["table"] | null;
+      } = { current: null };
+
+      function NonEditableGrid() {
+        const grid = useDataGrid({
+          data: testData,
+          columns: testColumns,
+          enableCellEditing: false,
+          onDataChange,
+        });
+        tableRef.current = grid.table;
+        return (
+          <div ref={grid.dataGridRef} data-slot="data-grid" tabIndex={0} />
+        );
+      }
+
+      const view = render(<NonEditableGrid />);
+      const grid = view.container.querySelector<HTMLElement>(
+        '[data-slot="data-grid"]',
+      );
+
+      act(() => {
+        tableRef.current?.setFocusedCell("0", "name");
+      });
+
+      const deleteEvent = new KeyboardEvent("keydown", {
+        key: "Delete",
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        grid?.dispatchEvent(deleteEvent);
+      });
+
+      expect(deleteEvent.defaultPrevented).toBe(false);
+      expect(onDataChange).not.toHaveBeenCalled();
     });
 
     it("should only cut cells in editable columns", async () => {
