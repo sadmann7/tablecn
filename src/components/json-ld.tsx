@@ -1,7 +1,9 @@
+import type { MarkdownPathname } from "@/lib/markdown-pages";
+
 import { getJsonLd } from "@/lib/json-ld";
 
 interface JsonLdProps {
-  pathname: string;
+  pathname: MarkdownPathname;
 }
 
 export function JsonLd({ pathname }: JsonLdProps) {
