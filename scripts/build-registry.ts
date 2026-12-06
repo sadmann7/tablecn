@@ -18,7 +18,6 @@
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -31,28 +30,13 @@ import path from "node:path";
 import { BASES } from "../registry/bases";
 import { STYLES } from "../registry/styles";
 import { STYLES_ROOT, wipeRegistryOutput } from "./clean-registry";
+import { type Registry, resolveBaseItems } from "./resolve-registry-items";
 
 const STYLE_COMBINATIONS = BASES.flatMap((base) =>
   STYLES.map((style) => ({ name: `${base.name}-${style.name}` })),
 );
 
 const ROOT = process.cwd();
-
-interface RegistryFile {
-  path: string;
-  target?: string;
-  type: string;
-}
-
-interface RegistryItem {
-  name: string;
-  dependencies?: string[];
-  files?: RegistryFile[];
-}
-
-interface Registry {
-  items: RegistryItem[];
-}
 
 try {
   main();
@@ -109,19 +93,7 @@ function buildBase(baseName: string, outDir: string) {
     readFileSync(path.join(ROOT, "registry.json"), "utf8"),
   ) as Registry;
 
-  const baseItems = registry.items.filter((item) =>
-    getIsItemInBase(item, baseName),
-  );
-
-  const items = baseItems.map((item) => {
-    const files = item.files?.map((file) => resolveFile(file, baseName));
-
-    return {
-      ...item,
-      dependencies: withImportedDependencies(item.dependencies, files),
-      files,
-    };
-  });
+  const items = resolveBaseItems(registry, baseName);
 
   const registryPath = path.join(outDir, "registry.input.json");
   writeFileSync(registryPath, JSON.stringify({ ...registry, items }, null, 2));
@@ -131,81 +103,4 @@ function buildBase(baseName: string, outDir: string) {
     ["build", registryPath, "--output", path.join(outDir, "r")],
     { cwd: ROOT, stdio: "inherit" },
   );
-}
-
-// Components and hooks import their base's primitives, so a radix fallback for
-// one would mix two bases in one install. Primitives still fall back.
-function getIsItemInBase(item: RegistryItem, baseName: string) {
-  return (item.files ?? []).every((file) => {
-    const isBaseCode = ["components/", "hooks/"].some((dir) =>
-      file.path.startsWith(`${baseTree("radix")}${dir}`),
-    );
-    if (!isBaseCode) return true;
-
-    const override = file.path.replace(baseTree("radix"), baseTree(baseName));
-    return existsSync(path.join(ROOT, override));
-  });
-}
-
-// `target` stays untouched so consumers get the same paths in every base.
-function resolveFile(file: RegistryFile, baseName: string): RegistryFile {
-  if (baseName === "radix") return file;
-
-  const override = file.path.replace(baseTree("radix"), baseTree(baseName));
-
-  return existsSync(path.join(ROOT, override))
-    ? { ...file, path: override }
-    : file;
-}
-
-function baseTree(baseName: string) {
-  return `src/registry/bases/${baseName}/`;
-}
-
-// Base UI and React Aria are peers of their base trees, not of registry.json, so
-// each item gets the dependencies its resolved files import.
-function withImportedDependencies(
-  dependencies: string[] | undefined,
-  files: RegistryFile[] | undefined,
-) {
-  const contents =
-    files?.map((file) => readFileSync(path.join(ROOT, file.path), "utf8")) ??
-    [];
-
-  const next = [...(dependencies ?? [])];
-
-  for (const pkg of [
-    "@dnd-kit/core",
-    "@dnd-kit/modifiers",
-    "@dnd-kit/sortable",
-    "@dnd-kit/utilities",
-    "@base-ui/react",
-    "@base-ui/utils",
-    "react-aria",
-    "react-aria-components",
-    "@internationalized/date",
-    "zod",
-  ] as const) {
-    if (contents.some((content) => importsPackage(content, pkg))) {
-      const dependency = getPinnedDependency(pkg);
-      if (!next.includes(dependency)) next.push(dependency);
-    }
-  }
-
-  return next.length > 0 ? next : dependencies;
-}
-
-// A 0.x package can break in a minor release, and registry users would
-// otherwise install the latest one.
-function getPinnedDependency(pkg: string) {
-  if (pkg !== "@base-ui/utils") return pkg;
-  const manifest = JSON.parse(
-    readFileSync(path.join(ROOT, "package.json"), "utf8"),
-  ) as { dependencies: Record<string, string> };
-  return `${pkg}@${manifest.dependencies[pkg]}`;
-}
-
-// A bare prefix would make `"react-aria` match `"react-aria-components`.
-function importsPackage(content: string, pkg: string) {
-  return content.includes(`"${pkg}"`) || content.includes(`"${pkg}/`);
 }
