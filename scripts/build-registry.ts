@@ -27,6 +27,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { BASES } from "../registry/bases";
 import { STYLES } from "../registry/styles";
@@ -38,27 +39,44 @@ const STYLE_COMBINATIONS = BASES.flatMap((base) =>
 
 const ROOT = process.cwd();
 
-interface RegistryFile {
+export interface RegistryFile {
   path: string;
   target?: string;
   type: string;
 }
 
-interface RegistryItem {
+export interface RegistryItem {
   name: string;
   dependencies?: string[];
+  registryDependencies?: string[];
   files?: RegistryFile[];
 }
 
-interface Registry {
+export interface Registry {
   items: RegistryItem[];
 }
 
-try {
-  main();
-} catch (error) {
-  console.error("❌ Registry build failed:", error);
-  process.exit(1);
+export function resolveBaseItems(registry: Registry, baseName: string) {
+  return registry.items
+    .filter((item) => getIsItemInBase(item, baseName))
+    .map((item) => {
+      const files = item.files?.map((file) => resolveFile(file, baseName));
+
+      return {
+        ...item,
+        dependencies: withImportedDependencies(item.dependencies, files),
+        files,
+      };
+    });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  try {
+    main();
+  } catch (error) {
+    console.error("❌ Registry build failed:", error);
+    process.exit(1);
+  }
 }
 
 function main() {
@@ -109,19 +127,7 @@ function buildBase(baseName: string, outDir: string) {
     readFileSync(path.join(ROOT, "registry.json"), "utf8"),
   ) as Registry;
 
-  const baseItems = registry.items.filter((item) =>
-    getIsItemInBase(item, baseName),
-  );
-
-  const items = baseItems.map((item) => {
-    const files = item.files?.map((file) => resolveFile(file, baseName));
-
-    return {
-      ...item,
-      dependencies: withImportedDependencies(item.dependencies, files),
-      files,
-    };
-  });
+  const items = resolveBaseItems(registry, baseName);
 
   const registryPath = path.join(outDir, "registry.input.json");
   writeFileSync(registryPath, JSON.stringify({ ...registry, items }, null, 2));
