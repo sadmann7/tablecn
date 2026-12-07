@@ -2,6 +2,7 @@
 
 import { ownerDocument } from "@base-ui/utils/owner";
 import { activeElement, contains } from "@base-ui/utils/shadowDom";
+import { useMergedRefs } from "@base-ui/utils/useMergedRefs";
 import {
   type Cell,
   type Column,
@@ -694,19 +695,6 @@ function DataTableRowImpl<TData extends RowData>({
 }: DataTableRowProps<TData>) {
   // Re-renders on `leafColumns` changes; React Compiler would otherwise skip the unused prop.
   "use no memo";
-  const [element, setElement] = React.useState<HTMLTableRowElement | null>(
-    null,
-  );
-
-  React.useEffect(() => {
-    if (!isFocusTarget || !element) return;
-    const doc = ownerDocument(element);
-    const active = activeElement(doc);
-    if (active === doc.body || contains(element.parentElement, active)) {
-      element.focus();
-    }
-    onFocusTargetSettle?.();
-  }, [isFocusTarget, element, onFocusTargetSettle]);
 
   return (
     <Subscribe
@@ -726,16 +714,14 @@ function DataTableRowImpl<TData extends RowData>({
             rowIndex !== undefined &&
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
           )}
-          render={(rowProps) => {
-            const props = rowProps as React.ComponentProps<"tr">;
-            return (
-              <tr
-                {...props}
-                ref={mergeRefs(props.ref, setElement)}
-                aria-rowindex={rowIndex ?? props["aria-rowindex"]}
-              />
-            );
-          }}
+          render={(rowProps) => (
+            <DataTableRowElement
+              rowProps={rowProps as React.ComponentProps<"tr">}
+              rowIndex={rowIndex}
+              isFocusTarget={isFocusTarget}
+              onFocusTargetSettle={onFocusTargetSettle}
+            />
+          )}
         >
           {row.getVisibleCells().map((cell) => (
             <DataTableCell
@@ -747,6 +733,42 @@ function DataTableRowImpl<TData extends RowData>({
         </TableRow>
       )}
     </Subscribe>
+  );
+}
+
+interface DataTableRowElementProps {
+  rowProps: React.ComponentProps<"tr">;
+  rowIndex: number | undefined;
+  isFocusTarget: boolean;
+  onFocusTargetSettle: (() => void) | undefined;
+}
+
+function DataTableRowElement({
+  rowProps,
+  rowIndex,
+  isFocusTarget,
+  onFocusTargetSettle,
+}: DataTableRowElementProps) {
+  const rowRef = React.useRef<HTMLTableRowElement>(null);
+  const mergedRef = useMergedRefs(rowProps.ref, rowRef);
+
+  React.useEffect(() => {
+    const element = rowRef.current;
+    if (!isFocusTarget || !element) return;
+    const doc = ownerDocument(element);
+    const active = activeElement(doc);
+    if (active === doc.body || contains(element.parentElement, active)) {
+      element.focus();
+    }
+    onFocusTargetSettle?.();
+  }, [isFocusTarget, onFocusTargetSettle]);
+
+  return (
+    <tr
+      {...rowProps}
+      ref={mergedRef}
+      aria-rowindex={rowIndex ?? rowProps["aria-rowindex"]}
+    />
   );
 }
 
@@ -783,17 +805,6 @@ function DataTableCellImpl<TData extends RowData>({
       <FlexRender cell={cell} />
     </TableCell>
   );
-}
-
-function mergeRefs<TElement>(
-  ...refs: (React.Ref<TElement> | undefined)[]
-): React.RefCallback<TElement> {
-  return (node) => {
-    for (const ref of refs) {
-      if (typeof ref === "function") ref(node);
-      else if (ref) ref.current = node;
-    }
-  };
 }
 
 function stopPropagation(event: React.SyntheticEvent) {

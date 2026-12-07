@@ -117,6 +117,7 @@
     "tablecn/top-down-order": "warn",
     "tablecn/comment-style": "error",
     "tablecn/no-low-value-comments": "error",
+    "tablecn/no-custom-merge-refs": "error",
     "tablecn/jsdoc-placement": "error",
     "tablecn/reset-to-initial": "error",
     "import/no-default-export": "error",
