@@ -10,7 +10,7 @@ import { fromTanStackInfiniteQuery } from "@/lib/data-table-tanstack-query";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import {
-  useDataTable,
+  useControlledDataTable,
   useDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
@@ -45,7 +45,7 @@ export function TasksCursorTable() {
     maxPages: MAX_PAGES,
   });
 
-  const { table } = useDataTable({
+  const { table } = useControlledDataTable({
     config: tasksCursorTableConfig,
     columns: tasksApiColumns,
     query,

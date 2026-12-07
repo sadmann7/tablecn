@@ -17,17 +17,17 @@ import { createDataTableConfig } from "@/lib/data-table-config";
 import { fromTanStackInfiniteQuery } from "@/lib/data-table-tanstack-query";
 import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
 import {
-  useDataTable as useAriaDataTable,
+  useControlledDataTable as useAriaControlledDataTable,
   useDataTableQuery as useAriaDataTableQuery,
 } from "@/registry/bases/aria/hooks/use-data-table";
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
 import {
-  useDataTable as useBaseDataTable,
+  useControlledDataTable as useBaseControlledDataTable,
   useDataTableQuery as useBaseDataTableQuery,
 } from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import {
-  useDataTable as useRadixDataTable,
+  useControlledDataTable as useRadixControlledDataTable,
   useDataTableQuery as useRadixDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
@@ -58,19 +58,19 @@ const bases = [
   {
     name: "radix",
     DataTable: RadixDataTable,
-    useDataTable: useRadixDataTable,
+    useControlledDataTable: useRadixControlledDataTable,
     useDataTableQuery: useRadixDataTableQuery,
   },
   {
     name: "base",
     DataTable: BaseDataTable,
-    useDataTable: useBaseDataTable,
+    useControlledDataTable: useBaseControlledDataTable,
     useDataTableQuery: useBaseDataTableQuery,
   },
   {
     name: "aria",
     DataTable: AriaDataTable,
-    useDataTable: useAriaDataTable,
+    useControlledDataTable: useAriaControlledDataTable,
     useDataTableQuery: useAriaDataTableQuery,
   },
 ] as const;
@@ -279,13 +279,13 @@ const config = createDataTableConfig({
 });
 
 function renderTable(ui: Base) {
-  const { DataTable, useDataTable, useDataTableQuery } = ui;
+  const { DataTable, useControlledDataTable, useDataTableQuery } = ui;
   const requests: Request[] = [];
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const tableRef: {
-    current: ReturnType<typeof useDataTable<Task>>["table"] | null;
+    current: ReturnType<typeof useControlledDataTable<Task>>["table"] | null;
   } = { current: null };
 
   function Harness() {
@@ -306,7 +306,7 @@ function renderTable(ui: Base) {
       initialPageParam: "",
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     });
-    const { table } = useDataTable<Task>({
+    const { table } = useControlledDataTable<Task>({
       config,
       columns,
       query,

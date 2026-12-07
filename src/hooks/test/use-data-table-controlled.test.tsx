@@ -8,8 +8,8 @@ import type { DataTableQuery } from "@/lib/data-table-types";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
 import {
-  useDataTable,
-  type UseDataTableProps,
+  useControlledDataTable,
+  type UseControlledDataTableProps,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
 interface Task {
@@ -308,11 +308,11 @@ function renderControlled(query: DataTableQuery) {
   return { ...rendered, onQueryChange };
 }
 
-function useTable(props: Partial<UseDataTableProps<Task>>) {
-  return useDataTable<Task>({
+function useTable(props: Partial<UseControlledDataTableProps<Task>>) {
+  return useControlledDataTable<Task>({
     config,
     columns,
     getRowId: (row) => row.id,
     ...props,
-  } as UseDataTableProps<Task>);
+  } as UseControlledDataTableProps<Task>);
 }

@@ -22,7 +22,8 @@ import { useDataTableFetch } from "@/hooks/use-data-table-fetch";
 import { createDataTableConfig } from "@/lib/data-table-config";
 import { fromTanStackQuery } from "@/lib/data-table-tanstack-query";
 import {
-  useDataTable,
+  useControlledDataTable,
+  useControlledDataTableQuery,
   useDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
@@ -114,7 +115,7 @@ describe("useDataTableQuery", () => {
     vi.useFakeTimers();
     const { result } = renderWithUrl("", () => {
       const state = useDataTableQuery({ config });
-      const { table } = useDataTable({
+      const { table } = useControlledDataTable({
         config,
         columns,
         data: [],
@@ -134,7 +135,11 @@ describe("useDataTableQuery", () => {
   it("passes a controlled query through and leaves the URL alone", () => {
     const { result } = renderHook(() => {
       const [query, setQuery] = React.useState(config.defaultQuery);
-      return useDataTableQuery({ config, query, onQueryChange: setQuery });
+      return useControlledDataTableQuery({
+        config,
+        query,
+        onQueryChange: setQuery,
+      });
     });
 
     act(() =>
@@ -150,7 +155,11 @@ describe("useDataTableQuery", () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => {
       const [query, setQuery] = React.useState(config.defaultQuery);
-      return useDataTableQuery({ config, query, onQueryChange: setQuery });
+      return useControlledDataTableQuery({
+        config,
+        query,
+        onQueryChange: setQuery,
+      });
     });
 
     act(() =>
@@ -194,7 +203,11 @@ describe("useDataTableQuery", () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => {
       const [query, setQuery] = React.useState(config.defaultQuery);
-      return useDataTableQuery({ config, query, onQueryChange: setQuery });
+      return useControlledDataTableQuery({
+        config,
+        query,
+        onQueryChange: setQuery,
+      });
     });
 
     act(() =>
@@ -226,7 +239,7 @@ describe("a TanStack Query refresh that fails", () => {
     const { result } = renderWithUrl(
       "",
       () => {
-        const state = useQueryState("controlled");
+        const state = useControlledQueryState();
         const tasksQuery = useQuery({
           queryKey: ["tasks", state.debouncedQuery],
           queryFn: () =>
@@ -235,7 +248,7 @@ describe("a TanStack Query refresh that fails", () => {
               : Promise.reject(new Error("Network down")),
           placeholderData: keepPreviousData,
         });
-        return useDataTable({
+        return useControlledDataTable({
           config,
           columns,
           query: state.query,
@@ -259,16 +272,19 @@ describe("a TanStack Query refresh that fails", () => {
   });
 });
 
-describe.each(["url", "controlled"] as const)(
+describe.each([
+  ["url", useUrlQueryState],
+  ["controlled", useControlledQueryState],
+] as const)(
   "typing 13 characters into a filter (%s query)",
-  (mode) => {
+  (_, useQueryHook) => {
     it("sends one request through useDataTableFetch", async () => {
       vi.useFakeTimers();
       const fetcher = vi.fn((query: DataTableQuery) =>
         Promise.resolve(getResult(query)),
       );
       const { result } = renderWithUrl("", () => {
-        const state = useQueryState(mode);
+        const state = useQueryHook();
         const fetched = useDataTableFetch(fetcher, {
           query: state.debouncedQuery,
         });
@@ -297,7 +313,7 @@ describe.each(["url", "controlled"] as const)(
       const { result } = renderWithUrl(
         "",
         () => {
-          const state = useQueryState(mode);
+          const state = useQueryHook();
           const tasksQuery = useQuery({
             queryKey: ["tasks", state.debouncedQuery],
             queryFn: () => queryFn(state.debouncedQuery),
@@ -320,10 +336,10 @@ describe.each(["url", "controlled"] as const)(
 );
 
 function useFetchedTable(
-  state: ReturnType<typeof useQueryState>,
+  state: ReturnType<typeof useUrlQueryState>,
   fetched: DataTableAsyncProps<Task>,
 ) {
-  return useDataTable({
+  return useControlledDataTable({
     config,
     columns,
     query: state.query,
@@ -345,13 +361,16 @@ async function typeTitle(getTable: () => { setColumnFilters: Function }) {
   await act(() => vi.advanceTimersByTimeAsync(400));
 }
 
-function useQueryState(mode: "url" | "controlled") {
+function useUrlQueryState() {
+  return useDataTableQuery({ config });
+}
+
+function useControlledQueryState() {
   const [query, setQuery] = React.useState(config.defaultQuery);
-  const isControlled = mode === "controlled";
-  return useDataTableQuery({
+  return useControlledDataTableQuery({
     config,
-    query: isControlled ? query : undefined,
-    onQueryChange: isControlled ? setQuery : undefined,
+    query,
+    onQueryChange: setQuery,
   });
 }
 

@@ -9,8 +9,8 @@ import { DataTable } from "@/registry/bases/radix/components/data-table/data-tab
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import {
-  useDataTable,
-  useDataTableQuery,
+  useControlledDataTable,
+  useControlledDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
 import { tasksApiColumns } from "../../components/tasks-api-columns";
@@ -37,14 +37,14 @@ interface TasksSectionProps {
 function TasksSection({ title, initialQuery }: TasksSectionProps) {
   const headingId = React.useId();
   const [query, setQuery] = React.useState(initialQuery);
-  const { debouncedQuery } = useDataTableQuery({
+  const { debouncedQuery } = useControlledDataTableQuery({
     config: tasksTableConfig,
     query,
     onQueryChange: setQuery,
   });
   const tasks = useDataTableFetch(fetchTasks, { query: debouncedQuery });
 
-  const { table } = useDataTable({
+  const { table } = useControlledDataTable({
     config: tasksTableConfig,
     columns: tasksApiColumns,
     query,

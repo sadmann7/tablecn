@@ -1,10 +1,19 @@
 import { describe, expectTypeOf, it } from "vitest";
 
 import type { Task } from "@/db/schema";
-import type { DataStatus } from "@/lib/data-table-types";
-import type { UseDataTableProps as AriaProps } from "@/registry/bases/aria/hooks/use-data-table";
-import type { UseDataTableProps as BaseProps } from "@/registry/bases/base/hooks/use-data-table";
-import type { UseDataTableProps as RadixProps } from "@/registry/bases/radix/hooks/use-data-table";
+import type { DataStatus, DataTableQuery } from "@/lib/data-table-types";
+import type {
+  UseControlledDataTableProps as AriaControlledProps,
+  UseDataTableProps as AriaProps,
+} from "@/registry/bases/aria/hooks/use-data-table";
+import type {
+  UseControlledDataTableProps as BaseControlledProps,
+  UseDataTableProps as BaseProps,
+} from "@/registry/bases/base/hooks/use-data-table";
+import type {
+  UseControlledDataTableProps as RadixControlledProps,
+  UseDataTableProps as RadixProps,
+} from "@/registry/bases/radix/hooks/use-data-table";
 
 interface Base {
   columns: [];
@@ -49,5 +58,24 @@ describe.each([
 
   it("needs data", () => {
     expectTypeOf<{ columns: []; pageCount: number }>().not.toExtend<Props>();
+  });
+
+  it("does not accept controlled query props on the URL hook", () => {
+    expectTypeOf<Props>().not.toHaveProperty("query");
+  });
+});
+
+describe.each([
+  ["radix", {} as RadixControlledProps<Task>],
+  ["base", {} as BaseControlledProps<Task>],
+  ["aria", {} as AriaControlledProps<Task>],
+])("%s UseControlledDataTableProps", (_, props) => {
+  type Props = typeof props;
+
+  it("requires query and rejects URL-only options", () => {
+    expectTypeOf<Base & { query: DataTableQuery }>().toExtend<Props>();
+    expectTypeOf<Base>().not.toExtend<Props>();
+    expectTypeOf<Props>().not.toHaveProperty("shallow");
+    expectTypeOf<Props>().not.toHaveProperty("history");
   });
 });

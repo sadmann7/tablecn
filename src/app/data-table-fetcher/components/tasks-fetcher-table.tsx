@@ -7,7 +7,7 @@ import { DataTable } from "@/registry/bases/radix/components/data-table/data-tab
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import {
-  useDataTable,
+  useControlledDataTable,
   useDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 import { Button } from "@/registry/bases/radix/ui/button";
@@ -22,7 +22,7 @@ export function TasksFetcherTable() {
   });
   const tasks = useDataTableFetch(fetchTasks, { query: debouncedQuery });
 
-  const { table } = useDataTable({
+  const { table } = useControlledDataTable({
     config: tasksTableConfig,
     columns: tasksApiColumns,
     query,

@@ -7,7 +7,7 @@ import { DataTable } from "@/registry/bases/radix/components/data-table/data-tab
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import {
-  useDataTable,
+  useControlledDataTable,
   useDataTableQuery,
 } from "@/registry/bases/radix/hooks/use-data-table";
 
@@ -26,7 +26,7 @@ export function TasksQueryTable() {
     placeholderData: keepPreviousData,
   });
 
-  const { table } = useDataTable({
+  const { table } = useControlledDataTable({
     config: tasksTableConfig,
     columns: tasksApiColumns,
     query,

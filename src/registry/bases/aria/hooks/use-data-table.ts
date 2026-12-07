@@ -68,10 +68,14 @@ interface QueryStore {
   ) => void;
 }
 
-interface QueryStoreOptions {
+interface ControlledQueryStoreOptions {
   config: Omit<DataTableConfig, "parse">;
-  query: DataTableQuery | undefined;
+  query: DataTableQuery;
   onQueryChange: ((query: DataTableQuery) => void) | undefined;
+}
+
+interface UrlQueryStoreOptions {
+  config: Omit<DataTableConfig, "parse">;
   urlOptions: Partial<QueryStateOptions> & {
     urlKeys: DataTableConfig["urlKeys"];
   };
@@ -109,24 +113,179 @@ type QueryStateInput = Pick<
   "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
 >;
 
-type UseDataTableProps<TData extends RowData> = Omit<
+type BaseDataTableProps<TData extends RowData> = Omit<
   TableOptions<DataTableFeatures, TData>,
   ManagedTableOption
-> &
+> & {
+  mode?: "server" | "client";
+  pageCount?: number;
+  config?: DataTableConfigInput;
+  initialState?: Omit<InitialTableState, QueryStateKey>;
+};
+
+type UseDataTableProps<TData extends RowData> = BaseDataTableProps<TData> &
   QueryStateInput & {
-    mode?: "server" | "client";
-    pageCount?: number;
     debounceMs?: number;
-    config?: DataTableConfigInput;
-    query?: DataTableQuery;
+  };
+
+type UseControlledDataTableProps<TData extends RowData> =
+  BaseDataTableProps<TData> & {
+    query: DataTableQuery;
     onQueryChange?(query: DataTableQuery): void;
-    initialState?: Omit<InitialTableState, QueryStateKey>;
   };
 
 function useDataTable<TData extends RowData>({
   config: configProp,
   columns,
   mode = "server",
+  startTransition,
+  history = "replace",
+  debounceMs = URL_UPDATE_DEBOUNCE_MS,
+  clearOnDefault,
+  scroll = false,
+  shallow = true,
+  ...props
+}: UseDataTableProps<TData>) {
+  const isServer = mode === "server";
+  const { config, builtConfig } = useConfig(configProp, columns);
+  const store = useUrlQueryStore({
+    config,
+    urlOptions: {
+      urlKeys: config.urlKeys,
+      history,
+      scroll,
+      shallow: isServer ? shallow : true,
+      clearOnDefault,
+      startTransition,
+    },
+    debounceMs: isServer && !shallow ? debounceMs : undefined,
+  });
+
+  return useDataTableCore({
+    ...props,
+    configProp,
+    config,
+    builtConfig,
+    columns,
+    mode,
+    store,
+  });
+}
+
+function useControlledDataTable<TData extends RowData>({
+  config: configProp,
+  columns,
+  mode = "server",
+  query,
+  onQueryChange,
+  ...props
+}: UseControlledDataTableProps<TData>) {
+  const { config, builtConfig } = useConfig(configProp, columns);
+  const store = useControlledQueryStore({
+    config,
+    query,
+    onQueryChange,
+  });
+
+  return useDataTableCore({
+    ...props,
+    configProp,
+    config,
+    builtConfig,
+    columns,
+    mode,
+    store,
+  });
+}
+
+type UseDataTableQueryProps<
+  TData extends RowData,
+  TQuery extends DataTableQuery,
+> = QueryStateInput & {
+  config?: DataTableConfigInput & { parse?(search: never): TQuery };
+  columns?: TableOptions<DataTableFeatures, TData>["columns"];
+  debounceMs?: number;
+};
+
+type UseControlledDataTableQueryProps<
+  TData extends RowData,
+  TQuery extends DataTableQuery,
+> = {
+  config?: DataTableConfigInput & { parse?(search: never): TQuery };
+  columns?: TableOptions<DataTableFeatures, TData>["columns"];
+  query: TQuery;
+  onQueryChange?: (query: NoInfer<TQuery>) => void;
+  debounceMs?: number;
+};
+
+function useDataTableQuery<
+  TData extends RowData,
+  TQuery extends DataTableQuery = DataTableQuery,
+>({
+  config: configProp,
+  columns = [],
+  debounceMs = URL_UPDATE_DEBOUNCE_MS,
+  history = "replace",
+  scroll = false,
+  shallow = true,
+  clearOnDefault,
+  startTransition,
+}: UseDataTableQueryProps<TData, TQuery>) {
+  const { config } = useConfig(configProp, columns);
+  const store = useUrlQueryStore({
+    config,
+    urlOptions: {
+      urlKeys: config.urlKeys,
+      history,
+      scroll,
+      shallow,
+      clearOnDefault,
+      startTransition,
+    },
+    debounceMs: shallow ? undefined : debounceMs,
+  });
+
+  return useDataTableQueryCore<TQuery>(store, debounceMs);
+}
+
+function useControlledDataTableQuery<
+  TData extends RowData,
+  TQuery extends DataTableQuery = DataTableQuery,
+>({
+  config: configProp,
+  columns = [],
+  query,
+  onQueryChange,
+  debounceMs = URL_UPDATE_DEBOUNCE_MS,
+}: UseControlledDataTableQueryProps<TData, TQuery>) {
+  const { config } = useConfig(configProp, columns);
+  const store = useControlledQueryStore({
+    config,
+    query,
+    onQueryChange:
+      onQueryChange as ControlledQueryStoreOptions["onQueryChange"],
+  });
+
+  return useDataTableQueryCore<TQuery>(store, debounceMs);
+}
+
+interface DataTableCoreProps<TData extends RowData> extends Omit<
+  BaseDataTableProps<TData>,
+  "config" | "mode"
+> {
+  configProp: DataTableConfigInput | undefined;
+  config: Omit<DataTableConfig, "parse">;
+  builtConfig: Omit<DataTableConfig, "parse"> | undefined;
+  mode: "server" | "client";
+  store: QueryStore;
+}
+
+function useDataTableCore<TData extends RowData>({
+  configProp,
+  config,
+  builtConfig,
+  columns,
+  mode,
   data,
   pageCount,
   rowCount,
@@ -135,20 +294,11 @@ function useDataTable<TData extends RowData>({
   status,
   getRowId,
   initialState,
-  startTransition,
-  history = "replace",
-  debounceMs = URL_UPDATE_DEBOUNCE_MS,
-  clearOnDefault,
-  scroll = false,
-  shallow = true,
-  query: queryProp,
-  onQueryChange,
+  store,
   ...props
-}: UseDataTableProps<TData>) {
+}: DataTableCoreProps<TData>) {
   const isServer = mode === "server";
-  const { config, builtConfig } = useConfig(configProp, columns);
-  const { enableGlobalFilter, pageSizeOptions, filterVariants, urlKeys } =
-    config;
+  const { enableGlobalFilter, pageSizeOptions, filterVariants } = config;
 
   const [initialTableState] = React.useState<InitialTableState>(() => ({
     ...initialState,
@@ -185,22 +335,7 @@ function useDataTable<TData extends RowData>({
     );
   }, [hasInlineColumns, builtConfig, columns]);
 
-  const isControlled = useIsControlled("useDataTable", queryProp);
-
-  const { query, setQuery } = useQueryStore(isControlled, {
-    config,
-    query: queryProp,
-    onQueryChange,
-    urlOptions: {
-      urlKeys,
-      history,
-      scroll,
-      shallow: isServer ? shallow : true,
-      clearOnDefault,
-      startTransition,
-    },
-    debounceMs: isServer && !shallow ? debounceMs : undefined,
-  });
+  const { query, setQuery } = store;
   const { sorting, joinOperator, perPage } = query;
 
   const knownPageCount = isServer
@@ -362,50 +497,10 @@ function useDataTable<TData extends RowData>({
   return { table };
 }
 
-type UseDataTableQueryProps<
-  TData extends RowData,
-  TQuery extends DataTableQuery,
-> = QueryStateInput & {
-  config?: DataTableConfigInput & { parse?(search: never): TQuery };
-  columns?: TableOptions<DataTableFeatures, TData>["columns"];
-  query?: TQuery;
-  onQueryChange?: (query: NoInfer<TQuery>) => void;
-  debounceMs?: number;
-};
-
-function useDataTableQuery<
-  TData extends RowData,
-  TQuery extends DataTableQuery = DataTableQuery,
->({
-  config: configProp,
-  columns = [],
-  query: queryProp,
-  onQueryChange: onQueryChangeProp,
-  debounceMs = URL_UPDATE_DEBOUNCE_MS,
-  history = "replace",
-  scroll = false,
-  shallow = true,
-  clearOnDefault,
-  startTransition,
-}: UseDataTableQueryProps<TData, TQuery>) {
-  const { config } = useConfig(configProp, columns);
-  const isControlled = useIsControlled("useDataTableQuery", queryProp);
-
-  const { query, setQuery } = useQueryStore(isControlled, {
-    config,
-    query: queryProp,
-    onQueryChange: onQueryChangeProp as QueryStoreOptions["onQueryChange"],
-    urlOptions: {
-      urlKeys: config.urlKeys,
-      history,
-      scroll,
-      shallow,
-      clearOnDefault,
-      startTransition,
-    },
-    debounceMs: shallow ? undefined : debounceMs,
-  });
-
+function useDataTableQueryCore<TQuery extends DataTableQuery>(
+  { query, setQuery }: QueryStore,
+  debounceMs: number,
+) {
   const onQueryChange = useStableCallback((next: TQuery) => {
     setQuery(next, {
       isDebounced: getIsTypedChange(query, next),
@@ -420,23 +515,6 @@ function useDataTableQuery<
     debouncedQuery: debouncedQuery as TQuery,
     onQueryChange,
   };
-}
-
-function useIsControlled(
-  hookName: string,
-  queryProp: DataTableQuery | undefined,
-) {
-  const [isControlled] = React.useState(queryProp !== undefined);
-  const hasSwitchedControl = isControlled !== (queryProp !== undefined);
-
-  React.useEffect(() => {
-    if (process.env.NODE_ENV === "production" || !hasSwitchedControl) return;
-    console.warn(
-      `${hookName}: \`query\` switched between set and unset. The hook keeps the mode it mounted with, so pass \`query\` on every render or never.`,
-    );
-  }, [hookName, hasSwitchedControl]);
-
-  return isControlled;
 }
 
 function useDebouncedQuery(query: DataTableQuery, debounceMs: number) {
@@ -479,20 +557,12 @@ function getIsClearingChange(previous: DataTableQuery, next: DataTableQuery) {
   );
 }
 
-function useQueryStore(
-  isControlled: boolean,
-  options: QueryStoreOptions,
-): QueryStore {
-  // oxlint-disable-next-line react/rules-of-hooks -- `isControlled` is fixed at mount, so the same hooks run on every render.
-  return (isControlled ? useControlledQueryStore : useUrlQueryStore)(options);
-}
-
 function useControlledQueryStore({
   query: queryProp,
   onQueryChange,
   config,
-}: QueryStoreOptions): QueryStore {
-  const query = useStableQuery(queryProp ?? config.defaultQuery);
+}: ControlledQueryStoreOptions): QueryStore {
+  const query = useStableQuery(queryProp);
   const pendingRef = React.useRef<{
     base: DataTableQuery;
     next: DataTableQuery;
@@ -528,7 +598,7 @@ function useUrlQueryStore({
   config,
   urlOptions,
   debounceMs,
-}: QueryStoreOptions): QueryStore {
+}: UrlQueryStoreOptions): QueryStore {
   const [{ page, perPage, sort, joinOperator, search }, setQueryState] =
     useQueryStates(config.stateParsers, urlOptions);
   const [filterParams, setFilterParams] = useQueryStates(
@@ -764,6 +834,10 @@ function useChainedUpdate<TValue>(value: TValue) {
 }
 
 export {
+  useControlledDataTable,
+  type UseControlledDataTableProps,
+  useControlledDataTableQuery,
+  type UseControlledDataTableQueryProps,
   useDataTable,
   type UseDataTableProps,
   useDataTableQuery,
