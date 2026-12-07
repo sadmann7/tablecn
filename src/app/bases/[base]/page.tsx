@@ -12,7 +12,6 @@ import { BasesControls } from "../components/bases-controls";
 import { BasesView } from "../components/bases-view";
 import { RadixDataGridDemo } from "../components/radix-data-grid-demo";
 import { RadixDataTableDemo } from "../components/radix-data-table-demo";
-import { UiSdkDataGridDemo } from "../components/ui-sdk-data-grid-demo";
 import { UiSdkDataTableDemo } from "../components/ui-sdk-data-table-demo";
 import { type Base, BASES, getIsBase } from "../lib/data";
 
@@ -29,7 +28,7 @@ const DEMOS: Record<
   radix: { table: RadixDataTableDemo, grid: RadixDataGridDemo },
   base: { table: BaseDataTableDemo, grid: BaseDataGridDemo },
   aria: { table: AriaDataTableDemo, grid: null },
-  "ui-sdk": { table: UiSdkDataTableDemo, grid: UiSdkDataGridDemo },
+  "ui-sdk": { table: UiSdkDataTableDemo, grid: null },
 };
 
 export function generateStaticParams() {

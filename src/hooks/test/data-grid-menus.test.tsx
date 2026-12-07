@@ -20,10 +20,6 @@ import { DataGridFilterMenu as RadixDataGridFilterMenu } from "@/registry/bases/
 import { DataGridSortMenu as RadixDataGridSortMenu } from "@/registry/bases/radix/components/data-grid/data-grid-sort-menu";
 import { useDataGrid as useRadixDataGrid } from "@/registry/bases/radix/hooks/use-data-grid";
 import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
-import { DataGridColumnHeader as UiSdkDataGridColumnHeader } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-column-header";
-import { DataGridFilterMenu as UiSdkDataGridFilterMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-filter-menu";
-import { DataGridSortMenu as UiSdkDataGridSortMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-sort-menu";
-import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
 
 vi.mock("sonner", () => ({
   toast: {
@@ -35,9 +31,6 @@ vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
-  useDirection: () => "ltr",
-}));
-vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 
@@ -61,14 +54,6 @@ const bases = [
     BaseDataGridSortMenu,
     BaseDataGridColumnHeader,
     useBaseDataGrid,
-    (trigger: HTMLElement) => fireEvent.click(trigger),
-  ],
-  [
-    "ui-sdk",
-    UiSdkDataGridFilterMenu,
-    UiSdkDataGridSortMenu,
-    UiSdkDataGridColumnHeader,
-    useUiSdkDataGrid,
     (trigger: HTMLElement) => fireEvent.click(trigger),
   ],
 ] as const;
