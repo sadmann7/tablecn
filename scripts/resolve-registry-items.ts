@@ -84,6 +84,7 @@ function withImportedDependencies(
     "@base-ui/utils",
     "react-aria",
     "react-aria-components",
+    "@ui-sdk/core",
     "@ui-sdk/react",
     "@internationalized/date",
     "zod",

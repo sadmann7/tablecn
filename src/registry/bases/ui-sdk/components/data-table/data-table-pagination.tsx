@@ -131,7 +131,7 @@ function DataTablePaginationContent<TData extends RowData>({
             }}
           >
             <SelectTrigger aria-labelledby={pageSizeLabelId} className="w-18">
-              <SelectValue placeholder={pageSize} />
+              <SelectValue placeholder={`${pageSize}`} />
             </SelectTrigger>
             <SelectContent side="top" dir={dir}>
               <SelectGroup>

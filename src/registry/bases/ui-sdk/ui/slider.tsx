@@ -1,15 +1,12 @@
-import type * as React from "react";
-
 import {
   SliderControl,
   SliderIndicator,
-  Slider as SliderPrimitive,
+  Slider as SliderRoot,
   SliderThumb,
   SliderTrack,
 } from "@ui-sdk/react/slider";
 import { cn } from "cn";
-
-type SliderPrimitiveProps = React.ComponentProps<typeof SliderPrimitive>;
+import * as React from "react";
 
 function Slider({
   className,
@@ -17,12 +14,8 @@ function Slider({
   value,
   min = 0,
   max = 100,
-  onValueCommitted,
   ...props
-}: Omit<SliderPrimitiveProps, "className"> & {
-  className?: string;
-  onValueCommitted?: SliderPrimitiveProps["onValueCommit"];
-}) {
+}: React.ComponentProps<typeof SliderRoot>) {
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -30,14 +23,12 @@ function Slider({
       : [min, max];
 
   return (
-    <SliderPrimitive
+    <SliderRoot
       className={cn("data-horizontal:w-full data-vertical:h-full", className)}
       defaultValue={defaultValue}
       value={value}
       min={min}
       max={max}
-      thumbAlignment="edge"
-      onValueCommit={onValueCommitted}
       {...props}
     >
       <SliderControl className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
@@ -47,12 +38,11 @@ function Slider({
         {Array.from({ length: _values.length }, (_, index) => (
           <SliderThumb
             key={index}
-            index={index}
-            className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 active:ring-3 has-focus-visible:ring-3 has-focus-visible:outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50"
+            className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
           />
         ))}
       </SliderControl>
-    </SliderPrimitive>
+    </SliderRoot>
   );
 }
 

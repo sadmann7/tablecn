@@ -69,9 +69,10 @@ function DataTableSelectHeader<TData extends RowData>({
         <Checkbox
           aria-label="Select all"
           className={getHitboxClassName(debug)}
-          checked={checked}
-          indeterminate={indeterminate}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(value)}
+          checked={indeterminate ? "indeterminate" : checked}
+          onCheckedChange={(value) =>
+            table.toggleAllPageRowsSelected(value === true)
+          }
         />
       )}
     </Subscribe>

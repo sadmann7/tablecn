@@ -1,17 +1,14 @@
 "use client";
 
-import type * as React from "react";
-
 import { Separator as SeparatorPrimitive } from "@ui-sdk/react/separator";
 import { cn } from "cn";
+import * as React from "react";
 
 function Separator({
   className,
   orientation = "horizontal",
   ...props
-}: Omit<React.ComponentProps<typeof SeparatorPrimitive>, "className"> & {
-  className?: string;
-}) {
+}: React.ComponentProps<typeof SeparatorPrimitive>) {
   return (
     <SeparatorPrimitive
       orientation={orientation}

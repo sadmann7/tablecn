@@ -289,17 +289,19 @@ function DataTableCommandFilterMenuContent<TData extends RowData>({
           className={cn("w-max max-w-(--available-width) p-0", className)}
           {...props}
         >
-          <Command loop>
+          <Command
+            loop
+            query={query.search}
+            onQueryChange={(search) =>
+              setQuery((query) => ({ ...query, search }))
+            }
+          >
             <CommandInput
               ref={inputRef}
               placeholder={
                 selectedColumn
                   ? (selectedColumn.columnDef.meta?.label ?? selectedColumn.id)
                   : "Search fields..."
-              }
-              value={query.search}
-              onValueChange={(search) =>
-                setQuery((query) => ({ ...query, search }))
               }
               onKeyDown={onInputKeyDown}
             />
@@ -815,15 +817,17 @@ function DateFilterValue<TData extends RowData>({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={startDate ? { from: startDate, to: endDate } : undefined}
-            onSelect={(range) =>
+            value={
+              startDate
+                ? [
+                    getFilterDateValue(startDate),
+                    getFilterDateValue(endDate ?? startDate),
+                  ]
+                : null
+            }
+            onValueChange={(range) =>
               onFilterUpdate(filter.filterId, {
-                value: range
-                  ? [
-                      getFilterDateValue(range.from),
-                      getFilterDateValue(range.to),
-                    ]
-                  : [],
+                value: Array.isArray(range) ? range : [],
               })
             }
           />
@@ -833,10 +837,10 @@ function DateFilterValue<TData extends RowData>({
             autoFocus
             captionLayout="dropdown"
             mode="single"
-            selected={startDate}
-            onSelect={(date) => {
+            value={startDate ? getFilterDateValue(startDate) : null}
+            onValueChange={(date) => {
               onFilterUpdate(filter.filterId, {
-                value: getFilterDateValue(date),
+                value: typeof date === "string" ? date : "",
               });
               onOpenChange(false);
             }}
@@ -905,7 +909,9 @@ function FilterValueOptions<TData extends RowData>({
           autoFocus
           captionLayout="dropdown"
           mode="single"
-          onSelect={(date) => onSelect(getFilterDateValue(date))}
+          onValueChange={(date) => {
+            if (typeof date === "string") onSelect(date);
+          }}
         />
       );
 

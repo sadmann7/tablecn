@@ -1,13 +1,14 @@
 "use client";
 
 import { type Column, type RowData, Subscribe } from "@tanstack/react-table";
+import { dateParts, toISODate } from "@ui-sdk/core/date";
 import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import { formatDate } from "@/lib/format";
 import { Button } from "@/registry/bases/ui-sdk/ui/button";
-import { Calendar, type DateRange } from "@/registry/bases/ui-sdk/ui/calendar";
+import { Calendar } from "@/registry/bases/ui-sdk/ui/calendar";
 import { useDirection } from "@/registry/bases/ui-sdk/ui/direction";
 import {
   Popover,
@@ -16,6 +17,11 @@ import {
 } from "@/registry/bases/ui-sdk/ui/popover";
 import { Separator } from "@/registry/bases/ui-sdk/ui/separator";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
+
+interface DateRange {
+  from?: Date;
+  to?: Date;
+}
 
 type DateSelection = Date[] | DateRange;
 
@@ -166,21 +172,28 @@ function DataTableDateFilterContent<TData extends RowData>({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={
-              getIsDateRange(selectedDates)
-                ? selectedDates
-                : { from: undefined, to: undefined }
-            }
-            onSelect={onSelect}
+            value={getCalendarRange(selectedDates)}
+            onValueChange={(value) => {
+              if (!Array.isArray(value)) {
+                onSelect(undefined);
+                return;
+              }
+              onSelect({ from: getDate(value[0]), to: getDate(value[1]) });
+            }}
           />
         ) : (
           <Calendar
             captionLayout="dropdown"
             mode="single"
-            selected={
-              !getIsDateRange(selectedDates) ? selectedDates[0] : undefined
+            deselectable
+            value={
+              getIsDateRange(selectedDates)
+                ? null
+                : (toISODate(selectedDates[0]) ?? null)
             }
-            onSelect={onSelect}
+            onValueChange={(value) =>
+              onSelect(typeof value === "string" ? getDate(value) : undefined)
+            }
           />
         )}
         {hasValue && (
@@ -230,4 +243,16 @@ function formatDateRange(range: DateRange) {
     return `${formatDate(range.from)} - ${formatDate(range.to)}`;
   }
   return formatDate(range.from ?? range.to);
+}
+
+function getCalendarRange(selection: DateSelection): [string, string] | null {
+  if (!getIsDateRange(selection)) return null;
+  const from = toISODate(selection.from ?? selection.to);
+  const to = toISODate(selection.to ?? selection.from);
+  return from && to ? [from, to] : null;
+}
+
+function getDate(value: string | undefined) {
+  const parts = dateParts(value);
+  return parts ? new Date(parts.year, parts.month - 1, parts.day) : undefined;
 }

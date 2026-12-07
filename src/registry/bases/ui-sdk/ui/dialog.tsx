@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 
-import { buttonVariants } from "@/registry/bases/ui-sdk/ui/button";
+import { Button } from "@/registry/bases/ui-sdk/ui/button";
 
 function Dialog({
   ...props
@@ -19,10 +19,6 @@ function DialogTrigger({
   return <DialogPrimitive.DialogTrigger {...props} />;
 }
 
-function DialogPortal({ children }: { children?: React.ReactNode }) {
-  return children;
-}
-
 function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.DialogClose>) {
@@ -32,16 +28,11 @@ function DialogClose({
 function DialogOverlay({
   className,
   ...props
-}: Omit<
-  React.ComponentProps<typeof DialogPrimitive.DialogBackdrop>,
-  "className"
-> & {
-  className?: string;
-}) {
+}: React.ComponentProps<typeof DialogPrimitive.DialogBackdrop>) {
   return (
     <DialogPrimitive.DialogBackdrop
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards",
         className,
       )}
       {...props}
@@ -49,44 +40,24 @@ function DialogOverlay({
   );
 }
 
-type DialogContentPrimitiveProps = React.ComponentProps<
-  typeof DialogPrimitive.DialogContent
->;
-
 function DialogContent({
   className,
   children,
-  initialFocus,
   showCloseButton = true,
   ...props
 }: Omit<
-  DialogContentPrimitiveProps,
-  "className" | "children" | "initialFocus"
+  React.ComponentProps<typeof DialogPrimitive.DialogContent>,
+  "children"
 > & {
-  className?: string;
   children?: React.ReactNode;
-  initialFocus?:
-    | Exclude<DialogContentPrimitiveProps["initialFocus"], () => unknown>
-    | (() => HTMLElement | boolean | null | undefined);
   showCloseButton?: boolean;
 }) {
   return (
-    <DialogPortal>
+    <>
       <DialogOverlay />
       <DialogPrimitive.DialogContent
-        initialFocus={
-          typeof initialFocus === "function"
-            ? () => {
-                const target = initialFocus();
-                if (target instanceof HTMLElement) return target;
-                return document.activeElement instanceof HTMLElement
-                  ? document.activeElement
-                  : null;
-              }
-            : initialFocus
-        }
         className={cn(
-          "fixed start-1/2 top-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm rtl:translate-x-1/2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-closed:zoom-out-95",
           className,
         )}
         {...props}
@@ -94,17 +65,20 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.DialogClose
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon-sm" }),
-              "absolute end-2 top-2",
-            )}
+            render={
+              <Button
+                variant="ghost"
+                className="absolute top-2 right-2"
+                size="icon-sm"
+              />
+            }
           >
             <XIcon />
             <span className="sr-only">Close</span>
           </DialogPrimitive.DialogClose>
         )}
       </DialogPrimitive.DialogContent>
-    </DialogPortal>
+    </>
   );
 }
 
@@ -137,9 +111,7 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.DialogClose
-          className={buttonVariants({ variant: "outline" })}
-        >
+        <DialogPrimitive.DialogClose render={<Button variant="outline" />}>
           Close
         </DialogPrimitive.DialogClose>
       )}
@@ -150,12 +122,7 @@ function DialogFooter({
 function DialogTitle({
   className,
   ...props
-}: Omit<
-  React.ComponentProps<typeof DialogPrimitive.DialogTitle>,
-  "className"
-> & {
-  className?: string;
-}) {
+}: React.ComponentProps<typeof DialogPrimitive.DialogTitle>) {
   return (
     <DialogPrimitive.DialogTitle
       className={cn(
@@ -170,12 +137,7 @@ function DialogTitle({
 function DialogDescription({
   className,
   ...props
-}: Omit<
-  React.ComponentProps<typeof DialogPrimitive.DialogDescription>,
-  "className"
-> & {
-  className?: string;
-}) {
+}: React.ComponentProps<typeof DialogPrimitive.DialogDescription>) {
   return (
     <DialogPrimitive.DialogDescription
       className={cn(
@@ -195,7 +157,6 @@ export {
   DialogFooter,
   DialogHeader,
   DialogOverlay,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
 };

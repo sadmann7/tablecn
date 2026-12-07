@@ -2,7 +2,7 @@
 
 import {
   ScrollAreaCorner,
-  ScrollArea as ScrollAreaPrimitive,
+  ScrollArea as ScrollAreaRoot,
   ScrollAreaScrollbar,
   ScrollAreaThumb,
   ScrollAreaViewport,
@@ -13,27 +13,16 @@ import * as React from "react";
 function ScrollArea({
   className,
   children,
-  type = "auto",
   ...props
-}: Omit<
-  React.ComponentProps<typeof ScrollAreaPrimitive>,
-  "className" | "children"
-> & {
-  className?: string;
-  children?: React.ReactNode;
-}) {
+}: React.ComponentProps<typeof ScrollAreaRoot>) {
   return (
-    <ScrollAreaPrimitive
-      type={type}
-      className={cn("relative", className)}
-      {...props}
-    >
+    <ScrollAreaRoot className={cn("relative", className)} {...props}>
       <ScrollAreaViewport className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
         {children}
       </ScrollAreaViewport>
       <ScrollBar />
       <ScrollAreaCorner />
-    </ScrollAreaPrimitive>
+    </ScrollAreaRoot>
   );
 }
 
@@ -41,14 +30,12 @@ function ScrollBar({
   className,
   orientation = "vertical",
   ...props
-}: Omit<React.ComponentProps<typeof ScrollAreaScrollbar>, "className"> & {
-  className?: string;
-}) {
+}: React.ComponentProps<typeof ScrollAreaScrollbar>) {
   return (
     <ScrollAreaScrollbar
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none not-data-visible:opacity-0 data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-s data-vertical:border-s-transparent",
+        "flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
         className,
       )}
       {...props}

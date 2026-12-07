@@ -890,15 +890,17 @@ function DateFilterValue<TData extends RowData>({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={startDate ? { from: startDate, to: endDate } : undefined}
-            onSelect={(range) =>
+            value={
+              startDate
+                ? [
+                    getFilterDateValue(startDate),
+                    getFilterDateValue(endDate ?? startDate),
+                  ]
+                : null
+            }
+            onValueChange={(range) =>
               onFilterUpdate(filter.filterId, {
-                value: range
-                  ? [
-                      getFilterDateValue(range.from),
-                      getFilterDateValue(range.to),
-                    ]
-                  : [],
+                value: Array.isArray(range) ? range : [],
               })
             }
           />
@@ -908,10 +910,10 @@ function DateFilterValue<TData extends RowData>({
             autoFocus
             captionLayout="dropdown"
             mode="single"
-            selected={startDate}
-            onSelect={(date) => {
+            value={startDate ? getFilterDateValue(startDate) : null}
+            onValueChange={(date) => {
               onFilterUpdate(filter.filterId, {
-                value: getFilterDateValue(date),
+                value: typeof date === "string" ? date : "",
               });
               onOpenChange(false);
             }}

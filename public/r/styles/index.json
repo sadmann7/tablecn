@@ -70,5 +70,29 @@
   },
   {
     "name": "radix-rhea"
+  },
+  {
+    "name": "ui-sdk-vega"
+  },
+  {
+    "name": "ui-sdk-nova"
+  },
+  {
+    "name": "ui-sdk-maia"
+  },
+  {
+    "name": "ui-sdk-lyra"
+  },
+  {
+    "name": "ui-sdk-mira"
+  },
+  {
+    "name": "ui-sdk-luma"
+  },
+  {
+    "name": "ui-sdk-sera"
+  },
+  {
+    "name": "ui-sdk-rhea"
   }
 ]
