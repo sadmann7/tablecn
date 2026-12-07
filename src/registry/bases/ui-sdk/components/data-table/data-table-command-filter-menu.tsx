@@ -925,9 +925,13 @@ function FilterValueCalendar({
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    containerRef.current
-      ?.querySelector<HTMLElement>(CALENDAR_INITIAL_FOCUS)
-      ?.focus();
+    const frame = requestAnimationFrame(() => {
+      containerRef.current
+        ?.querySelector<HTMLElement>(CALENDAR_INITIAL_FOCUS)
+        ?.focus();
+    });
+
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   return (

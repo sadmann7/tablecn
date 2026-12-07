@@ -292,11 +292,9 @@ function DataTableSliderFilterContent<TData extends RowData>({
               />
             </InputGroup>
           </div>
-          <Label htmlFor={`${id}-slider`} className="sr-only">
-            {title} slider
-          </Label>
           <Slider
             id={`${id}-slider`}
+            aria-label={`${title} slider`}
             min={min}
             max={max}
             step={step}
@@ -312,8 +310,8 @@ function DataTableSliderFilterContent<TData extends RowData>({
                 <SliderThumb
                   key={label}
                   index={index}
-                  aria-label={label}
-                  className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3"
+                  aria-label={`${label} ${title}`}
+                  className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 active:ring-3 has-focus-visible:ring-3 has-focus-visible:outline-hidden"
                 />
               ))}
             </SliderControl>
