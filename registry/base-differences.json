@@ -171,7 +171,7 @@
     "components/data-table/data-table-actions-column.tsx": "552fc4222e4c",
     "components/data-table/data-table-advanced-toolbar.tsx": "identical",
     "components/data-table/data-table-column-header.tsx": "b0b46365e029",
-    "components/data-table/data-table-command-filter-menu.tsx": "7ae71429356a",
+    "components/data-table/data-table-command-filter-menu.tsx": "bca63a98776b",
     "components/data-table/data-table-date-filter.tsx": "5191ddfcfea0",
     "components/data-table/data-table-faceted-filter.tsx": "16fb957ac542",
     "components/data-table/data-table-filter-menu.tsx": "c61bfe47a04f",

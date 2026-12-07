@@ -880,7 +880,9 @@ function FilterValueOptions<TData extends RowData>({
     case "select":
       return (
         <>
-          <CommandEmpty>No options found.</CommandEmpty>
+          <CommandEmpty className="not-data-[empty]:py-0">
+            No options found.
+          </CommandEmpty>
           <CommandGroup>
             {getColumnSelectOptions(columnMeta).map((option) => (
               <CommandItem
@@ -977,7 +979,9 @@ function FilterFieldOptions<TData extends RowData>({
 }: FilterFieldOptionsProps<TData>) {
   return (
     <>
-      <CommandEmpty>No fields found.</CommandEmpty>
+      <CommandEmpty className="not-data-[empty]:py-0">
+        No fields found.
+      </CommandEmpty>
       <CommandGroup>
         {columns.map((column) => (
           <CommandItem
