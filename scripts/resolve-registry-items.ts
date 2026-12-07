@@ -84,6 +84,7 @@ function withImportedDependencies(
     "@base-ui/utils",
     "react-aria",
     "react-aria-components",
+    "@ui-sdk/react",
     "@internationalized/date",
     "zod",
   ] as const) {
@@ -93,13 +94,24 @@ function withImportedDependencies(
     }
   }
 
+  if (next.includes(getPinnedDependency("@ui-sdk/react"))) {
+    const core = getPinnedDependency("@ui-sdk/core");
+    if (!next.includes(core)) next.push(core);
+  }
+
   return next.length > 0 ? next : dependencies;
 }
+
+const PINNED_PACKAGES = new Set([
+  "@base-ui/utils",
+  "@ui-sdk/core",
+  "@ui-sdk/react",
+]);
 
 // A 0.x package can break in a minor release, and registry users would
 // otherwise install the latest one.
 function getPinnedDependency(pkg: string) {
-  if (pkg !== "@base-ui/utils") return pkg;
+  if (!PINNED_PACKAGES.has(pkg)) return pkg;
   const manifest = JSON.parse(
     readFileSync(path.join(ROOT, "package.json"), "utf8"),
   ) as { dependencies: Record<string, string> };

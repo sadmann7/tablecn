@@ -217,6 +217,12 @@ importers:
       '@tanstack/react-virtual':
         specifier: ^3.14.13
         version: 3.14.13(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.24
+        version: 0.1.0-beta.24
+      '@ui-sdk/react':
+        specifier: 0.1.0-beta.24
+        version: 0.1.0-beta.24(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.24)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@uploadthing/react':
         specifier: ^7.3.3
         version: 7.3.3(next@16.4.6(@babel/core@8.0.9)(@playwright/test@1.63.0)(@types/node@26.6.1)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(uploadthing@7.7.4(express@5.2.1(supports-color@10.2.2))(next@16.4.6(@babel/core@8.0.9)(@playwright/test@1.63.0)(@types/node@26.6.1)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(tailwindcss@4.3.3))
@@ -3210,6 +3216,20 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@ui-sdk/core@0.1.0-beta.24':
+    resolution: {integrity: sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ==}
+
+  '@ui-sdk/react@0.1.0-beta.24':
+    resolution: {integrity: sha512-6vYEgrOlZV+pj9JD4+f2WSAgLlq1ILoX6COdzfB0dawks/mnlcOUWGRVlWJd2mFVYkf5YMfMA841D6rrrCPHcA==}
+    peerDependencies:
+      '@types/react': '>=19.2.10'
+      '@ui-sdk/core': ^0.1.0-beta.24
+      react: '>=19'
+      react-dom: '>=19'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@uploadthing/mime-types@0.3.6':
     resolution: {integrity: sha512-t3tTzgwFV9+1D7lNDYc7Lr7kBwotHaX0ZsvoCGe7xGnXKo9z0jG2Sjl/msll12FeoLj77nyhsxevXyGpQDBvLg==}
@@ -7876,6 +7896,16 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@ui-sdk/core@0.1.0-beta.24': {}
+
+  '@ui-sdk/react@0.1.0-beta.24(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.24)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@ui-sdk/core': 0.1.0-beta.24
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
 
   '@uploadthing/mime-types@0.3.6': {}
 

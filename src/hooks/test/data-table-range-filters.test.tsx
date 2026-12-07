@@ -18,11 +18,17 @@ import { DataTableRangeFilter } from "@/registry/bases/radix/components/data-tab
 import { DataTableSliderFilter } from "@/registry/bases/radix/components/data-table/data-table-slider-filter";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
@@ -200,6 +206,12 @@ describe.each([
     Table: BaseDataTable,
     Toolbar: BaseDataTableToolbar,
     useTable: useBaseDataTable,
+  },
+  {
+    base: "ui-sdk",
+    Table: UiSdkDataTable,
+    Toolbar: UiSdkDataTableToolbar,
+    useTable: useUiSdkDataTable,
   },
   {
     base: "aria",

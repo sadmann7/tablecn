@@ -18,11 +18,18 @@ import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/d
 import { getDataTableActionsColumn as getRadixActionsColumn } from "@/registry/bases/radix/components/data-table/data-table-actions-column";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { DropdownMenuItem as RadixDropdownMenuItem } from "@/registry/bases/radix/ui/dropdown-menu";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { getDataTableActionsColumn as getUiSdkActionsColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-actions-column";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+import { DropdownMenuItem as UiSdkDropdownMenuItem } from "@/registry/bases/ui-sdk/ui/dropdown-menu";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
@@ -50,6 +57,14 @@ const bases = [
     useDataTable: useBaseDataTable,
     getDataTableActionsColumn: getBaseActionsColumn,
     DropdownMenuItem: BaseDropdownMenuItem,
+    openMenu: (trigger: HTMLElement) => fireEvent.click(trigger),
+  },
+  {
+    name: "ui-sdk",
+    DataTable: UiSdkDataTable,
+    useDataTable: useUiSdkDataTable,
+    getDataTableActionsColumn: getUiSdkActionsColumn,
+    DropdownMenuItem: UiSdkDropdownMenuItem,
     openMenu: (trigger: HTMLElement) => fireEvent.click(trigger),
   },
   {

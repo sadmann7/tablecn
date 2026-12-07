@@ -9,6 +9,7 @@ import {
 import { DataTableColumnHeader as AriaDataTableColumnHeader } from "@/registry/bases/aria/components/data-table/data-table-column-header";
 import { DataTableColumnHeader as BaseDataTableColumnHeader } from "@/registry/bases/base/components/data-table/data-table-column-header";
 import { DataTableColumnHeader as RadixDataTableColumnHeader } from "@/registry/bases/radix/components/data-table/data-table-column-header";
+import { DataTableColumnHeader as UiSdkDataTableColumnHeader } from "@/registry/bases/ui-sdk/components/data-table/data-table-column-header";
 
 interface Task {
   code: string;
@@ -33,6 +34,11 @@ describe.each([
   [
     "base",
     BaseDataTableColumnHeader,
+    (trigger: HTMLElement) => fireEvent.click(trigger),
+  ],
+  [
+    "ui-sdk",
+    UiSdkDataTableColumnHeader,
     (trigger: HTMLElement) => fireEvent.click(trigger),
   ],
   [

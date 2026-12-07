@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -24,9 +24,23 @@ const FILE_DIRECTORIES: Record<string, RegExp> = {
 // Peer, icon, and shadcn-rewritten packages installed outside item dependencies.
 const IMPLICIT_PACKAGES = new Set(["cn", "lucide-react", "react", "react-dom"]);
 
+// TODO: https://linear.app/gamepad/issue/BASE-289 React Aria has no data grid yet.
+const MISSING_ITEMS: Record<string, RegExp> = { aria: /^data-grid/ };
+
 const PRIMITIVE_PACKAGES: Record<string, string> = {
   cmdk: "command",
   "react-day-picker": "calendar",
+};
+
+const BASE_PACKAGES: Record<string, string> = {
+  radix: "radix-ui",
+  base: "@base-ui/react",
+  aria: "react-aria-components",
+  "ui-sdk": "@ui-sdk/react",
+};
+
+const REPLACED_PACKAGES: Record<string, string[]> = {
+  "ui-sdk": ["cmdk", "react-day-picker"],
 };
 
 const registry = JSON.parse(
@@ -77,6 +91,33 @@ describe("registry.json", () => {
       );
 
       expect(undeclared).toEqual([]);
+    },
+  );
+
+  it.each(BASE_NAMES)("registers the same items in %s as in radix", (base) => {
+    const getNames = (name: string) =>
+      resolveBaseItems(registry, name).map((item) => item.name);
+    const expected = getNames("radix").filter(
+      (name) => !MISSING_ITEMS[base]?.test(name),
+    );
+
+    expect(getNames(base)).toEqual(expected);
+  });
+
+  it.each(BASE_NAMES)(
+    "keeps everything %s's components reach free of other bases' packages",
+    (base) => {
+      const foreign = Object.entries(BASE_PACKAGES)
+        .filter(([owner]) => owner !== base)
+        .map(([, pkg]) => pkg)
+        .concat(REPLACED_PACKAGES[base] ?? []);
+      const leaks = listReachableFiles(base).flatMap((file) =>
+        [...new Set(getImportSpecifiers(file).map(getPackageName))]
+          .filter((pkg) => foreign.includes(pkg))
+          .map((pkg) => `${file} imports ${pkg}`),
+      );
+
+      expect(leaks).toEqual([]);
     },
   );
 
@@ -167,6 +208,34 @@ function getImportSpecifiers(filePath: string) {
   return Array.from(
     source.matchAll(IMPORT_SPECIFIER),
     ([, specifier = ""]) => specifier,
+  );
+}
+
+function listReachableFiles(base: string) {
+  const tree = `src/registry/bases/${base}`;
+  const pending = ["components", "hooks"].flatMap((dir) =>
+    listFiles(`${tree}/${dir}`),
+  );
+  const seen = new Set<string>();
+
+  for (let file = pending.pop(); file; file = pending.pop()) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const specifier of getImportSpecifiers(file)) {
+      if (!specifier.startsWith(`@/registry/bases/${base}/`)) continue;
+      pending.push(resolveLocalPath(`src/${specifier.slice(2)}`));
+    }
+  }
+
+  return [...seen].sort();
+}
+
+function listFiles(dir: string): string[] {
+  return readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(
+    (entry) =>
+      entry.isDirectory()
+        ? listFiles(`${dir}/${entry.name}`)
+        : [`${dir}/${entry.name}`],
   );
 }
 

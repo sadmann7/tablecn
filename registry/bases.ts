@@ -38,6 +38,17 @@ export const BASES: RegistryItem[] = [
       logo: "<svg role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><title>Radix UI</title><path fill='currentColor' d='M11.52 24a7.68 7.68 0 0 1-7.68-7.68 7.68 7.68 0 0 1 7.68-7.68V24Zm0-24v7.68H3.84V0h7.68Zm4.8 7.68a3.84 3.84 0 1 1 0-7.68 3.84 3.84 0 0 1 0 7.68Z'/></svg>",
     },
   },
+  {
+    name: "ui-sdk",
+    type: "registry:style",
+    title: "UI SDK",
+    description:
+      "Accessible behaviors for keyboard, focus, selection and popups, with no styles of their own.",
+    dependencies: ["@ui-sdk/core", "@ui-sdk/react"],
+    meta: {
+      logo: "<svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' d='M6 4v9a6 6 0 0 0 12 0V4'/></svg>",
+    },
+  },
 ] as const;
 
 export type Base = (typeof BASES)[number];

@@ -18,11 +18,17 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableCommandFilterMenu as RadixDataTableCommandFilterMenu } from "@/registry/bases/radix/components/data-table/data-table-command-filter-menu";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { DataTableCommandFilterMenu as UiSdkDataTableCommandFilterMenu } from "@/registry/bases/ui-sdk/components/data-table/data-table-command-filter-menu";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
@@ -39,6 +45,12 @@ interface Task {
 const bases = [
   ["radix", RadixDataTable, RadixDataTableCommandFilterMenu, useRadixDataTable],
   ["base", BaseDataTable, BaseDataTableCommandFilterMenu, useBaseDataTable],
+  [
+    "ui-sdk",
+    UiSdkDataTable,
+    UiSdkDataTableCommandFilterMenu,
+    useUiSdkDataTable,
+  ],
   ["aria", AriaDataTable, AriaDataTableCommandFilterMenu, useAriaDataTable],
 ] as const;
 

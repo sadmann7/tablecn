@@ -22,11 +22,19 @@ import { getDataTableSelectColumn as getRadixSelectColumn } from "@/registry/bas
 import { DataTableSkeleton as RadixDataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
+import { DataTableSkeleton as UiSdkDataTableSkeleton } from "@/registry/bases/ui-sdk/components/data-table/data-table-skeleton";
+import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
@@ -59,6 +67,18 @@ const bases = [
     DataTableToolbar: BaseDataTableToolbar,
     useDataTable: useBaseDataTable,
     getDataTableSelectColumn: getBaseSelectColumn,
+    tableRole: "table",
+    pageSizeSelect: { role: "combobox", name: "Rows per page" },
+    filterPopoverName: "Status filter",
+    exposesMenuSeparator: false,
+  },
+  {
+    name: "ui-sdk",
+    DataTable: UiSdkDataTable,
+    DataTableSkeleton: UiSdkDataTableSkeleton,
+    DataTableToolbar: UiSdkDataTableToolbar,
+    useDataTable: useUiSdkDataTable,
+    getDataTableSelectColumn: getUiSdkSelectColumn,
     tableRole: "table",
     pageSizeSelect: { role: "combobox", name: "Rows per page" },
     filterPopoverName: "Status filter",

@@ -11,10 +11,12 @@ import { describe, expect, it, vi } from "vitest";
 import * as AriaFaceted from "@/registry/bases/aria/ui/faceted";
 import * as BaseFaceted from "@/registry/bases/base/ui/faceted";
 import * as RadixFaceted from "@/registry/bases/radix/ui/faceted";
+import * as UiSdkFaceted from "@/registry/bases/ui-sdk/ui/faceted";
 
 type FacetedModule =
   | typeof RadixFaceted
   | typeof BaseFaceted
+  | typeof UiSdkFaceted
   | typeof AriaFaceted;
 
 type ItemRole = "option" | "menuitemradio";
@@ -23,6 +25,7 @@ type ItemRole = "option" | "menuitemradio";
 describe.each([
   ["radix", RadixFaceted, "option"],
   ["base", BaseFaceted, "option"],
+  ["ui-sdk", UiSdkFaceted, "option"],
   ["aria", AriaFaceted, "menuitemradio"],
 ] as const)("Faceted (%s)", (_name, ui, itemRole) => {
   it("keeps the indicator in sync when a single value is toggled repeatedly", () => {
@@ -93,6 +96,7 @@ describe.each([
 describe.each([
   ["radix", RadixFaceted],
   ["base", BaseFaceted],
+  ["ui-sdk", UiSdkFaceted],
 ] as const)("Faceted listbox (%s)", (_name, ui) => {
   it("marks only applied options as selected", () => {
     render(<MultiSelect ui={ui} />);
@@ -260,7 +264,7 @@ function MultiSelect({
   ui,
   withInput = false,
 }: {
-  ui: typeof RadixFaceted | typeof BaseFaceted;
+  ui: typeof RadixFaceted | typeof BaseFaceted | typeof UiSdkFaceted;
   withInput?: boolean;
 }) {
   const { Faceted, FacetedContent, FacetedInput, FacetedItem, FacetedList } =

@@ -6,6 +6,7 @@ export const BASES = [
   { value: "radix", label: "Radix UI" },
   { value: "base", label: "Base UI" },
   { value: "aria", label: "React Aria" },
+  { value: "ui-sdk", label: "UI SDK" },
 ] as const;
 
 export type Base = (typeof BASES)[number]["value"];
