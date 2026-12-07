@@ -262,7 +262,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
           dir={dir}
           aria-describedby={descriptionId}
           aria-labelledby={labelId}
-          className="flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95"
+          className="flex w-max max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95"
           {...props}
         >
           <div className="flex flex-col gap-1">

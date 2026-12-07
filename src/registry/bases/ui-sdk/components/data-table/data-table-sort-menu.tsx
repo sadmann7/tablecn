@@ -260,7 +260,7 @@ function DataTableSortMenuContent<TData extends RowData>({
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
           className={cn(
-            "flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95",
+            "flex w-max max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95",
             className,
           )}
           {...props}

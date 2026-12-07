@@ -210,8 +210,13 @@ describe.each(bases)(
           fireEvent.click(screen.getByRole("button", { name: /^Due/ }));
         });
         const dialog = screen.getByRole("dialog");
-        const cell = within(dialog).getAllByRole("button", { name: /\d/ });
-        const dayButton = cell.find((button) => button.dataset.day);
+        const dayButton =
+          within(dialog)
+            .queryAllByRole("button", { name: /\d/ })
+            .find((button) => button.dataset.day) ??
+          within(dialog)
+            .queryAllByRole("gridcell")
+            .find((cell) => /\d/.test(cell.textContent ?? ""));
         if (!dayButton) throw new Error("No day cell rendered");
         act(() => {
           fireEvent.click(dayButton);

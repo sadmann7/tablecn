@@ -286,7 +286,7 @@ function DataTableCommandFilterMenuContent<TData extends RowData>({
         </PopoverTrigger>
         <PopoverContent
           dir={dir}
-          className={cn("w-full max-w-(--available-width) p-0", className)}
+          className={cn("w-max max-w-(--available-width) p-0", className)}
           {...props}
         >
           <Command loop>

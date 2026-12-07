@@ -545,7 +545,7 @@ function FacetedItemIndicator({
       {...props}
     >
       {children != null && (
-        <span className="font-mono text-xs group-data-selected/faceted-item:invisible">
+        <span className="font-mono text-xs group-data-[selected]/faceted-item:invisible">
           <span className="sr-only">, </span>
           {children}
         </span>
@@ -556,7 +556,7 @@ function FacetedItemIndicator({
         hugeicons="Tick02Icon"
         phosphor="CheckIcon"
         remixicon="RiCheckLine"
-        className="invisible group-data-selected/faceted-item:visible"
+        className="invisible group-data-[selected]/faceted-item:visible"
       />
     </span>
   );
