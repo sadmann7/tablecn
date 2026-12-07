@@ -118,6 +118,7 @@
     "tablecn/comment-style": "error",
     "tablecn/no-low-value-comments": "error",
     "tablecn/jsdoc-placement": "error",
+    "tablecn/no-cross-base-imports": "error",
     "tablecn/reset-to-initial": "error",
     "import/no-default-export": "error",
     "unicorn/filename-case": [

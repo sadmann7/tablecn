@@ -41,7 +41,7 @@ const LINKS = `## Links
 - [Source code](${GITHUB_URL})
 - [llms.txt](${SITE_URL}/llms.txt)`;
 
-export const MARKDOWN_PAGES: Record<string, MarkdownPage> = {
+export const MARKDOWN_PAGES = {
   "/": {
     title: "Data Table",
     description: SITE_DESCRIPTION,
@@ -121,11 +121,13 @@ ${LINKS}`,
 
 ${LINKS}`,
   },
-};
+} satisfies Record<string, MarkdownPage>;
+
+export type MarkdownPathname = keyof typeof MARKDOWN_PAGES;
 
 export function getMarkdownPage(pathname: string) {
-  const page = MARKDOWN_PAGES[pathname];
-  if (!page) return null;
+  if (!Object.hasOwn(MARKDOWN_PAGES, pathname)) return null;
+  const page = MARKDOWN_PAGES[pathname as MarkdownPathname];
 
   return `# ${page.title}
 
@@ -148,7 +150,7 @@ There is no page at this address on ${SITE_NAME}.
 `;
 }
 
-export function getPageMetadata(pathname: string): Metadata {
+export function getPageMetadata(pathname: MarkdownPathname): Metadata {
   const page = MARKDOWN_PAGES[pathname];
-  return { title: page?.title, description: page?.description };
+  return { title: page.title, description: page.description };
 }

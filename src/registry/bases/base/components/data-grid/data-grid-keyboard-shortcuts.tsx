@@ -57,9 +57,7 @@ function DataGridKeyboardShortcutsImpl<TData extends RowData>({
   const canPaste = enablePaste ?? !!table?.getCanPaste();
   const canAddRows = enableRowCreation ?? !!table?.getCanAddRows();
   const canDeleteRows = enableRowDeletion ?? !!table?.getCanDeleteRows();
-  const canEditCells =
-    !table ||
-    (!table.getIsReadOnly() && table.options.enableCellEditing !== false);
+  const canEditCells = !table || table.getCanEditCells();
   const dir = useDirection();
   const [open, setOpen] = React.useState(false);
   const [input, setInput] = React.useState("");

@@ -673,6 +673,20 @@ function clearSpokenPhraseLog(page: Page) {
   );
 }
 
+function readAllSpokenPhrases(page: Page) {
+  return page.evaluate(() =>
+    (window as unknown as ScreenReaderWindow).screenReader.spokenPhraseLog(),
+  );
+}
+
+function readSpokenPhrases(page: Page) {
+  return page.evaluate(async () => {
+    const { screenReader } = window as unknown as ScreenReaderWindow;
+    const phrases = await screenReader.spokenPhraseLog();
+    return phrases.filter((phrase) => /^(polite|assertive): /.test(phrase));
+  });
+}
+
 async function expectNoAxeViolations(page: Page, testInfo: TestInfo) {
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   await testInfo.attach("axe-violations", {
@@ -698,20 +712,6 @@ async function startScreenReader(page: Page) {
     await screenReader.start({ container: document.body });
     (window as unknown as ScreenReaderWindow).screenReader = screenReader;
   }, SCREEN_READER_SOURCE);
-}
-
-function readAllSpokenPhrases(page: Page) {
-  return page.evaluate(() =>
-    (window as unknown as ScreenReaderWindow).screenReader.spokenPhraseLog(),
-  );
-}
-
-function readSpokenPhrases(page: Page) {
-  return page.evaluate(async () => {
-    const { screenReader } = window as unknown as ScreenReaderWindow;
-    const phrases = await screenReader.spokenPhraseLog();
-    return phrases.filter((phrase) => /^(polite|assertive): /.test(phrase));
-  });
 }
 
 async function expectSpokenAnnouncements(page: Page, expected: string[]) {

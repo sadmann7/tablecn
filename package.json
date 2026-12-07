@@ -20,7 +20,7 @@
     "dev:docker": "pnpm db:start && pnpm dev",
     "start": "next start",
     "ollie": "pnpm install && pnpm run db:start && pnpm run db:setup",
-    "lint": "oxlint .",
+    "lint": "oxlint --deny-warnings .",
     "lint:fix": "oxlint --fix .",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
