@@ -56,6 +56,7 @@ ${INSTALL}
 ## Demos
 
 - [Data table](${SITE_URL}/): server-side pagination, sorting and filtering.
+- [Data table with TanStack Query](${SITE_URL}/data-table-query), [with a fetcher](${SITE_URL}/data-table-fetcher), [with a controlled query](${SITE_URL}/data-table-controlled) and [with Load more](${SITE_URL}/data-table-cursor): rows loaded in the browser, with loading, error and Load more states.
 - [Data grid](${SITE_URL}/data-grid): editable grid with up to 500,000 rows.
 - [Data grid multiplayer](${SITE_URL}/data-grid-multiplayer): real-time collaboration in shared rooms.
 - [Data grid rapid](${SITE_URL}/data-grid-rapid): live market data updating many times a second.
@@ -116,6 +117,51 @@ ${LINKS}`,
     description: "A self-playing launch demo of the tablecn data table.",
     intro: [
       `This page plays a scripted, self-playing walkthrough of the ${SITE_NAME} data table.`,
+    ],
+    body: `${INSTALL}
+
+${LINKS}`,
+  },
+  "/data-table-query": {
+    title: "Data Table with TanStack Query",
+    description:
+      "A data table whose rows come from TanStack Query, keyed by the table's query.",
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's query (page, sorting and filters) lives in the URL and becomes the query key, so each change fetches one page from a JSON API route.`,
+      `While a request runs the table shows a skeleton on first load and keeps the previous rows dimmed on later loads. If a request fails it shows the error with a Retry button.`,
+    ],
+    body: `${INSTALL}
+
+${LINKS}`,
+  },
+  "/data-table-fetcher": {
+    title: "Data Table with a fetcher",
+    description:
+      "A data table whose rows come from useDataTableFetch, a small fetch hook for apps without TanStack Query.",
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data table loading rows with useDataTableFetch, a small hook for apps that don't use TanStack Query. It cancels stale requests, keeps the previous rows while the next page loads, and retries on request.`,
+    ],
+    body: `${INSTALL}
+
+${LINKS}`,
+  },
+  "/data-table-controlled": {
+    title: "Data Tables with a controlled query",
+    description:
+      "Two data tables on one page, each holding its query in local state instead of the URL.",
+    intro: [
+      `This page shows two ${SITE_NAME} data tables side by side, open tasks and closed tasks. Each holds its page, sorting and filters in React state instead of the URL, so the two never share or overwrite each other's state.`,
+    ],
+    body: `${INSTALL}
+
+${LINKS}`,
+  },
+  "/data-table-cursor": {
+    title: "Data Table with Load more",
+    description:
+      "A data table that loads keyset pages with useInfiniteQuery and appends each page with a Load more row.",
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data table with cursor pagination. Rows load newest first in keyset pages through TanStack Query's useInfiniteQuery, and a Load more row at the end of the table appends the next page and moves focus to its first row.`,
     ],
     body: `${INSTALL}
 

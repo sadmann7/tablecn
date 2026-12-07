@@ -3,20 +3,20 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { DataTableExamples } from "@/app/components/data-table-examples";
+import { JsonLd } from "@/components/json-ld";
+import { PageIntro } from "@/components/page-intro";
+import { getPageMetadata } from "@/lib/markdown-pages";
 import { DataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
 
 import { TasksQueryTable } from "./components/tasks-query-table";
 
-export const metadata: Metadata = {
-  title: "Data Table with TanStack Query",
-  description:
-    "A data table whose rows come from TanStack Query, keyed by the table's query.",
-};
+export const metadata: Metadata = getPageMetadata("/data-table-query");
 
 export default function DataTableQueryPage() {
   return (
     <div className="container flex flex-col gap-4 py-4">
-      <h1 className="sr-only">Data Table with TanStack Query</h1>
+      <PageIntro pathname="/data-table-query" />
+      <JsonLd pathname="/data-table-query" />
       <DataTableExamples />
       <Suspense
         fallback={
