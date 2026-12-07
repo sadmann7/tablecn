@@ -23,6 +23,8 @@ interface DateRange {
   to?: Date;
 }
 
+const CALENDAR_INITIAL_FOCUS = '[data-slot="calendar-day"][tabindex="0"]';
+
 type DateSelection = Date[] | DateRange;
 
 interface DataTableDateFilterProps<TData extends RowData> {
@@ -166,10 +168,10 @@ function DataTableDateFilterContent<TData extends RowData>({
         dir={dir}
         className="w-auto p-0"
         align="start"
+        initialFocus={CALENDAR_INITIAL_FOCUS}
       >
         {multiple ? (
           <Calendar
-            autoFocus
             captionLayout="dropdown"
             mode="range"
             value={getCalendarRange(selectedDates)}

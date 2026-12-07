@@ -37,13 +37,13 @@ export function UiSdkDataTableDemo() {
         actionsColumn: getDataTableActionsColumn<Task>({
           actions: ({ row }) => (
             <>
-              <DropdownMenuItem onClick={() => onCopy(row.original)}>
+              <DropdownMenuItem onSelect={() => onCopy(row.original)}>
                 Copy code
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
-                onClick={() => onDelete(row.original)}
+                onSelect={() => onDelete(row.original)}
               >
                 Delete
               </DropdownMenuItem>

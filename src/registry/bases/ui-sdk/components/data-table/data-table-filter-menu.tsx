@@ -65,6 +65,7 @@ import {
 } from "@/registry/bases/ui-sdk/ui/sortable";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
+const CALENDAR_INITIAL_FOCUS = '[data-slot="calendar-day"][tabindex="0"]';
 const FILTER_SHORTCUT_KEY = "f";
 const REMOVE_FILTER_SHORTCUTS = ["backspace", "delete"];
 const BOOLEAN_OPTIONS = [
@@ -883,11 +884,11 @@ function DateFilterValue<TData extends RowData>({
         id={listboxId}
         align="start"
         className="w-auto p-0"
+        initialFocus={CALENDAR_INITIAL_FOCUS}
       >
         {filter.operator === "isBetween" ? (
           <Calendar
             aria-label={`Select ${label} date range`}
-            autoFocus
             captionLayout="dropdown"
             mode="range"
             value={
@@ -907,7 +908,6 @@ function DateFilterValue<TData extends RowData>({
         ) : (
           <Calendar
             aria-label={`Select ${label} date`}
-            autoFocus
             captionLayout="dropdown"
             mode="single"
             value={startDate ? getFilterDateValue(startDate) : null}

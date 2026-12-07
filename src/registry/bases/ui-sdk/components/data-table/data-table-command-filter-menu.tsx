@@ -69,6 +69,7 @@ import {
 } from "@/registry/bases/ui-sdk/ui/select";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
+const CALENDAR_INITIAL_FOCUS = '[data-slot="calendar-day"][tabindex="0"]';
 const FILTER_SHORTCUT_KEY = "f";
 const REMOVE_FILTER_SHORTCUTS = ["backspace", "delete"];
 
@@ -305,6 +306,15 @@ function DataTableCommandFilterMenuContent<TData extends RowData>({
               }
               onKeyDown={onInputKeyDown}
             />
+            {!selectedColumn ? (
+              <CommandEmpty className="not-data-[empty]:py-0">
+                No fields found.
+              </CommandEmpty>
+            ) : getFilterVariant(selectedColumn.columnDef.meta) === "select" ? (
+              <CommandEmpty className="not-data-[empty]:py-0">
+                No options found.
+              </CommandEmpty>
+            ) : null}
             <CommandList>
               {selectedColumn ? (
                 <FilterValueOptions
@@ -810,11 +820,11 @@ function DateFilterValue<TData extends RowData>({
         id={listboxId}
         align="start"
         className="w-auto p-0"
+        initialFocus={CALENDAR_INITIAL_FOCUS}
       >
         {filter.operator === "isBetween" ? (
           <Calendar
             aria-label={`Select ${label} date range`}
-            autoFocus
             captionLayout="dropdown"
             mode="range"
             value={
@@ -834,7 +844,6 @@ function DateFilterValue<TData extends RowData>({
         ) : (
           <Calendar
             aria-label={`Select ${label} date`}
-            autoFocus
             captionLayout="dropdown"
             mode="single"
             value={startDate ? getFilterDateValue(startDate) : null}
@@ -879,47 +888,59 @@ function FilterValueOptions<TData extends RowData>({
 
     case "select":
       return (
-        <>
-          <CommandEmpty className="not-data-[empty]:py-0">
-            No options found.
-          </CommandEmpty>
-          <CommandGroup>
-            {getColumnSelectOptions(columnMeta).map((option) => (
-              <CommandItem
-                key={option.value}
-                value={option.value}
-                keywords={[option.label]}
-                className="[&>svg:last-child]:hidden"
-                onSelect={() => onSelect(option.value)}
-              >
-                {option.icon && <option.icon />}
-                <bdi className="truncate">{option.label}</bdi>
-                {option.count !== undefined && (
-                  <span className="ms-auto font-mono text-xs">
-                    {option.count}
-                  </span>
-                )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </>
+        <CommandGroup>
+          {getColumnSelectOptions(columnMeta).map((option) => (
+            <CommandItem
+              key={option.value}
+              value={option.value}
+              keywords={[option.label]}
+              className="[&>svg:last-child]:hidden"
+              onSelect={() => onSelect(option.value)}
+            >
+              {option.icon && <option.icon />}
+              <bdi className="truncate">{option.label}</bdi>
+              {option.count !== undefined && (
+                <span className="ms-auto font-mono text-xs">
+                  {option.count}
+                </span>
+              )}
+            </CommandItem>
+          ))}
+        </CommandGroup>
       );
 
     case "date":
-      return (
-        <Calendar
-          autoFocus
-          captionLayout="dropdown"
-          mode="single"
-          onValueChange={(date) => {
-            if (typeof date === "string") onSelect(date);
-          }}
-        />
-      );
+      return <FilterValueCalendar onSelect={onSelect} />;
 
     default:
       return <TextFilterValueOption search={search} onSelect={onSelect} />;
   }
+}
+
+function FilterValueCalendar({
+  onSelect,
+}: {
+  onSelect: (value: string) => void;
+}) {
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    containerRef.current
+      ?.querySelector<HTMLElement>(CALENDAR_INITIAL_FOCUS)
+      ?.focus();
+  }, []);
+
+  return (
+    <div ref={containerRef}>
+      <Calendar
+        captionLayout="dropdown"
+        mode="single"
+        onValueChange={(date) => {
+          if (typeof date === "string") onSelect(date);
+        }}
+      />
+    </div>
+  );
 }
 
 interface TextFilterValueOptionProps {
@@ -978,22 +999,17 @@ function FilterFieldOptions<TData extends RowData>({
   onSelect,
 }: FilterFieldOptionsProps<TData>) {
   return (
-    <>
-      <CommandEmpty className="not-data-[empty]:py-0">
-        No fields found.
-      </CommandEmpty>
-      <CommandGroup>
-        {columns.map((column) => (
-          <CommandItem
-            key={column.id}
-            value={column.id}
-            onSelect={() => onSelect(column)}
-          >
-            <ColumnLabel column={column} />
-          </CommandItem>
-        ))}
-      </CommandGroup>
-    </>
+    <CommandGroup>
+      {columns.map((column) => (
+        <CommandItem
+          key={column.id}
+          value={column.id}
+          onSelect={() => onSelect(column)}
+        >
+          <ColumnLabel column={column} />
+        </CommandItem>
+      ))}
+    </CommandGroup>
   );
 }
 

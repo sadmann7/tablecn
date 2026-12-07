@@ -3,6 +3,13 @@
 import { contains } from "@base-ui/utils/shadowDom";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { type Column, type RowData, Subscribe } from "@tanstack/react-table";
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from "@ui-sdk/react/slider";
 import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
@@ -25,10 +32,10 @@ import {
   PopoverTrigger,
 } from "@/registry/bases/ui-sdk/ui/popover";
 import { Separator } from "@/registry/bases/ui-sdk/ui/separator";
-import { Slider } from "@/registry/bases/ui-sdk/ui/slider";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
 const INVALID_RING_DELAY_MS = 500;
+const RANGE_THUMBS = ["Minimum", "Maximum"];
 
 type RangeValue = [number, number];
 
@@ -295,7 +302,22 @@ function DataTableSliderFilterContent<TData extends RowData>({
             step={step}
             value={range}
             onValueChange={onSliderValueChange}
-          />
+            className="w-full"
+          >
+            <SliderControl className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50">
+              <SliderTrack className="relative h-1 w-full grow overflow-hidden rounded-full bg-muted select-none">
+                <SliderIndicator className="h-full bg-primary select-none" />
+              </SliderTrack>
+              {RANGE_THUMBS.map((label, index) => (
+                <SliderThumb
+                  key={label}
+                  index={index}
+                  aria-label={label}
+                  className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3"
+                />
+              ))}
+            </SliderControl>
+          </Slider>
         </div>
         <Button
           aria-label={`Clear ${title} filter`}

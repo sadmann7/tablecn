@@ -148,7 +148,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
             <DropdownMenuCheckboxItem
               className="[&_svg]:text-muted-foreground"
               checked={sortDirection === "asc"}
-              onClick={() => onSortDirectionChange("asc")}
+              onCheckedChange={() => onSortDirectionChange("asc")}
             >
               <IconPlaceholder
                 lucide="ChevronUp"
@@ -162,7 +162,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
             <DropdownMenuCheckboxItem
               className="[&_svg]:text-muted-foreground"
               checked={sortDirection === "desc"}
-              onClick={() => onSortDirectionChange("desc")}
+              onCheckedChange={() => onSortDirectionChange("desc")}
             >
               <IconPlaceholder
                 lucide="ChevronDown"
@@ -179,7 +179,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
           <DropdownMenuCheckboxItem
             className="[&_svg]:text-muted-foreground"
             checked={!isVisible}
-            onClick={() => column.toggleVisibility(false)}
+            onCheckedChange={() => column.toggleVisibility(false)}
           >
             <IconPlaceholder
               lucide="EyeOff"

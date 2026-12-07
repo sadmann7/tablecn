@@ -281,6 +281,20 @@ describe.each([
     expect(to?.getAttribute("max")).toBe("6");
   });
 
+  it("gives each end of the range its own thumb", async () => {
+    renderHarness(columns, "server");
+    fireEvent.click(screen.getByRole("button", { name: /^Hours/ }));
+
+    const thumbs = await screen.findAllByRole("slider", { hidden: true });
+    expect(
+      thumbs.map(
+        (thumb) =>
+          thumb.getAttribute("aria-valuenow") ??
+          (thumb as HTMLInputElement).value,
+      ),
+    ).toEqual(["1", "24"]);
+  });
+
   it("renders a number input in server mode without meta.min and meta.max", () => {
     renderHarness(columnsWithoutRange, "server");
 
