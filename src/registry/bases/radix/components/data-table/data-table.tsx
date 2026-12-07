@@ -2,6 +2,7 @@
 
 import { ownerDocument } from "@base-ui/utils/owner";
 import { activeElement, contains } from "@base-ui/utils/shadowDom";
+import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import {
   type Cell,
   type Column,
@@ -70,6 +71,21 @@ export function DataTable<TData extends RowData>({
   const status = table.options.status ?? "idle";
   const loadMore = table.options.loadMore;
   const headerRowCount = table.getHeaderGroups().length;
+  const frameRef = React.useRef<HTMLDivElement>(null);
+
+  useIsoLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      frame.style.setProperty(
+        "--data-table-frame-width",
+        `${entry.contentRect.width}px`,
+      );
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
 
   function onTableKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const nativeEvent = event.nativeEvent;
@@ -104,6 +120,7 @@ export function DataTable<TData extends RowData>({
     >
       {children}
       <div
+        ref={frameRef}
         className={cn(
           "relative isolate rounded-md border",
           stickyHeader
@@ -422,7 +439,7 @@ function DataTableLoadMoreRow<TData extends RowData>({
             colSpan={table.getVisibleLeafColumns().length || 1}
             className="h-14 text-center"
           >
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 whitespace-normal">
+            <div className="sticky start-2 flex max-w-[calc(var(--data-table-frame-width)-1rem)] flex-wrap items-center justify-center gap-x-3 gap-y-2 whitespace-normal">
               {loadMore.status === "error" ? (
                 <span role="alert">
                   {getStatusErrorMessage(loadMore.error) ??
@@ -481,7 +498,7 @@ function DataTableErrorRow<TData extends RowData>({
             colSpan={table.getVisibleLeafColumns().length || 1}
             className="py-2 text-center"
           >
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 whitespace-normal">
+            <div className="sticky start-2 flex max-w-[calc(var(--data-table-frame-width)-1rem)] flex-wrap items-center justify-center gap-x-3 gap-y-2 whitespace-normal">
               <span role="alert">
                 {getStatusErrorMessage(table.options.error) ??
                   "Failed to refresh results."}
@@ -521,7 +538,7 @@ function DataTableMessageBody<TData extends RowData>({
               colSpan={table.getVisibleLeafColumns().length || 1}
               className="h-24 text-center"
             >
-              <div className="flex flex-col items-center justify-center gap-2 whitespace-normal">
+              <div className="sticky start-2 flex max-w-[calc(var(--data-table-frame-width)-1rem)] flex-col items-center justify-center gap-2 whitespace-normal">
                 {children}
               </div>
             </TableCell>
