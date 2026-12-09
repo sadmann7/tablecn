@@ -333,7 +333,9 @@ function useFetchedTable(
   });
 }
 
-async function typeTitle(getTable: () => { setColumnFilters: Function }) {
+async function typeTitle(
+  getTable: () => ReturnType<typeof useFetchedTable>["table"],
+) {
   for (let index = 1; index <= TYPED_TEXT.length; index++) {
     act(() => {
       getTable().setColumnFilters([
