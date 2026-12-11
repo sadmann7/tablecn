@@ -23,7 +23,6 @@ import {
 
 import { useBasesDataTable } from "../hooks/use-bases-data-table";
 import { getBasesDataTableColumns } from "../lib/data-table-columns";
-import { basesTasksTableConfig } from "../lib/table";
 
 export function UiSdkDataTableDemo() {
   const { filterMode, dir, data, copy, onCopy, onDelete } = useBasesDataTable();
@@ -62,11 +61,11 @@ export function UiSdkDataTableDemo() {
   );
 
   const { table } = useDataTable({
-    mode: "client",
     data,
     columns,
-    config: basesTasksTableConfig,
+    enableGlobalFilter: true,
     initialState: {
+      sorting: [{ id: "createdAt", desc: true }],
       columnPinning: { start: ["select"], end: ["actions"] },
     },
     getRowId: (row) => row.id,

@@ -1,8 +1,6 @@
+import type { InferDataTableQuery } from "@/lib/data-table-config";
+
 import { type Task } from "@/db/schema";
-import {
-  type InferDataTableQuery,
-  serializeDataTableQuery,
-} from "@/lib/data-table-config";
 
 import { tasksTableConfig } from "./validations";
 
@@ -19,7 +17,7 @@ export async function fetchTasks(
   query: InferDataTableQuery<typeof tasksTableConfig>,
   { signal }: FetchTasksContext,
 ): Promise<TasksPage> {
-  const search = serializeDataTableQuery(tasksTableConfig, query);
+  const search = tasksTableConfig.serialize(query);
   const response = await fetch(`/api/tasks${search}`, { signal });
   if (!response.ok) {
     throw new Error(`The tasks request failed with ${response.status}.`);

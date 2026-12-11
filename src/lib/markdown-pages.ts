@@ -32,7 +32,7 @@ npx shadcn@latest add "@diceui/data-table"
 npx shadcn@latest add "@diceui/data-grid"
 \`\`\`
 
-The data table keeps its state in the URL with [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework.`;
+To keep a table's query in the URL, \`useDataTableUrlState\` uses [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework. Tables without it don't need nuqs.`;
 
 const LINKS = `## Links
 
@@ -132,16 +132,16 @@ ${LINKS}`,
     ],
     body: `## Usage
 
-A state hook owns the query, the data source fetches with its debounced \`fetchQuery\`, and \`useDataTableView\` turns the state and the rows into a table:
+A state hook owns the query, the data source fetches with its debounced \`query\`, and \`useDataTable\` turns the state and the rows into a table:
 
 \`\`\`tsx
-const state = useDataTableUrlState({ config: tasksTableConfig });
+const state = useDataTableUrlState(tasksTableConfig);
 const tasks = useQuery({
-  queryKey: ["tasks", state.fetchQuery],
-  queryFn: ({ signal }) => fetchTasks(state.fetchQuery, { signal }),
+  queryKey: ["tasks", state.query],
+  queryFn: ({ signal }) => fetchTasks(state.query, { signal }),
   retry: 1,
 });
-const { table } = useDataTableView({
+const { table } = useDataTable({
   state,
   columns,
   data: tasks.data?.rows,
@@ -152,10 +152,11 @@ const { table } = useDataTableView({
 });
 \`\`\`
 
+- \`fetchTasks\` builds its request with \`tasksTableConfig.serialize(query)\`, and the route reads it back with \`tasksTableConfig.parse(searchParams)\`.
 - Pass \`data\` as \`undefined\` until rows arrive, not \`[]\`: \`[]\` means an empty result. The table keeps the last rows itself while a new query loads or fails.
 - Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
-- \`useDataTableState\` keeps the query in React state instead of the URL, for apps without nuqs. Pass \`mode: "client"\` to either state hook to filter, sort and page \`data\` in memory.
+- \`useDataTableState\` keeps the query in React state instead of the URL, for apps without nuqs. A table that filters, sorts and pages \`data\` in memory leaves out \`state\`.
 
 ${INSTALL}
 

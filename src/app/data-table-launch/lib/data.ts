@@ -153,7 +153,6 @@ export function queryLaunchTasks({
   return {
     rows: rows.slice(start, start + pagination.pageSize),
     rowCount: rows.length,
-    pageCount: Math.max(1, Math.ceil(rows.length / pagination.pageSize)),
   };
 }
 

@@ -25,6 +25,7 @@ export const tasksApiColumns = columnHelper.columns([
     header: ({ column }) => <DataTableColumnHeader column={column} />,
     meta: { label: "Task" },
     enableHiding: false,
+    enableSorting: false,
   }),
   columnHelper.accessor("title", {
     header: ({ column }) => <DataTableColumnHeader column={column} />,

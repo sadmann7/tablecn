@@ -1,4 +1,5 @@
 import {
+  type ColumnDef,
   type ColumnFiltersState,
   functionalUpdate,
   type PaginationState,
@@ -9,11 +10,6 @@ import {
   type Updater,
   useTable,
 } from "@tanstack/react-table";
-import {
-  debounce,
-  type Options as QueryStateOptions,
-  useQueryStates,
-} from "nuqs";
 import * as React from "react";
 
 import type {
@@ -25,13 +21,10 @@ import type {
 
 import {
   applyColumnConfig,
-  createConfigFromInputKey,
-  type DataTableConfig,
-  type DataTableConfigInput,
-  getConfigInputKey,
-  getDefaultDataTableQuery,
-  getIsDataTableConfig,
-  getUnmatchedConfigIds,
+  applyLocalColumnRules,
+  type AnyDataTableConfig,
+  getColumnRuleWarnings,
+  getLocalFilterVariants,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
 import {
@@ -39,82 +32,39 @@ import {
   dataTableFeatures,
 } from "@/lib/data-table-features";
 import {
-  getColumnFilters,
   getColumnFiltersKey,
   normalizeColumnFilters,
-  sortColumnFiltersByIds,
 } from "@/lib/data-table-parsers";
-import { asFilterItems, getActiveFilters } from "@/lib/data-table-utils";
+import {
+  type DataTableMode,
+  type DataTableQueryRules,
+  type DataTableState,
+  type DataTableStore,
+  getConfigRules,
+  getDataTableStore,
+  useDataTableStateFromStore,
+  useLocalDataTableStore,
+} from "@/lib/data-table-state";
+import {
+  asFilterItems,
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  getActiveFilters,
+  normalizeColumnFilter,
+} from "@/lib/data-table-utils";
 
-const URL_UPDATE_DEBOUNCE_MS = 300;
+const QUERY_DEBOUNCE_MS = 300;
+const DEFAULT_PAGE_SIZE = 10;
 const EMPTY_ROWS: readonly never[] = [];
-const storeKey = Symbol("dataTableStore");
-
-type DataTableMode = "server" | "client";
-
-type DataTableConfigLike = Omit<DataTableConfig, "parse"> & {
-  parse(search: never): DataTableQuery;
-};
-
-interface QueryUpdateOptions {
-  resetsPage?: boolean;
-  isTyped?: boolean;
-  isClearing?: boolean;
-}
-
-interface DataTableStore {
-  config: Omit<DataTableConfig, "parse">;
-  mode: DataTableMode;
-  query: DataTableQuery;
-  setQuery: (
-    patch: Partial<DataTableQuery>,
-    options?: QueryUpdateOptions,
-  ) => void;
-}
-
-type DataTableState<
-  TQuery extends DataTableQuery = DataTableQuery,
-  TMode extends DataTableMode = "server",
-> = {
-  readonly mode: TMode;
-  readonly isDebouncing: boolean;
-  setQuery(update: Partial<TQuery>): void;
-  readonly [storeKey]: DataTableStore;
-} & (TMode extends "server"
-  ? {
-      readonly fetchQuery: TQuery;
-    }
-  : unknown);
-
-interface DataTableStateOptions<
-  TConfig extends DataTableConfigLike,
-  TMode extends DataTableMode,
-> {
-  config: TConfig;
-  mode?: TMode;
-  debounceMs?: number;
-}
-
-type UseDataTableUrlStateOptions<
-  TConfig extends DataTableConfigLike,
-  TMode extends DataTableMode = "server",
-> = DataTableStateOptions<TConfig, TMode> &
-  Pick<
-    QueryStateOptions,
-    "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
-  >;
-
-interface UseDataTableStateOptions<
-  TConfig extends DataTableConfigLike,
-  TMode extends DataTableMode = "server",
-> extends DataTableStateOptions<TConfig, TMode> {
-  defaultQuery?: Partial<InferDataTableQuery<TConfig>>;
-}
 
 interface DataTableAsyncProps {
   isFetching?: boolean;
   error?: unknown;
   onRetry?: () => void;
+}
+
+interface UseDataTableStateOptions<TConfig extends AnyDataTableConfig> {
+  defaultQuery?: Partial<InferDataTableQuery<TConfig>>;
+  debounceMs?: number;
 }
 
 type InitialTableState = Partial<TableState<DataTableFeatures>>;
@@ -135,6 +85,7 @@ type ManagedTableOption =
   | "onGlobalFilterChange"
   | "onJoinOperatorChange"
   | "pageCount"
+  | "rowCount"
   | "features"
   | "initialState"
   | "enableGlobalFilter"
@@ -147,185 +98,116 @@ type ManagedTableOption =
   | "error"
   | "onRetry";
 
-type TablePassthroughProps<TData extends RowData> = Omit<
-  TableOptions<DataTableFeatures, TData>,
-  ManagedTableOption | "rowCount"
-> &
-  DataTableAsyncProps & {
-    initialState?: Omit<InitialTableState, QueryStateKey>;
-  };
-
-type UseDataTableViewProps<
-  TData extends RowData,
-  TQuery extends DataTableQuery = DataTableQuery,
-  TMode extends DataTableMode = "server",
-> = TablePassthroughProps<TData> & {
-  state: DataTableState<TQuery, TMode>;
-  data: readonly TData[] | undefined;
-} & (TMode extends "server"
-    ? {
-        rowCount?: number;
-      }
-    : { rowCount?: never });
-
-type UseDataTableProps<TData extends RowData> = Omit<
+type DataTableBaseProps<TData extends RowData> = Omit<
   TableOptions<DataTableFeatures, TData>,
   ManagedTableOption
 > &
-  DataTableAsyncProps &
-  Pick<
-    QueryStateOptions,
-    "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
-  > & {
+  DataTableAsyncProps & {
     data: readonly TData[] | undefined;
-    debounceMs?: number;
-    config?: DataTableConfigInput;
-    initialState?: Omit<InitialTableState, QueryStateKey>;
-    state?: never;
-  } & (
-    | {
-        mode?: "server";
-        pageCount: number;
-      }
-    | {
-        mode: "client";
-        pageCount?: never;
-      }
+  };
+
+interface LocalStateProps {
+  state?: undefined;
+  rowCount?: never;
+  enableGlobalFilter?: boolean;
+  pageSizeOptions?: readonly number[];
+  initialState?: InitialTableState;
+}
+
+interface QueryStateProps {
+  enableGlobalFilter?: never;
+  pageSizeOptions?: never;
+  initialState?: Omit<InitialTableState, QueryStateKey>;
+}
+
+type UseDataTableProps<TData extends RowData> = DataTableBaseProps<TData> &
+  (
+    | LocalStateProps
+    | (QueryStateProps & {
+        state: DataTableState<DataTableQuery, "server">;
+        rowCount?: number;
+      })
+    | (QueryStateProps & {
+        state: DataTableState<DataTableQuery, "client">;
+        rowCount?: never;
+      })
+    | (QueryStateProps & {
+        state: DataTableState<DataTableQuery, DataTableMode>;
+        rowCount?: number;
+      })
   );
-
-function useDataTableUrlState<
-  TConfig extends DataTableConfigLike,
-  TMode extends DataTableMode = "server",
->({
-  config,
-  mode = "server" as TMode,
-  debounceMs = URL_UPDATE_DEBOUNCE_MS,
-  history = "replace",
-  scroll = false,
-  shallow = true,
-  clearOnDefault,
-  startTransition,
-}: UseDataTableUrlStateOptions<TConfig, TMode>): DataTableState<
-  InferDataTableQuery<TConfig>,
-  TMode
-> {
-  const store = useUrlStore({
-    config,
-    mode,
-    urlOptions: {
-      history,
-      scroll,
-      shallow: mode === "server" ? shallow : true,
-      clearOnDefault,
-      startTransition,
-    },
-    urlDebounceMs: debounceMs,
-  });
-  return useStateFromStore(store, debounceMs);
-}
-
-function useDataTableState<
-  TConfig extends DataTableConfigLike,
-  TMode extends DataTableMode = "server",
->({
-  config,
-  mode = "server" as TMode,
-  debounceMs = URL_UPDATE_DEBOUNCE_MS,
-  defaultQuery,
-}: UseDataTableStateOptions<TConfig, TMode>): DataTableState<
-  InferDataTableQuery<TConfig>,
-  TMode
-> {
-  const [query, setLocalQuery] = React.useState<DataTableQuery>(() => {
-    const initialQuery: DataTableQuery = {
-      ...getDefaultDataTableQuery(config),
-      ...defaultQuery,
-    };
-    return {
-      ...initialQuery,
-      filters: normalizeColumnFilters(
-        initialQuery.filters,
-        config.filterVariants,
-      ),
-    };
-  });
-
-  const { filterVariants } = config;
-  const setQuery = React.useCallback<DataTableStore["setQuery"]>(
-    (patch, options = {}) => {
-      const filters = patch.filters
-        ? normalizeColumnFilters(patch.filters, filterVariants)
-        : undefined;
-      setLocalQuery((previous) =>
-        mergeQuery(previous, filters ? { ...patch, filters } : patch, options),
-      );
-    },
-    [filterVariants],
-  );
-  return useStateFromStore({ config, mode, query, setQuery }, debounceMs);
-}
-
-function useDataTableView<
-  TData extends RowData,
-  TQuery extends DataTableQuery = DataTableQuery,
-  TMode extends DataTableMode = "server",
->({ state, rowCount, ...props }: UseDataTableViewProps<TData, TQuery, TMode>) {
-  const store = state[storeKey];
-  return useDataTableCore({
-    ...props,
-    store,
-    rowCount,
-    pageCount: undefined,
-    builtConfig: store.config,
-    hasInlineColumns: false,
-  });
-}
 
 function useDataTable<TData extends RowData>({
-  config: configProp,
+  state,
+  rowCount,
+  initialState,
+  enableGlobalFilter = false,
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   columns,
-  mode = "server",
-  pageCount,
-  history = "replace",
-  debounceMs = URL_UPDATE_DEBOUNCE_MS,
-  clearOnDefault,
-  scroll = false,
-  shallow = true,
-  startTransition,
   ...props
 }: UseDataTableProps<TData>) {
-  const isServer = mode === "server";
-  const builtConfig = getIsDataTableConfig(configProp) ? configProp : undefined;
-  const configInputKey = builtConfig
-    ? ""
-    : getConfigInputKey(columns, configProp);
-  const config = React.useMemo(
-    () => builtConfig ?? createConfigFromInputKey(configInputKey),
-    [builtConfig, configInputKey],
-  );
-
-  const store = useUrlStore({
-    config,
-    mode,
-    urlOptions: {
-      history,
-      scroll,
-      shallow: isServer ? shallow : true,
-      clearOnDefault,
-      startTransition,
-    },
-    urlDebounceMs: isServer && !shallow ? debounceMs : undefined,
+  const localRules = useLocalRules({
+    columns,
+    initialState,
+    enableGlobalFilter,
+    pageSizeOptions,
   });
+  const localStore = useLocalDataTableStore(localRules, "client");
+  const store = state ? getDataTableStore(state) : localStore;
 
   return useDataTableCore({
     ...props,
     columns,
     store,
-    pageCount,
-    builtConfig,
-    hasInlineColumns:
-      configProp !== undefined && !builtConfig && "columns" in configProp,
+    rowCount: store.mode === "server" ? rowCount : undefined,
+    initialState: omitQueryState(initialState),
   });
+}
+
+function useDataTableState<TConfig extends AnyDataTableConfig>(
+  config: TConfig,
+  {
+    defaultQuery,
+    debounceMs = QUERY_DEBOUNCE_MS,
+  }: UseDataTableStateOptions<TConfig> = {},
+): DataTableState<InferDataTableQuery<TConfig>, "server"> {
+  const store = useLocalDataTableStore(
+    getConfigRules(config),
+    "server",
+    defaultQuery,
+  );
+  return useDataTableStateFromStore(store, debounceMs);
+}
+
+interface LocalRulesOptions<TData extends RowData> {
+  columns: readonly ColumnDef<DataTableFeatures, TData>[];
+  initialState: InitialTableState | undefined;
+  enableGlobalFilter: boolean;
+  pageSizeOptions: readonly number[];
+}
+
+function useLocalRules<TData extends RowData>({
+  columns,
+  initialState,
+  enableGlobalFilter,
+  pageSizeOptions,
+}: LocalRulesOptions<TData>): DataTableQueryRules {
+  const filterVariantsKey = JSON.stringify(getLocalFilterVariants(columns));
+  const pageSizeOptionsKey = JSON.stringify(pageSizeOptions);
+  const [defaultQuery] = React.useState(() =>
+    getLocalDefaultQuery(initialState, JSON.parse(filterVariantsKey)),
+  );
+
+  return React.useMemo(
+    () => ({
+      columns: undefined,
+      filterVariants: JSON.parse(filterVariantsKey),
+      enableGlobalFilter,
+      pageSizeOptions: JSON.parse(pageSizeOptionsKey),
+      defaultQuery,
+    }),
+    [filterVariantsKey, enableGlobalFilter, pageSizeOptionsKey, defaultQuery],
+  );
 }
 
 interface FiltersDraft {
@@ -339,9 +221,7 @@ interface DataTableCoreProps<TData extends RowData> extends Omit<
 > {
   store: DataTableStore;
   data: readonly TData[] | undefined;
-  pageCount: number | undefined;
-  builtConfig: Omit<DataTableConfig, "parse"> | undefined;
-  hasInlineColumns: boolean;
+  rowCount: number | undefined;
   isFetching?: boolean;
   error?: unknown;
   onRetry?: () => void;
@@ -353,66 +233,58 @@ function useDataTableCore<TData extends RowData>({
   columns,
   data,
   rowCount,
-  pageCount,
-  builtConfig,
-  hasInlineColumns,
   isFetching = false,
   error,
   onRetry,
   initialState,
   ...props
 }: DataTableCoreProps<TData>) {
-  const { config, query, setQuery } = store;
+  const { rules, query, setQuery } = store;
   const isServer = store.mode === "server";
-  const { enableGlobalFilter, pageSizeOptions, filterVariants } = config;
+  const { enableGlobalFilter, pageSizeOptions, filterVariants } = rules;
 
   const [initialTableState] = React.useState<InitialTableState>(() => ({
     ...initialState,
-    sorting: config.defaultSorting,
-    pagination: { pageIndex: 0, pageSize: config.defaultPageSize },
-    joinOperator: config.defaultJoinOperator,
+    sorting: rules.defaultQuery.sorting,
+    pagination: { pageIndex: 0, pageSize: rules.defaultQuery.perPage },
+    joinOperator: rules.defaultQuery.joinOperator,
   }));
 
+  const configColumns = rules.columns;
   const tableColumns = React.useMemo(
     () =>
-      builtConfig
-        ? columns.map((column) =>
-            applyColumnConfig(column, builtConfig.columns),
-          )
-        : columns,
-    [columns, builtConfig],
+      configColumns
+        ? columns.map((column) => applyColumnConfig(column, configColumns))
+        : columns.map(applyLocalColumnRules),
+    [columns, configColumns],
   );
 
+  const warnedKeysRef = React.useRef(new Set<string>());
   React.useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    if (hasInlineColumns) {
-      console.warn(
-        "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs.",
-      );
+    for (const { key, message } of getColumnRuleWarnings(
+      columns,
+      configColumns,
+    )) {
+      if (warnedKeysRef.current.has(key)) continue;
+      warnedKeysRef.current.add(key);
+      console.warn(message);
     }
-    if (!builtConfig) return;
-    const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns);
-    if (unmatchedIds.length === 0) return;
-    console.warn(
-      `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`,
-    );
-  }, [hasInlineColumns, builtConfig, columns]);
+  }, [columns, configColumns]);
 
   const shown = useShownRows(data, rowCount);
   const status = getDataTableStatus({
     hasData: data !== undefined,
     hasShownRows: shown.hasRows,
-    isFetching,
+    isFetching: isFetching || store.isPending,
     error,
   });
 
   const { sorting, joinOperator, perPage } = query;
-  const knownPageCount = isServer
-    ? (pageCount ??
-      (shown.rowCount !== undefined
-        ? Math.ceil(shown.rowCount / perPage)
-        : undefined))
-    : undefined;
+  const knownPageCount =
+    isServer && shown.rowCount !== undefined
+      ? Math.ceil(shown.rowCount / perPage)
+      : undefined;
   const lastPage =
     status === "idle" && knownPageCount !== undefined && knownPageCount >= 0
       ? Math.max(knownPageCount, 1)
@@ -518,7 +390,7 @@ function useDataTableCore<TData extends RowData>({
       pageSizeOptions,
       initialState: initialTableState,
       pageCount: isServer
-        ? (pageCount ?? getUnknownTotalPageCount(shown, page, perPage, status))
+        ? getUnknownTotalPageCount(shown, page, perPage, status)
         : undefined,
       rowCount: shown.rowCount,
       status,
@@ -545,163 +417,6 @@ function useDataTableCore<TData extends RowData>({
   );
 
   return { table };
-}
-
-interface UrlStoreOptions {
-  config: Omit<DataTableConfig, "parse">;
-  mode: DataTableMode;
-  urlOptions: Pick<
-    QueryStateOptions,
-    "history" | "scroll" | "shallow" | "clearOnDefault" | "startTransition"
-  >;
-  urlDebounceMs: number | undefined;
-}
-
-function useUrlStore({
-  config,
-  mode,
-  urlOptions,
-  urlDebounceMs,
-}: UrlStoreOptions): DataTableStore {
-  const queryStateOptions = { ...urlOptions, urlKeys: config.urlKeys };
-  const [{ page, perPage, sort, joinOperator, search }, setQueryState] =
-    useQueryStates(config.stateParsers, queryStateOptions);
-  const [filterParams, setFilterParams] = useQueryStates(
-    config.filterParsers,
-    queryStateOptions,
-  );
-
-  const filterableIds = React.useMemo(
-    () => Object.keys(config.filterVariants),
-    [config.filterVariants],
-  );
-  const { urlKeys } = config;
-
-  const locationSearch = React.useSyncExternalStore(
-    subscribeToHistory,
-    getLocationSearch,
-    getServerLocationSearch,
-  );
-
-  const filterOrderKey = React.useMemo(() => {
-    const idsByUrlKey = new Map(filterableIds.map((id) => [urlKeys[id], id]));
-    const urlKeyOrder = new Set(new URLSearchParams(locationSearch).keys());
-    return JSON.stringify(
-      [...urlKeyOrder].flatMap((key) => idsByUrlKey.get(key) ?? []),
-    );
-  }, [filterableIds, urlKeys, locationSearch]);
-
-  const urlFilters = React.useMemo(
-    () =>
-      sortColumnFiltersByIds(
-        getColumnFilters(filterableIds, filterParams),
-        JSON.parse(filterOrderKey),
-      ),
-    [filterableIds, filterParams, filterOrderKey],
-  );
-
-  const query = useStableQuery({
-    page,
-    perPage,
-    sorting: sort,
-    filters: urlFilters,
-    joinOperator,
-    globalFilter: config.enableGlobalFilter ? search : "",
-  });
-
-  const setQuery = React.useCallback<DataTableStore["setQuery"]>(
-    (patch, options = {}) => {
-      const updateOptions =
-        options.isTyped && urlDebounceMs !== undefined && !options.isClearing
-          ? { limitUrlUpdates: debounce(urlDebounceMs) }
-          : undefined;
-
-      if (patch.filters) {
-        const params: Record<string, ColumnFilterItem[] | null> = {};
-        for (const filter of patch.filters) {
-          params[filter.id] = [...(params[filter.id] ?? []), filter];
-        }
-        for (const id of filterableIds) params[id] ??= null;
-        void setFilterParams(params, updateOptions);
-      }
-
-      void setQueryState(
-        {
-          sort: patch.sorting,
-          joinOperator: patch.joinOperator,
-          search: patch.globalFilter,
-          page: options.resetsPage ? null : patch.page,
-          perPage: patch.perPage,
-        },
-        updateOptions,
-      );
-    },
-    [filterableIds, setFilterParams, setQueryState, urlDebounceMs],
-  );
-
-  return { config, mode, query, setQuery };
-}
-
-function useStateFromStore<
-  TQuery extends DataTableQuery,
-  TMode extends DataTableMode,
->(store: DataTableStore, debounceMs: number): DataTableState<TQuery, TMode> {
-  const [settledQuery, setSettledQuery] = React.useState(store.query);
-  const [isOutsideChange, setIsOutsideChange] = React.useState(false);
-  const isDebouncing =
-    !isOutsideChange &&
-    settledQuery !== store.query &&
-    getIsTypedChange(settledQuery, store.query);
-
-  if (!isDebouncing && settledQuery !== store.query) {
-    setSettledQuery(store.query);
-    setIsOutsideChange(false);
-  }
-
-  React.useEffect(() => {
-    if (!isDebouncing) return;
-    const timer = setTimeout(() => setSettledQuery(store.query), debounceMs);
-    return () => clearTimeout(timer);
-  }, [isDebouncing, store.query, debounceMs]);
-
-  const { config, mode, query, setQuery: setStoreQuery } = store;
-  const fetchQuery = isDebouncing ? settledQuery : query;
-
-  const setQuery = React.useCallback(
-    (update: Partial<TQuery>) => {
-      setIsOutsideChange(true);
-      setStoreQuery(update, {
-        resetsPage:
-          update.page === undefined &&
-          (update.filters !== undefined ||
-            update.sorting !== undefined ||
-            update.joinOperator !== undefined ||
-            update.globalFilter !== undefined ||
-            update.perPage !== undefined),
-      });
-    },
-    [setStoreQuery],
-  );
-
-  const state = React.useMemo(
-    () => ({
-      mode,
-      isDebouncing,
-      fetchQuery,
-      setQuery,
-      [storeKey]: {
-        config,
-        mode,
-        query,
-        setQuery(patch, options) {
-          setIsOutsideChange(false);
-          setStoreQuery(patch, options);
-        },
-      } satisfies DataTableStore,
-    }),
-    [config, mode, query, isDebouncing, fetchQuery, setQuery, setStoreQuery],
-  );
-  return state as unknown as DataTableState<TQuery, TMode>;
 }
 
 interface ShownRows<TData> {
@@ -774,76 +489,40 @@ function getUnknownTotalPageCount<TData>(
   return status === "idle" && shown.rows.length < perPage ? page : -1;
 }
 
-function getIsTypedChange(previous: DataTableQuery, next: DataTableQuery) {
-  if (
-    next.perPage !== previous.perPage ||
-    next.joinOperator !== previous.joinOperator ||
-    (next.page !== previous.page && next.page !== 1) ||
-    JSON.stringify(next.sorting) !== JSON.stringify(previous.sorting) ||
-    getIsClearingChange(previous, next)
-  ) {
-    return false;
-  }
-  return (
-    next.globalFilter !== previous.globalFilter ||
-    getColumnFiltersKey(next.filters) !== getColumnFiltersKey(previous.filters)
-  );
-}
-
-function getIsClearingChange(previous: DataTableQuery, next: DataTableQuery) {
-  return (
-    next.filters.length < previous.filters.length ||
-    (next.globalFilter === "" && previous.globalFilter !== "")
-  );
-}
-
-function mergeQuery(
-  query: DataTableQuery,
-  patch: Partial<DataTableQuery>,
-  { resetsPage }: QueryUpdateOptions,
+function getLocalDefaultQuery(
+  initialState: InitialTableState | undefined,
+  filterVariants: DataTableQueryRules["filterVariants"],
 ): DataTableQuery {
-  const next = {
-    ...query,
-    ...Object.fromEntries(
-      Object.entries(patch).filter(([, value]) => value !== undefined),
-    ),
-    page: resetsPage ? 1 : (patch.page ?? query.page),
-    perPage: patch.perPage ?? query.perPage,
+  const pagination = initialState?.pagination;
+  const globalFilter = initialState?.globalFilter;
+  const filters = (initialState?.columnFilters ?? []).flatMap((filter) => {
+    const variant = filterVariants[filter.id];
+    return variant ? [normalizeColumnFilter(filter, variant)] : [];
+  });
+
+  return {
+    page: (pagination?.pageIndex ?? 0) + 1,
+    perPage: pagination?.pageSize ?? DEFAULT_PAGE_SIZE,
+    sorting: initialState?.sorting ?? [],
+    filters: normalizeColumnFilters(filters, filterVariants),
+    joinOperator: initialState?.joinOperator ?? "and",
+    globalFilter: typeof globalFilter === "string" ? globalFilter : "",
   };
-  return JSON.stringify(next) === JSON.stringify(query) ? query : next;
 }
 
-function useStableQuery({
-  page,
-  perPage,
-  joinOperator,
-  globalFilter,
-  ...query
-}: DataTableQuery): DataTableQuery {
-  const sorting = useStableValue(query.sorting);
-  const filters = useStableValue(query.filters);
-  return React.useMemo(
-    () => ({ page, perPage, sorting, filters, joinOperator, globalFilter }),
-    [page, perPage, sorting, filters, joinOperator, globalFilter],
-  );
-}
-
-function useStableValue<TValue>(value: TValue): TValue {
-  const key = JSON.stringify(value);
-  return React.useMemo(() => JSON.parse(key), [key]);
-}
-
-function subscribeToHistory(onChange: () => void) {
-  window.addEventListener("popstate", onChange);
-  return () => window.removeEventListener("popstate", onChange);
-}
-
-function getLocationSearch() {
-  return window.location.search;
-}
-
-function getServerLocationSearch() {
-  return "";
+function omitQueryState(
+  initialState: InitialTableState | undefined,
+): Omit<InitialTableState, QueryStateKey> | undefined {
+  if (!initialState) return undefined;
+  const {
+    columnFilters: _columnFilters,
+    globalFilter: _globalFilter,
+    sorting: _sorting,
+    pagination: _pagination,
+    joinOperator: _joinOperator,
+    ...rest
+  } = initialState;
+  return rest;
 }
 
 function getFilterColumnOrder(filters: ColumnFilterItem[]) {
@@ -888,8 +567,4 @@ export {
   type UseDataTableProps,
   useDataTableState,
   type UseDataTableStateOptions,
-  useDataTableUrlState,
-  type UseDataTableUrlStateOptions,
-  useDataTableView,
-  type UseDataTableViewProps,
 };

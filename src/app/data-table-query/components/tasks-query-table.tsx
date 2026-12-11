@@ -5,24 +5,22 @@ import { useQuery } from "@tanstack/react-query";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
-import {
-  useDataTableUrlState,
-  useDataTableView,
-} from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 import { tasksApiColumns } from "../../components/tasks-api-columns";
 import { fetchTasks } from "../../lib/fetch-tasks";
 import { tasksTableConfig } from "../../lib/validations";
 
 export function TasksQueryTable() {
-  const state = useDataTableUrlState({ config: tasksTableConfig });
+  const state = useDataTableUrlState(tasksTableConfig);
   const tasks = useQuery({
-    queryKey: ["tasks", state.fetchQuery],
-    queryFn: ({ signal }) => fetchTasks(state.fetchQuery, { signal }),
+    queryKey: ["tasks", state.query],
+    queryFn: ({ signal }) => fetchTasks(state.query, { signal }),
     retry: 1,
   });
 
-  const { table } = useDataTableView({
+  const { table } = useDataTable({
     state,
     columns: tasksApiColumns,
     data: tasks.data?.rows,

@@ -59,8 +59,7 @@ export async function getTasks(
     };
   });
 
-  const pageCount = Math.ceil(total / input.perPage);
-  return { data, pageCount, rowCount: total };
+  return { data, rowCount: total };
 }
 
 export async function getRecentTasks() {
