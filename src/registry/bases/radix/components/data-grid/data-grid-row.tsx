@@ -31,6 +31,7 @@ import {
   getColumnBorderVisibility,
   getFocusedCellPosition,
   getIsDataColumn,
+  getIsInGridPopup,
   getRowCellSelectionKey,
   getRowHeightValue,
   getWindowedColumns,
@@ -352,29 +353,34 @@ function DataGridUtilityCellImpl<TData extends RowData>({
 }: DataGridUtilityCellProps<TData>) {
   // Utility renderers read row state, like selection, through the stable `cell`.
   "use no memo";
-  const onFocus = React.useCallback(() => {
-    const { table, row, column } = cell;
-    const ranges = table.atoms.cellSelection.get();
-    const focusedCell = getFocusedCellPosition(ranges);
-    if (focusedCell?.rowId === row.id && focusedCell.columnId === column.id) {
-      return;
-    }
+  const onFocus = React.useCallback(
+    (event: React.FocusEvent<HTMLDivElement>) => {
+      if (getIsInGridPopup(event.target, event.currentTarget)) return;
 
-    if (table.getHasRowSelection()) {
-      table.setCellSelection([
-        ...ranges.slice(0, -1),
-        {
-          anchorRowId: row.id,
-          anchorColumnId: column.id,
-          focusRowId: row.id,
-          focusColumnId: column.id,
-        },
-      ]);
-      return;
-    }
+      const { table, row, column } = cell;
+      const ranges = table.atoms.cellSelection.get();
+      const focusedCell = getFocusedCellPosition(ranges);
+      if (focusedCell?.rowId === row.id && focusedCell.columnId === column.id) {
+        return;
+      }
 
-    table.setFocusedCell(row.id, column.id);
-  }, [cell]);
+      if (table.getHasRowSelection()) {
+        table.setCellSelection([
+          ...ranges.slice(0, -1),
+          {
+            anchorRowId: row.id,
+            anchorColumnId: column.id,
+            focusRowId: row.id,
+            focusColumnId: column.id,
+          },
+        ]);
+        return;
+      }
+
+      table.setFocusedCell(row.id, column.id);
+    },
+    [cell],
+  );
 
   return (
     <div
