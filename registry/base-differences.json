@@ -192,7 +192,7 @@
     "ui/badge.tsx": "bc7947e9b551",
     "ui/button-group.tsx": "ui-sdk-only",
     "ui/button.tsx": "f9b375a0ba0f",
-    "ui/calendar.tsx": "d762e5f82aa3",
+    "ui/calendar.tsx": "210268db1d1e",
     "ui/card.tsx": "ui-sdk-only",
     "ui/checkbox.tsx": "7841a8935493",
     "ui/command.tsx": "db5fe0523dd6",

@@ -44,7 +44,7 @@ function Calendar({
                 "z-10 size-(--cell-size) p-0 select-none data-disabled:opacity-50",
               )}
             >
-              <ChevronLeftIcon className="size-4" />
+              <ChevronLeftIcon className="size-4 rtl:rotate-180" />
             </CalendarPrimitive.CalendarPrevious>
             <CalendarPrimitive.CalendarNext
               className={cn(
@@ -52,7 +52,7 @@ function Calendar({
                 "z-10 size-(--cell-size) p-0 select-none data-disabled:opacity-50",
               )}
             >
-              <ChevronRightIcon className="size-4" />
+              <ChevronRightIcon className="size-4 rtl:rotate-180" />
             </CalendarPrimitive.CalendarNext>
           </div>
           {Array.from({ length: months }, (_, offset) => (
