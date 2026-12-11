@@ -41,6 +41,38 @@ describe("useDataTable", () => {
     ]);
   });
 
+  it("keeps the state query in config order when only the filter order changes", async () => {
+    const { result } = renderHookWithUrl("?status=todo&title=bug", () => {
+      const state = useDataTableUrlState(config, { debounceMs: 10 });
+      const { table } = useDataTable<Task>({
+        state,
+        data,
+        columns,
+        rowCount: 100,
+      });
+      return { state, table };
+    });
+    const query = result.current.state.query;
+
+    expect(query.filters.map((filter) => filter.id)).toEqual([
+      "title",
+      "status",
+    ]);
+
+    act(() =>
+      result.current.table.setColumnFilters([
+        { id: "title", value: "bug" },
+        { id: "status", value: ["todo"] },
+      ]),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+
+    expect(
+      result.current.table.state.columnFilters.map((filter) => filter.id),
+    ).toEqual(["title", "status"]);
+    expect(result.current.state.query).toBe(query);
+  });
+
   it("writes new filters to the URL in the order they were added", async () => {
     const { result, getLastSearch } = renderDataTable("");
 

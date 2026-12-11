@@ -13,6 +13,7 @@ import {
 import {
   getColumnFiltersKey,
   normalizeColumnFilters,
+  sortColumnFiltersByIds,
 } from "@/lib/data-table-parsers";
 
 const storeKey = Symbol("dataTableStore");
@@ -120,6 +121,14 @@ export function useDataTableStateFromStore<
 
   const { rules, mode, query, setQuery: setStoreQuery, isPending } = store;
   const debouncedQuery = isDebouncing ? settledQuery : query;
+  // Filter order follows the URL for the toolbar, but a reorder alone must not change the fetch key.
+  const publicQuery = useStableQuery({
+    ...debouncedQuery,
+    filters: sortColumnFiltersByIds(
+      debouncedQuery.filters,
+      Object.keys(rules.filterVariants),
+    ),
+  });
 
   const setQuery = React.useCallback(
     (update: Partial<TQuery>) => {
@@ -139,7 +148,7 @@ export function useDataTableStateFromStore<
 
   const state = React.useMemo(
     () => ({
-      query: debouncedQuery,
+      query: publicQuery,
       setQuery,
       [storeKey]: {
         rules,
@@ -152,7 +161,7 @@ export function useDataTableStateFromStore<
         },
       } satisfies DataTableStore,
     }),
-    [rules, mode, query, isPending, debouncedQuery, setQuery, setStoreQuery],
+    [rules, mode, query, isPending, publicQuery, setQuery, setStoreQuery],
   );
   return state as unknown as DataTableState<TQuery, TMode>;
 }
