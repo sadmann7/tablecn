@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 
+import { Suspense } from "react";
+
+import { TasksTableSkeleton } from "@/app/components/tasks-table-skeleton";
 import { JsonLd } from "@/components/json-ld";
 import { PageIntro } from "@/components/page-intro";
 import { getPageMetadata } from "@/lib/markdown-pages";
@@ -13,7 +16,9 @@ export default function DataTableQueryPage() {
     <div className="container flex flex-col gap-4 py-4">
       <PageIntro pathname="/data-table-query" />
       <JsonLd pathname="/data-table-query" />
-      <TasksQueryTable />
+      <Suspense fallback={<TasksTableSkeleton />}>
+        <TasksQueryTable />
+      </Suspense>
     </div>
   );
 }
