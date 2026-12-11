@@ -40,10 +40,7 @@ async function TasksTableWrapper(props: PageProps<"/">) {
   const tasksPromise =
     dataMode === "client"
       ? getRecentTasks().then((data) => ({ data, rowCount: data.length }))
-      : getTasks(tasksTableConfig.parse(searchParams)).catch(() => ({
-          data: [],
-          rowCount: 0,
-        }));
+      : getTasks(tasksTableConfig.parse(searchParams));
 
   const promises = Promise.all([
     tasksPromise,
