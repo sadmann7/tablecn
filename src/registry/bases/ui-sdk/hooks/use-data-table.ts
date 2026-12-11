@@ -78,12 +78,10 @@ type DataTableState<
 > = {
   readonly mode: TMode;
   readonly isDebouncing: boolean;
-  /** Changes the query from outside the table, without waiting for the debounce, and keeps its identity across renders. */
   setQuery(update: Partial<TQuery>): void;
   readonly [storeKey]: DataTableStore;
 } & (TMode extends "server"
   ? {
-      /** The query to fetch with: typed filters and search arrive after the debounce, everything else at once. */
       readonly fetchQuery: TQuery;
     }
   : unknown);
@@ -92,11 +90,8 @@ interface DataTableStateOptions<
   TConfig extends DataTableConfigLike,
   TMode extends DataTableMode,
 > {
-  /** The table config from `createDataTableConfig`, or a hand-written one. */
   config: TConfig;
-  /** `"server"` fetches or receives rows per query; `"client"` filters, sorts and pages `data` in memory. */
   mode?: TMode;
-  /** How long typed filters and search wait before `fetchQuery` changes. */
   debounceMs?: number;
 }
 
@@ -113,16 +108,12 @@ interface UseDataTableStateOptions<
   TConfig extends DataTableConfigLike,
   TMode extends DataTableMode = "server",
 > extends DataTableStateOptions<TConfig, TMode> {
-  /** The query the table starts with, merged over the config's defaults. */
   defaultQuery?: Partial<InferDataTableQuery<TConfig>>;
 }
 
 interface DataTableAsyncProps {
-  /** True while a request for the current query is in flight or waiting, such as paused offline. */
   isFetching?: boolean;
-  /** The last request's error, shown above the kept rows with Retry. */
   error?: unknown;
-  /** Called by the Retry button. */
   onRetry?: () => void;
 }
 
@@ -169,13 +160,10 @@ type UseDataTableViewProps<
   TQuery extends DataTableQuery = DataTableQuery,
   TMode extends DataTableMode = "server",
 > = TablePassthroughProps<TData> & {
-  /** The state from `useDataTableUrlState` or `useDataTableState`. */
   state: DataTableState<TQuery, TMode>;
-  /** The rows for the current query, or `undefined` while none have loaded. */
   data: readonly TData[] | undefined;
 } & (TMode extends "server"
     ? {
-        /** The total row count across pages, when the server reports one. */
         rowCount?: number;
       }
     : { rowCount?: never });
@@ -205,7 +193,6 @@ type UseDataTableProps<TData extends RowData> = Omit<
       }
   );
 
-/** Keeps the table's query in the URL through nuqs. */
 function useDataTableUrlState<
   TConfig extends DataTableConfigLike,
   TMode extends DataTableMode = "server",
@@ -237,7 +224,6 @@ function useDataTableUrlState<
   return useStateFromStore(store, debounceMs);
 }
 
-/** Keeps the table's query in React state, for apps that don't put it in the URL. */
 function useDataTableState<
   TConfig extends DataTableConfigLike,
   TMode extends DataTableMode = "server",
@@ -279,7 +265,6 @@ function useDataTableState<
   return useStateFromStore({ config, mode, query, setQuery }, debounceMs);
 }
 
-/** Builds the table from a state hook's state and the rows for its query. */
 function useDataTableView<
   TData extends RowData,
   TQuery extends DataTableQuery = DataTableQuery,

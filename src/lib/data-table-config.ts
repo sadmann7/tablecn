@@ -188,7 +188,6 @@ export function createDataTableConfig<
   });
 }
 
-/** Returns the query a table starts with when the URL or state is empty. */
 export function getDefaultDataTableQuery<TConfig extends DataTableQueryConfig>(
   config: TConfig,
 ): InferDataTableQuery<TConfig> {
@@ -203,7 +202,6 @@ export function getDefaultDataTableQuery<TConfig extends DataTableQueryConfig>(
   return query as InferDataTableQuery<TConfig>;
 }
 
-/** Serializes a query to a search string such as `?page=2&sort=…`, the inverse of `config.parse`. */
 export function serializeDataTableQuery<TConfig extends DataTableQueryConfig>(
   config: TConfig,
   query: Partial<InferDataTableQuery<TConfig>>,
