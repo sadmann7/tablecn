@@ -7,6 +7,7 @@ import { ownerDocument } from "@base-ui/utils/owner";
 import { platform } from "@base-ui/utils/platform";
 import { activeElement, contains, getTarget } from "@base-ui/utils/shadowDom";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
+import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { cn } from "cn";
 import * as React from "react";
@@ -1605,16 +1606,29 @@ function CellEditorPopover<TData extends RowData>({
   className,
   ...props
 }: CellEditorPopoverProps<TData>) {
-  const onEditorOpenChange = React.useCallback(
-    (nextOpen: boolean) => {
-      if (onOpenChange) {
-        onOpenChange(nextOpen);
-      } else {
-        setCellEditing(cell, nextOpen, readOnly);
+  const onEditorOpenChange = useStableCallback((nextOpen: boolean) => {
+    if (onOpenChange) {
+      onOpenChange(nextOpen);
+    } else {
+      setCellEditing(cell, nextOpen, readOnly);
+    }
+  });
+
+  useIsoLayoutEffect(() => {
+    if (!open || !overlap) return;
+    const grid = containerRef.current?.closest('[role="grid"]');
+    if (!grid) return;
+
+    const { scrollTop } = grid;
+    const onScroll = (event: Event) => {
+      if (event.target === grid && grid.scrollTop !== scrollTop) {
+        onEditorOpenChange(false);
       }
-    },
-    [cell, readOnly, onOpenChange],
-  );
+    };
+
+    grid.addEventListener("scroll", onScroll, true);
+    return () => grid.removeEventListener("scroll", onScroll, true);
+  }, [open, overlap, containerRef, onEditorOpenChange]);
 
   const { onPointerDownOutside, onCloseAutoFocus } =
     useCellEditorDismiss(containerRef);
@@ -1870,7 +1884,7 @@ function useCellEditorDismiss(
           activeElement(ownerDocument(container)),
         )
       ) {
-        container?.focus();
+        container?.focus({ preventScroll: true });
       }
     },
     [containerRef],

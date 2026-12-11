@@ -2,7 +2,7 @@
   "base": {
     "components/data-grid/data-grid-actions-column.tsx": "65e56396154c",
     "components/data-grid/data-grid-cell-preview.tsx": "identical",
-    "components/data-grid/data-grid-cell-variants.tsx": "05893d874635",
+    "components/data-grid/data-grid-cell-variants.tsx": "be08595fffe5",
     "components/data-grid/data-grid-cell.tsx": "identical",
     "components/data-grid/data-grid-column-header.tsx": "37846d66badd",
     "components/data-grid/data-grid-context-menu.tsx": "0cf865b178e2",
@@ -152,7 +152,7 @@
   "ui-sdk": {
     "components/data-grid/data-grid-actions-column.tsx": "63bab2afb6dc",
     "components/data-grid/data-grid-cell-preview.tsx": "identical",
-    "components/data-grid/data-grid-cell-variants.tsx": "7d1d14c6282f",
+    "components/data-grid/data-grid-cell-variants.tsx": "49db2469ba40",
     "components/data-grid/data-grid-cell.tsx": "identical",
     "components/data-grid/data-grid-column-header.tsx": "8b6fdde590f0",
     "components/data-grid/data-grid-context-menu.tsx": "e24d751f2b3c",
