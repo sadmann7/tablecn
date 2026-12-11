@@ -1,15 +1,8 @@
 import { type ColumnDef, type RowData } from "@tanstack/react-table";
-import {
-  createLoader,
-  createParser,
-  type LoaderInput,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringEnum,
-} from "nuqs/server";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type {
+  ColumnFilterItem,
   ColumnSortItem,
   DataTableColumnConfig,
   DataTableColumnConfigs,
@@ -21,9 +14,10 @@ import type {
 } from "@/lib/data-table-types";
 
 import {
-  getColumnFilterParser,
+  type DataTableCodec,
+  getColumnFilterCodec,
   getColumnFilters,
-  getSortingStateParser,
+  getSortingCodec,
 } from "@/lib/data-table-parsers";
 import {
   DEFAULT_PAGE_SIZE_OPTIONS,
@@ -42,6 +36,8 @@ const DATA_TABLE_KEYS = [
   "search",
 ] as const;
 
+const configKey = Symbol("dataTableConfig");
+
 type DataTableKey = (typeof DATA_TABLE_KEYS)[number];
 
 type KnownColumnConfigs<TColumns> = {
@@ -56,9 +52,11 @@ type ConfigQuery<TColumns extends DataTableColumnConfigs> = DataTableQuery<
   SortableColumnId<TColumns>
 >;
 
-type ColumnFilterParser<TColumnId extends string> = ReturnType<
-  typeof getColumnFilterParser<TColumnId>
->;
+export type DataTableSearchInput =
+  | URLSearchParams
+  | URL
+  | string
+  | Record<string, string | readonly string[] | undefined>;
 
 export interface DataTableConfigOptions<
   TColumns extends DataTableColumnConfigs,
@@ -72,27 +70,41 @@ export interface DataTableConfigOptions<
   enableGlobalFilter?: boolean;
 }
 
+export interface DataTableStateCodecs {
+  page: DataTableCodec<number>;
+  perPage: DataTableCodec<number>;
+  sort: DataTableCodec<ColumnSortItem[]>;
+  joinOperator: DataTableCodec<JoinOperator>;
+  search: DataTableCodec<string>;
+}
+
+export interface DataTableConfigInternals {
+  columns: DataTableColumnConfigs;
+  filterVariants: Record<string, FilterVariant>;
+  sortableIds: readonly string[];
+  urlKeys: Record<string, string>;
+  defaultQuery: DataTableQuery;
+  pageSizeOptions: readonly number[];
+  enableGlobalFilter: boolean;
+  stateCodecs: DataTableStateCodecs;
+  filterCodecs: Record<string, DataTableCodec<ColumnFilterItem>>;
+}
+
 export interface DataTableConfig<
   TColumns extends DataTableColumnConfigs = DataTableColumnConfigs,
 > {
   readonly id: string | undefined;
-  readonly columns: TColumns;
-  readonly defaultSorting: ColumnSortItem<SortableColumnId<TColumns>>[];
-  readonly defaultPageSize: number;
-  readonly pageSizeOptions: readonly number[];
-  readonly defaultJoinOperator: JoinOperator;
-  readonly enableGlobalFilter: boolean;
-  readonly filterVariants: Record<FilterableColumnId<TColumns>, FilterVariant>;
-  readonly stateParsers: ReturnType<typeof getStateParsers>;
-  readonly filterParsers: Record<string, ColumnFilterParser<string>>;
-  readonly urlKeys: Record<DataTableKey | FilterableColumnId<TColumns>, string>;
-  parse(search: LoaderInput): ConfigQuery<TColumns>;
+  readonly defaultQuery: ConfigQuery<TColumns>;
+  parse(search: DataTableSearchInput): ConfigQuery<TColumns>;
+  serialize(query: Partial<ConfigQuery<TColumns>>): string;
+  readonly [configKey]: DataTableConfigInternals;
 }
 
-export type DataTableConfigInput = Omit<
-  DataTableConfigOptions<DataTableColumnConfigs>,
-  "columns"
->;
+export interface AnyDataTableConfig {
+  readonly id: string | undefined;
+  parse(search: DataTableSearchInput): DataTableQuery;
+  readonly [configKey]: DataTableConfigInternals;
+}
 
 export type InferDataTableQuery<
   TConfig extends { parse: (search: never) => unknown },
@@ -107,7 +119,7 @@ export function createDataTableConfig<
   defaultPageSize = DEFAULT_PAGE_SIZE,
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   defaultJoinOperator = "and",
-  enableGlobalFilter = true,
+  enableGlobalFilter = false,
 }: DataTableConfigOptions<TColumns>): DataTableConfig<TColumns> {
   if (id === "") {
     throw new Error("Data table id must not be empty.");
@@ -123,59 +135,137 @@ export function createDataTableConfig<
   }
 
   const sortableIds = getSortableIds<TColumns>(columns);
-  const stateParsers = getStateParsers({
-    sortableIds,
-    defaultSorting,
-    defaultPageSize,
-    pageSizeOptions,
-    defaultJoinOperator,
-  });
-  const filterParsers: Record<string, ColumnFilterParser<string>> = fromKeys(
+  const sortableColumnIds: readonly string[] = sortableIds;
+  const maxPageSize = Math.max(defaultPageSize, ...pageSizeOptions);
+  const stateCodecs: DataTableStateCodecs = {
+    page: getIntegerCodec(1),
+    perPage: getIntegerCodec(1, maxPageSize),
+    sort: getSortingCodec(sortableColumnIds),
+    joinOperator: getOneOfCodec(JOIN_OPERATORS),
+    search: { parse: String, serialize: String, eq: Object.is },
+  };
+  const filterCodecs = fromKeys(
     filterableIds,
-    (columnId) =>
-      getColumnFilterParser<string>(columnId, filterVariants[columnId]),
+    (columnId): DataTableCodec<ColumnFilterItem> =>
+      getColumnFilterCodec<string>(columnId, filterVariants[columnId]),
   );
 
   const prefix = id === undefined ? "" : `${id}.`;
-  const urlKeys = fromKeys(
+  const urlKeys: Record<string, string> = fromKeys(
     [...DATA_TABLE_KEYS, ...filterableIds],
     (key) => `${prefix}${key}`,
   );
 
-  const load = createLoader({ ...stateParsers, ...filterParsers }, { urlKeys });
+  const defaultQuery: ConfigQuery<TColumns> = Object.freeze({
+    page: 1,
+    perPage: defaultPageSize,
+    sorting: defaultSorting,
+    filters: [],
+    joinOperator: defaultJoinOperator,
+    globalFilter: "",
+  });
+  const defaults = {
+    page: defaultQuery.page,
+    perPage: defaultQuery.perPage,
+    sort: defaultQuery.sorting,
+    joinOperator: defaultQuery.joinOperator,
+    search: defaultQuery.globalFilter,
+  };
 
   return Object.freeze({
     id,
-    columns,
-    defaultSorting,
-    defaultPageSize,
-    pageSizeOptions,
-    defaultJoinOperator,
-    enableGlobalFilter,
-    filterVariants,
-    stateParsers,
-    filterParsers,
-    urlKeys,
-    parse(search: LoaderInput) {
-      const values = load(search);
+    defaultQuery,
+    parse(search: DataTableSearchInput): ConfigQuery<TColumns> {
+      const read = getSearchReader(search);
+      function readValue<TValue>(key: DataTableKey, fallback: TValue) {
+        const raw = read(urlKeys[key])[0];
+        const codec = stateCodecs[key] as unknown as DataTableCodec<TValue>;
+        return raw === undefined
+          ? fallback
+          : (safeParse(codec, raw) ?? fallback);
+      }
+
+      const filterValues = fromKeys(filterableIds, (columnId) =>
+        read(urlKeys[columnId]).flatMap(
+          (raw) => safeParse(filterCodecs[columnId], raw) ?? [],
+        ),
+      );
+
       return {
-        page: values.page,
-        perPage: values.perPage,
-        sorting: values.sort.flatMap(({ id, desc }) =>
+        page: readValue("page", defaults.page),
+        perPage: readValue("perPage", defaults.perPage),
+        sorting: readValue("sort", defaults.sort).flatMap(({ id, desc }) =>
           getIsOneOf(sortableIds, id) ? [{ id, desc }] : [],
         ),
-        filters: getColumnFilters(filterableIds, values),
-        joinOperator: values.joinOperator,
-        globalFilter: enableGlobalFilter ? values.search : "",
+        filters: getColumnFilters(filterableIds, filterValues),
+        joinOperator: readValue("joinOperator", defaults.joinOperator),
+        globalFilter: enableGlobalFilter
+          ? readValue("search", defaults.search)
+          : "",
       };
+    },
+    serialize(query: Partial<ConfigQuery<TColumns>>): string {
+      const params: string[] = [];
+      function write<TValue>(
+        key: string,
+        codec: DataTableCodec<TValue>,
+        value: TValue | undefined,
+        fallback?: TValue,
+      ) {
+        if (value === undefined) return;
+        if (fallback !== undefined && codec.eq(value, fallback)) return;
+        params.push(
+          `${encodeQueryPart(urlKeys[key] ?? key)}=${encodeQueryPart(codec.serialize(value))}`,
+        );
+      }
+
+      write("page", stateCodecs.page, query.page, defaults.page);
+      write("perPage", stateCodecs.perPage, query.perPage, defaults.perPage);
+      write("sort", stateCodecs.sort, query.sorting, defaults.sort);
+      write(
+        "joinOperator",
+        stateCodecs.joinOperator,
+        query.joinOperator,
+        defaults.joinOperator,
+      );
+      if (enableGlobalFilter) {
+        write(
+          "search",
+          stateCodecs.search,
+          query.globalFilter,
+          defaults.search,
+        );
+      }
+      for (const columnId of filterableIds) {
+        for (const filter of query.filters ?? []) {
+          if (filter.id !== columnId) continue;
+          write(columnId, filterCodecs[columnId], {
+            ...filter,
+            variant: filterVariants[columnId],
+          });
+        }
+      }
+
+      return params.length > 0 ? `?${params.join("&")}` : "";
+    },
+    [configKey]: {
+      columns,
+      filterVariants,
+      sortableIds,
+      urlKeys,
+      defaultQuery,
+      pageSizeOptions,
+      enableGlobalFilter,
+      stateCodecs,
+      filterCodecs,
     },
   });
 }
 
-export function getIsDataTableConfig(
-  config: DataTableConfigInput | undefined,
-): config is DataTableConfigInput & Omit<DataTableConfig, "parse"> {
-  return config !== undefined && "stateParsers" in config;
+export function getDataTableConfigInternals(
+  config: AnyDataTableConfig,
+): DataTableConfigInternals {
+  return config[configKey];
 }
 
 export function applyColumnConfig<TData extends RowData>(
@@ -207,31 +297,79 @@ export function applyColumnConfig<TData extends RowData>(
   };
 }
 
-export function getColumnConfigs<TData extends RowData>(
+export function applyLocalColumnRules<TData extends RowData>(
+  column: ColumnDef<DataTableFeatures, TData>,
+): ColumnDef<DataTableFeatures, TData> {
+  if (getIsGroupColumn(column)) {
+    return { ...column, columns: column.columns.map(applyLocalColumnRules) };
+  }
+  return { ...column, enableColumnFilter: getIsLocalFilterColumn(column) };
+}
+
+export function getLocalFilterVariants<TData extends RowData>(
   columns: readonly ColumnDef<DataTableFeatures, TData>[],
 ) {
-  const configs: DataTableColumnConfigs = {};
+  const variants: Record<string, FilterVariant> = {};
 
   for (const column of getLeafColumns(columns)) {
     const columnId = getColumnId(column);
-    if (!columnId) continue;
-    configs[columnId] = getColumnConfig(column);
+    if (columnId === undefined || !getIsLocalFilterColumn(column)) continue;
+    variants[columnId] = getFilterVariant(column.meta);
   }
 
-  return configs;
+  return variants;
 }
 
-export function getConfigInputKey<TData extends RowData>(
+export function getColumnRuleWarnings<TData extends RowData>(
   columns: readonly ColumnDef<DataTableFeatures, TData>[],
-  input: DataTableConfigInput = {},
+  configColumns: DataTableColumnConfigs | undefined,
 ) {
-  return JSON.stringify({ ...input, columns: getColumnConfigs(columns) });
-}
+  const warnings: { key: string; message: string }[] = [];
 
-export function createConfigFromInputKey(key: string) {
-  const options: DataTableConfigOptions<DataTableColumnConfigs> =
-    JSON.parse(key);
-  return createDataTableConfig(options);
+  if (configColumns) {
+    const unmatchedIds = getUnmatchedConfigIds(configColumns, columns);
+    if (unmatchedIds.length > 0) {
+      warnings.push({
+        key: `unmatched:${unmatchedIds.join(",")}`,
+        message: `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`,
+      });
+    }
+  }
+
+  for (const column of getLeafColumns(columns)) {
+    const columnId = getColumnId(column);
+    if (columnId === undefined) continue;
+    const variant = column.meta?.variant;
+
+    if (!configColumns) {
+      if (column.enableColumnFilter === true && variant === undefined) {
+        warnings.push({
+          key: `no-variant:${columnId}`,
+          message: `useDataTable: "${columnId}" sets enableColumnFilter without meta.variant, so it filters as text. Set meta.variant instead.`,
+        });
+      }
+      continue;
+    }
+
+    if (variant !== undefined) {
+      warnings.push({
+        key: `variant:${columnId}`,
+        message: `useDataTable: "${columnId}" sets meta.variant, but the config decides filters. Move variant: "${variant}" to the config's columns.`,
+      });
+    }
+    if (
+      !Object.hasOwn(configColumns, columnId) &&
+      getHasAccessor(column) &&
+      column.enableSorting !== false
+    ) {
+      warnings.push({
+        key: `unlisted:${columnId}`,
+        message: `useDataTable: "${columnId}" isn't in the config, so it can't be sorted or filtered. Add ${columnId}: {} to the config's columns, or set enableSorting: false on the column.`,
+      });
+    }
+  }
+
+  return warnings;
 }
 
 export function getUnmatchedConfigIds<TData extends RowData>(
@@ -278,44 +416,6 @@ function fromKeys<TKey extends string, TValue>(
   >;
 }
 
-interface StateParsersOptions {
-  sortableIds: string[];
-  defaultSorting: ColumnSortItem[];
-  defaultPageSize: number;
-  pageSizeOptions: readonly number[];
-  defaultJoinOperator: JoinOperator;
-}
-
-function getStateParsers({
-  sortableIds,
-  defaultSorting,
-  defaultPageSize,
-  pageSizeOptions,
-  defaultJoinOperator,
-}: StateParsersOptions) {
-  const maxPageSize = Math.max(defaultPageSize, ...pageSizeOptions);
-
-  return {
-    page: getIntegerParser(1).withDefault(1),
-    perPage: getIntegerParser(1, maxPageSize).withDefault(defaultPageSize),
-    sort: getSortingStateParser(sortableIds).withDefault(defaultSorting),
-    joinOperator: parseAsStringEnum([...JOIN_OPERATORS]).withDefault(
-      defaultJoinOperator,
-    ),
-    search: parseAsString.withDefault(""),
-  } satisfies Record<DataTableKey, unknown>;
-}
-
-function getIntegerParser(min: number, max = Number.POSITIVE_INFINITY) {
-  return createParser({
-    parse: (value) => {
-      const number = parseAsInteger.parse(value);
-      return number !== null && number >= min && number <= max ? number : null;
-    },
-    serialize: String,
-  });
-}
-
 function getIsDataTableKey(key: string): key is DataTableKey {
   return getIsOneOf(DATA_TABLE_KEYS, key);
 }
@@ -335,14 +435,17 @@ function getLeafColumns<TData extends RowData>(
   );
 }
 
-function getColumnConfig<TData extends RowData>(
+function getIsLocalFilterColumn<TData extends RowData>(
   column: ColumnDef<DataTableFeatures, TData>,
-): DataTableColumnConfig {
-  const hasAccessor = "accessorKey" in column || "accessorFn" in column;
-  const enableSorting = hasAccessor && column.enableSorting !== false;
-  if (!column.enableColumnFilter) return { enableSorting };
+) {
+  if (column.enableColumnFilter !== undefined) return column.enableColumnFilter;
+  return column.meta?.variant !== undefined;
+}
 
-  return { enableSorting, variant: getFilterVariant(column.meta) };
+function getHasAccessor<TData extends RowData>(
+  column: ColumnDef<DataTableFeatures, TData>,
+) {
+  return "accessorKey" in column || "accessorFn" in column;
 }
 
 function getIsGroupColumn<TData extends RowData>(
@@ -351,4 +454,62 @@ function getIsGroupColumn<TData extends RowData>(
   columns: ColumnDef<DataTableFeatures, TData>[];
 } {
   return "columns" in column && Array.isArray(column.columns);
+}
+
+function getSearchReader(search: DataTableSearchInput) {
+  if (typeof search === "string" || search instanceof URLSearchParams) {
+    const params = new URLSearchParams(search);
+    return (key: string | undefined) =>
+      key === undefined ? [] : params.getAll(key);
+  }
+  if (search instanceof URL) {
+    return (key: string | undefined) =>
+      key === undefined ? [] : search.searchParams.getAll(key);
+  }
+  return (key: string | undefined): readonly string[] => {
+    const value = key === undefined ? undefined : search[key];
+    if (value === undefined) return [];
+    return typeof value === "string" ? [value] : value;
+  };
+}
+
+function safeParse<TValue>(codec: DataTableCodec<TValue>, raw: string) {
+  try {
+    return codec.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function getIntegerCodec(
+  min: number,
+  max = Number.POSITIVE_INFINITY,
+): DataTableCodec<number> {
+  return {
+    parse: (value) => {
+      const number = Number.parseInt(value, 10);
+      return !Number.isNaN(number) && number >= min && number <= max
+        ? number
+        : null;
+    },
+    serialize: String,
+    eq: Object.is,
+  };
+}
+
+function getOneOfCodec<TValue extends string>(
+  values: readonly TValue[],
+): DataTableCodec<TValue> {
+  return {
+    parse: (value) => (getIsOneOf(values, value) ? value : null),
+    serialize: String,
+    eq: Object.is,
+  };
+}
+
+function encodeQueryPart(value: string) {
+  return encodeURIComponent(value).replace(
+    /%(?:2C|3A|2F|40|5B|5D)/gi,
+    (match) => decodeURIComponent(match),
+  );
 }

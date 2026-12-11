@@ -519,6 +519,12 @@ export function getResultStatusText<TData extends RowData>(
   return `${pluralize(rowCount, "result")}, page ${page}`;
 }
 
+export function getDataTableErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === "string" && error) return error;
+  return "The rows couldn't be loaded.";
+}
+
 export function getColumnPinningStyle<TData extends RowData>(
   column: Column<DataTableFeatures, TData>,
   isPinned = column.getIsPinned(),

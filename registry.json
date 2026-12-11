@@ -23,7 +23,7 @@
         "label",
         "skeleton"
       ],
-      "dependencies": ["@tanstack/react-table", "nuqs", "zod"],
+      "dependencies": ["@tanstack/react-table"],
       "files": [
         {
           "path": "src/registry/bases/radix/components/data-table/data-table.tsx",
@@ -102,6 +102,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "src/lib/data-table-state.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-table-types.ts",
           "type": "registry:lib"
         },
@@ -111,6 +115,52 @@
         },
         {
           "path": "src/lib/data-table-filters.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "data-table-url-state",
+      "type": "registry:hook",
+      "title": "Data Table URL State",
+      "description": "Keeps a data table query in the URL with nuqs, for tables built with the data-table hook",
+      "dependencies": ["@tanstack/react-table", "nuqs"],
+      "files": [
+        {
+          "path": "src/registry/bases/radix/hooks/use-data-table-url-state.ts",
+          "type": "registry:hook",
+          "target": "src/hooks/use-data-table-url-state.ts"
+        },
+        {
+          "path": "src/lib/data-table-state.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-config.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-parsers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-types.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-utils.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-features.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data-table-filters.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/format.ts",
           "type": "registry:lib"
         }
       ]

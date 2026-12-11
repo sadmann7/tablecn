@@ -11,6 +11,7 @@ import { DataTableColumnHeader } from "@/registry/bases/radix/components/data-ta
 import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -134,13 +135,14 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor("status", {
     id: "status",
-    meta: { label: "Status", variant: "select" },
+    meta: { label: "Status" },
     enableColumnFilter: true,
   }),
 ]);
 
 const config = createDataTableConfig({
   columns: { title: {}, status: { variant: "select" } },
+  enableGlobalFilter: true,
 });
 
 function renderTable({ rows, search = "" }: { rows: Task[]; search?: string }) {
@@ -150,8 +152,7 @@ function renderTable({ rows, search = "" }: { rows: Task[]; search?: string }) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      state: useDataTableUrlState(config, { mode: "client" }),
       data: rows,
       columns,
       getRowId: (row) => row.id,

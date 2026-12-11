@@ -48,10 +48,8 @@ export const launchColumns = columnHelper.columns([
     meta: {
       label: "Title",
       placeholder: "Search titles...",
-      variant: "text",
       icon: Text,
     },
-    enableColumnFilter: true,
   }),
   columnHelper.accessor("status", {
     id: "status",
@@ -70,11 +68,9 @@ export const launchColumns = columnHelper.columns([
     },
     meta: {
       label: "Status",
-      variant: "select",
       options: launchStatusOptions,
       icon: CircleDashed,
     },
-    enableColumnFilter: true,
   }),
   columnHelper.accessor("priority", {
     id: "priority",
@@ -93,11 +89,9 @@ export const launchColumns = columnHelper.columns([
     },
     meta: {
       label: "Priority",
-      variant: "select",
       options: launchPriorityOptions,
       icon: ArrowUpDown,
     },
-    enableColumnFilter: true,
   }),
   columnHelper.accessor("estimatedHours", {
     id: "estimatedHours",
@@ -111,13 +105,11 @@ export const launchColumns = columnHelper.columns([
     ),
     meta: {
       label: "Est. Hours",
-      variant: "number",
       min: launchHoursRange[0],
       max: launchHoursRange[1],
       unit: "hr",
       icon: Clock,
     },
-    enableColumnFilter: true,
   }),
   columnHelper.accessor("createdAt", {
     id: "createdAt",
@@ -127,9 +119,7 @@ export const launchColumns = columnHelper.columns([
     cell: ({ row }) => formatDate(row.original.createdAt, { timeZone: "UTC" }),
     meta: {
       label: "Created At",
-      variant: "date",
       icon: CalendarIcon,
     },
-    enableColumnFilter: true,
   }),
 ]);

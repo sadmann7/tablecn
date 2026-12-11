@@ -17,6 +17,7 @@ import { DropdownMenuItem as BaseDropdownMenuItem } from "@/registry/bases/base/
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableActionsColumn as getRadixActionsColumn } from "@/registry/bases/radix/components/data-table/data-table-actions-column";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DropdownMenuItem as RadixDropdownMenuItem } from "@/registry/bases/radix/ui/dropdown-menu";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableActionsColumn as getUiSdkActionsColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-actions-column";
@@ -46,7 +47,10 @@ const data: Task[] = Array.from({ length: 3 }, (_, index) => ({
   title: `Task ${index}`,
 }));
 
-const config = createDataTableConfig({ columns: { title: {} } });
+const config = createDataTableConfig({
+  columns: { title: {} },
+  enableGlobalFilter: true,
+});
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
@@ -112,8 +116,7 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable({
-          config,
-          mode: "client",
+          state: useDataTableUrlState(config, { mode: "client" }),
           data,
           columns,
           getRowId: (row) => row.id,

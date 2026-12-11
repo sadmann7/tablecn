@@ -14,6 +14,7 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
@@ -210,7 +211,10 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
-const config = createDataTableConfig({ columns: { title: {}, status: {} } });
+const config = createDataTableConfig({
+  columns: { title: {}, status: {} },
+  enableGlobalFilter: true,
+});
 
 function renderTable() {
   const cellRenders = new Map<string, number>();
@@ -266,8 +270,7 @@ function renderTable() {
     const columns = React.useMemo(() => buildColumns(isEditable), [isEditable]);
 
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      state: useDataTableUrlState(config, { mode: "client" }),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -341,7 +344,6 @@ function renderColumnUpdateTable(ui: Base) {
     );
 
     const { table } = ui.useDataTable<Task>({
-      mode: "client",
       data: smallData,
       columns,
       getRowId: (row) => row.id,

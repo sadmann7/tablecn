@@ -1,6 +1,3 @@
-import { createParser, parseAsNativeArrayOf } from "nuqs/server";
-import { z } from "zod";
-
 import type {
   ColumnFilterItem,
   ColumnSortItem,
@@ -33,12 +30,18 @@ const LIST_OPERATORS = new Set<FilterOperator>([
   "isBetween",
 ]);
 
-export function getSortingStateParser<TColumnId extends string = string>(
+export interface DataTableCodec<TValue> {
+  parse: (value: string) => TValue | null;
+  serialize: (value: TValue) => string;
+  eq: (a: TValue, b: TValue) => boolean;
+}
+
+export function getSortingCodec<TColumnId extends string = string>(
   columnIds?: readonly TColumnId[] | Set<TColumnId>,
-) {
+): DataTableCodec<ColumnSortItem<TColumnId>[]> {
   const validIds = getIdSet(columnIds);
 
-  return createParser<ColumnSortItem<TColumnId>[]>({
+  return {
     parse: (value) => {
       const sorting = parseSorting(value);
       return sorting && getHasKnownIds(sorting, validIds) ? sorting : null;
@@ -55,26 +58,24 @@ export function getSortingStateParser<TColumnId extends string = string>(
         : JSON.stringify(value);
     },
     eq: getIsSameSorting,
-  });
+  };
 }
 
-export function getColumnFilterParser<TColumnId extends string>(
+export function getColumnFilterCodec<TColumnId extends string>(
   id: TColumnId,
   variant: FilterVariant,
-) {
-  return parseAsNativeArrayOf(
-    createParser<ColumnFilterItem<TColumnId>>({
-      // nuqs drops items that parse to null, so `?title=` reads as no filter.
-      parse: (param) => {
-        const filter = parseColumnFilter(id, variant, param);
-        return getIsActiveFilter(filter) && getIsValidFilterValue(filter)
-          ? filter
-          : null;
-      },
-      serialize: serializeColumnFilter,
-      eq: (a, b) => serializeColumnFilter(a) === serializeColumnFilter(b),
-    }),
-  );
+): DataTableCodec<ColumnFilterItem<TColumnId>> {
+  return {
+    // An empty or invalid value reads as no filter, so `?title=` is dropped.
+    parse: (param) => {
+      const filter = parseColumnFilter(id, variant, param);
+      return getIsActiveFilter(filter) && getIsValidFilterValue(filter)
+        ? filter
+        : null;
+    },
+    serialize: serializeColumnFilter,
+    eq: (a, b) => serializeColumnFilter(a) === serializeColumnFilter(b),
+  };
 }
 
 export function parseColumnFilter<TColumnId extends string>(
@@ -135,6 +136,32 @@ export function getColumnFilters<TColumnId extends string>(
   });
 }
 
+export function normalizeColumnFilters(
+  filters: readonly ColumnFilterItem[],
+  filterVariants: Partial<Record<string, FilterVariant>>,
+): ColumnFilterItem[] {
+  const ids = [...new Set(filters.map((filter) => filter.id))];
+
+  return ids.flatMap((id) => {
+    const variant = filterVariants[id];
+    if (!variant) return [];
+
+    return filters
+      .filter((filter) => filter.id === id)
+      .map((filter) =>
+        parseColumnFilter(
+          id,
+          variant,
+          serializeColumnFilter({ ...filter, variant }),
+        ),
+      )
+      .filter(
+        (filter) => getIsActiveFilter(filter) && getIsValidFilterValue(filter),
+      )
+      .map((filter, index) => ({ ...filter, filterId: `${id}-${index}` }));
+  });
+}
+
 export function sortColumnFiltersByIds<TFilter extends ColumnFilterItem>(
   filters: TFilter[],
   columnIds: readonly string[],
@@ -155,16 +182,13 @@ export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
     .join("&");
 }
 
-const sortingItemSchema = z.object({
-  id: z.string(),
-  desc: z.boolean(),
-});
-
 function parseSorting(value: string): ColumnSortItem[] | null {
   if (value.startsWith("[")) {
     try {
-      const result = z.array(sortingItemSchema).safeParse(JSON.parse(value));
-      return result.success ? result.data : null;
+      const sorting: unknown = JSON.parse(value);
+      return Array.isArray(sorting) && sorting.every(getIsSortItem)
+        ? sorting
+        : null;
     } catch {
       return null;
     }
@@ -182,6 +206,17 @@ function parseSorting(value: string): ColumnSortItem[] | null {
   }
 
   return sorting;
+}
+
+function getIsSortItem(value: unknown): value is ColumnSortItem {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    "desc" in value &&
+    typeof value.id === "string" &&
+    typeof value.desc === "boolean"
+  );
 }
 
 function getIdSet<TColumnId extends string>(

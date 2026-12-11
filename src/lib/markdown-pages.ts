@@ -32,7 +32,7 @@ npx shadcn@latest add "@diceui/data-table"
 npx shadcn@latest add "@diceui/data-grid"
 \`\`\`
 
-The data table keeps its state in the URL with [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework.`;
+To keep a table's query in the URL, \`useDataTableUrlState\` uses [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework. Tables without it don't need nuqs.`;
 
 const LINKS = `## Links
 
@@ -56,6 +56,7 @@ ${INSTALL}
 ## Demos
 
 - [Data table](${SITE_URL}/): server-side pagination, sorting and filtering.
+- [Data table with TanStack Query](${SITE_URL}/data-table-query): rows loaded in the browser, with loading, refreshing and error states.
 - [Data grid](${SITE_URL}/data-grid): editable grid with up to 500,000 rows.
 - [Data grid multiplayer](${SITE_URL}/data-grid-multiplayer): real-time collaboration in shared rooms.
 - [Data grid rapid](${SITE_URL}/data-grid-rapid): live market data updating many times a second.
@@ -118,6 +119,46 @@ ${LINKS}`,
       `This page plays a scripted, self-playing walkthrough of the ${SITE_NAME} data table.`,
     ],
     body: `${INSTALL}
+
+${LINKS}`,
+  },
+  "/data-table-query": {
+    title: "Data Table with TanStack Query",
+    description:
+      "A data table whose rows come from TanStack Query, keyed by the table's debounced query.",
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's page, sorting and filters live in the URL, and the debounced query becomes the query key, so typing a filter sends one request instead of one per key.`,
+      `The first load shows skeleton rows. Later loads keep the rows on screen, dimmed under a progress bar. A failed request keeps the last rows under an error notice with a Retry button.`,
+    ],
+    body: `## Usage
+
+A state hook owns the query, the data source fetches with its debounced \`query\`, and \`useDataTable\` turns the state and the rows into a table:
+
+\`\`\`tsx
+const state = useDataTableUrlState(tasksTableConfig);
+const tasks = useQuery({
+  queryKey: ["tasks", state.query],
+  queryFn: ({ signal }) => fetchTasks(state.query, { signal }),
+  retry: 1,
+});
+const { table } = useDataTable({
+  state,
+  columns,
+  data: tasks.data?.rows,
+  rowCount: tasks.data?.rowCount,
+  isFetching: tasks.fetchStatus !== "idle",
+  error: tasks.error,
+  onRetry: () => void tasks.refetch(),
+});
+\`\`\`
+
+- \`fetchTasks\` builds its request with \`tasksTableConfig.serialize(query)\`, and the route reads it back with \`tasksTableConfig.parse(searchParams)\`.
+- Pass \`data\` as \`undefined\` until rows arrive, not \`[]\`: \`[]\` means an empty result. The table keeps the last rows itself while a new query loads or fails.
+- Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
+- \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
+- \`useDataTableState\` keeps the query in React state instead of the URL, for apps without nuqs. A table that filters, sorts and pages \`data\` in memory leaves out \`state\`.
+
+${INSTALL}
 
 ${LINKS}`,
   },

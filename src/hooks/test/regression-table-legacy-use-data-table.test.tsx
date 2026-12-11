@@ -12,6 +12,7 @@ import {
   useDataTable,
   type UseDataTableProps,
 } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 interface Task {
   id: string;
@@ -45,7 +46,7 @@ describe("useDataTable URL state", () => {
         async (ids, page) => {
           const { result, updates, unmount } = renderTable(
             toSearch({ page: String(page), ...pickFilterParams(ids) }),
-            { pageCount: 20, shallow: false, debounceMs: 10_000 },
+            { rowCount: 1000, shallow: false, debounceMs: 10_000 },
           );
 
           try {
@@ -66,7 +67,7 @@ describe("useDataTable URL state", () => {
 
   it("follows the page and page size when the URL changes outside the table", () => {
     const { result, navigate } = renderTable("?page=2&perPage=20", {
-      pageCount: 20,
+      rowCount: 1000,
     });
 
     navigate("?page=5&perPage=50");
@@ -89,7 +90,7 @@ describe("useDataTable URL state", () => {
     const { result, rerender } = renderHookWithUrl("?page=1", () =>
       useTestDataTable({
         data: rows,
-        pageCount: 2,
+        rowCount: 20,
         getRowId: (row) => row.id,
       }),
     );
@@ -130,21 +131,9 @@ function toSearch(params: Record<string, string>) {
 }
 
 const columns = columnHelper.columns([
-  columnHelper.accessor("title", {
-    id: "title",
-    meta: { variant: "text" },
-    enableColumnFilter: true,
-  }),
-  columnHelper.accessor("status", {
-    id: "status",
-    meta: { variant: "select" },
-    enableColumnFilter: true,
-  }),
-  columnHelper.accessor("priority", {
-    id: "priority",
-    meta: { variant: "select" },
-    enableColumnFilter: true,
-  }),
+  columnHelper.accessor("title", { id: "title" }),
+  columnHelper.accessor("status", { id: "status" }),
+  columnHelper.accessor("priority", { id: "priority" }),
 ]);
 
 const config = createDataTableConfig({
@@ -155,18 +144,27 @@ const config = createDataTableConfig({
   },
 });
 
-function useTestDataTable(props: Partial<UseDataTableProps<Task>>) {
+type TestTableOptions = Partial<UseDataTableProps<Task>> & {
+  rowCount?: number;
+  shallow?: boolean;
+  debounceMs?: number;
+};
+
+function useTestDataTable({
+  shallow,
+  debounceMs = 10,
+  ...props
+}: TestTableOptions) {
   return useDataTable<Task>({
-    config,
+    state: useDataTableUrlState(config, { shallow, debounceMs }),
     data: [],
     columns,
-    pageCount: 10,
-    debounceMs: 10,
+    rowCount: 100,
     ...props,
   } as UseDataTableProps<Task>);
 }
 
-function renderTable(search: string, props: Partial<UseDataTableProps<Task>>) {
+function renderTable(search: string, props: TestTableOptions) {
   return renderHookWithUrl(search, () => useTestDataTable(props));
 }
 

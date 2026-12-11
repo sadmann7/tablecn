@@ -15,6 +15,7 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
@@ -78,6 +79,7 @@ const config = createDataTableConfig({
     dueAt: { variant: "date" },
     priority: { variant: "select" },
   },
+  enableGlobalFilter: true,
 });
 
 const bases = [
@@ -97,8 +99,7 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable<Task>({
-          mode: "client",
-          config,
+          state: useDataTableUrlState(config, { mode: "client" }),
           data,
           columns,
           getRowId: (row) => row.id,

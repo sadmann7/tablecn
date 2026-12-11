@@ -20,7 +20,6 @@ export const tasksTableConfig = createDataTableConfig({
     createdAt: { variant: "date" },
   } satisfies DataTableColumnConfigs<Task>,
   defaultSorting: [{ id: "createdAt", desc: true }],
-  enableGlobalFilter: false,
 });
 
 export const searchParamsCache = createSearchParamsCache({

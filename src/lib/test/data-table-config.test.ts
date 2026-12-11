@@ -1,3 +1,4 @@
+import { createParser, createSerializer, parseAsNativeArrayOf } from "nuqs";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { DataTableColumnConfigs } from "@/lib/data-table-types";
@@ -6,9 +7,18 @@ import { tasksTableConfig } from "@/app/lib/validations";
 import {
   applyColumnConfig,
   createDataTableConfig,
+  getDataTableConfigInternals,
   getUnmatchedConfigIds,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
+
+const TASK_COLUMNS = {
+  title: { variant: "text" },
+  status: { variant: "select" },
+  priority: { variant: "select" },
+  estimatedHours: { variant: "number" },
+  createdAt: { variant: "date" },
+} as const;
 
 interface Task {
   id: string;
@@ -24,9 +34,9 @@ describe("createDataTableConfig", () => {
     });
 
     expect(table.id).toBeUndefined();
-    expect(table.defaultSorting).toEqual([]);
-    expect(table.defaultPageSize).toBe(10);
-    expect(table.urlKeys).toEqual({
+    expect(table.defaultQuery).toMatchObject({ sorting: [], perPage: 10 });
+    expect(getDataTableConfigInternals(table).enableGlobalFilter).toBe(false);
+    expect(getDataTableConfigInternals(table).urlKeys).toEqual({
       page: "page",
       perPage: "perPage",
       sort: "sort",
@@ -43,7 +53,7 @@ describe("createDataTableConfig", () => {
       columns: { title: { variant: "text" }, code: { enableSorting: false } },
     });
 
-    expect(table.urlKeys).toEqual({
+    expect(getDataTableConfigInternals(table).urlKeys).toEqual({
       page: "tasks.page",
       perPage: "tasks.perPage",
       sort: "tasks.sort",
@@ -85,7 +95,10 @@ describe("createDataTableConfig", () => {
       },
     });
 
-    expect(table.filterVariants).toEqual({ name: "text", age: "number" });
+    expect(getDataTableConfigInternals(table).filterVariants).toEqual({
+      name: "text",
+      age: "number",
+    });
     expect(
       table.parse("?sort=name.asc,createdAt.desc").sorting.map(({ id }) => id),
     ).toEqual(["name", "createdAt"]);
@@ -152,7 +165,10 @@ describe("parse", () => {
   });
 
   it("passes the global filter through when it is on", () => {
-    const table = createDataTableConfig({ columns: tasksTableConfig.columns });
+    const table = createDataTableConfig({
+      columns: TASK_COLUMNS,
+      enableGlobalFilter: true,
+    });
 
     expect(table.parse("?search=login%20bug").globalFilter).toBe("login bug");
     expect(tasksTableConfig.parse("?search=login%20bug").globalFilter).toBe("");
@@ -160,7 +176,7 @@ describe("parse", () => {
 
   it("reads custom defaults and a record of search params", () => {
     const table = createDataTableConfig({
-      columns: tasksTableConfig.columns,
+      columns: TASK_COLUMNS,
       defaultPageSize: 25,
     });
 
@@ -174,11 +190,12 @@ describe("parse", () => {
   it("reads only the keys of its own id", () => {
     const first = createDataTableConfig({
       id: "a",
-      columns: tasksTableConfig.columns,
+      columns: TASK_COLUMNS,
     });
     const second = createDataTableConfig({
       id: "b",
-      columns: tasksTableConfig.columns,
+      columns: TASK_COLUMNS,
+      enableGlobalFilter: true,
     });
     const search = "?a.page=2&a.status=todo&b.search=bug&page=9&status=done";
 
@@ -194,15 +211,15 @@ describe("parse", () => {
     });
   });
 
-  it("reuses one config under different ids", () => {
+  it("reads the same columns under different ids", () => {
     const search = "?open.page=2&open.status=todo&closed.page=3&page=9";
     const openTable = createDataTableConfig({
-      ...tasksTableConfig,
       id: "open",
+      columns: TASK_COLUMNS,
     });
     const closedTable = createDataTableConfig({
-      ...tasksTableConfig,
       id: "closed",
+      columns: TASK_COLUMNS,
     });
 
     expect(openTable.parse(search)).toMatchObject({
@@ -211,7 +228,7 @@ describe("parse", () => {
     });
     expect(closedTable.parse(search)).toMatchObject({
       page: 3,
-      sorting: tasksTableConfig.defaultSorting,
+      sorting: [],
       globalFilter: "",
       filters: [],
     });
@@ -219,7 +236,7 @@ describe("parse", () => {
   });
 
   it("ignores out-of-range pages and page sizes", () => {
-    const table = createDataTableConfig({ columns: tasksTableConfig.columns });
+    const table = createDataTableConfig({ columns: TASK_COLUMNS });
 
     for (const search of ["?page=0", "?page=-3", "?page=abc"]) {
       expect(table.parse(search).page).toBe(1);
@@ -232,7 +249,7 @@ describe("parse", () => {
 
   it("uses the config's join operator and global filter settings", () => {
     const table = createDataTableConfig({
-      columns: tasksTableConfig.columns,
+      columns: TASK_COLUMNS,
       defaultJoinOperator: "or",
       enableGlobalFilter: false,
       pageSizeOptions: [5, 15],
@@ -266,10 +283,7 @@ describe("parse", () => {
     expectTypeOf<Query["sorting"][number]["id"]>().toEqualTypeOf<
       "title" | "status" | "priority" | "estimatedHours" | "createdAt"
     >();
-    expectTypeOf<keyof typeof tasksTableConfig.filterVariants>().toEqualTypeOf<
-      "title" | "status" | "priority" | "estimatedHours" | "createdAt"
-    >();
-    expectTypeOf(tasksTableConfig.urlKeys).toHaveProperty("estimatedHours");
+    expectTypeOf(tasksTableConfig.defaultQuery).toEqualTypeOf<Query>();
   });
 });
 
@@ -345,5 +359,98 @@ describe("getUnmatchedConfigIds", () => {
         ],
       ),
     ).toEqual(["titel"]);
+  });
+});
+
+describe("defaultQuery", () => {
+  it("matches the query an empty URL parses to", () => {
+    expect(tasksTableConfig.defaultQuery).toEqual(tasksTableConfig.parse({}));
+  });
+});
+
+describe("serialize", () => {
+  const ROUND_TRIP_SEARCH =
+    "?page=3&perPage=20&sort=title.asc,estimatedHours.desc&status=todo,%22to,do%22&title=ilike.a%26b&estimatedHours=gte.2&estimatedHours=lte.8&createdAt=2026-01-01,2026-12-31&joinOperator=or";
+
+  it("round-trips a query through parse", () => {
+    const query = tasksTableConfig.parse(ROUND_TRIP_SEARCH);
+
+    expect(query.filters).toHaveLength(5);
+    expect(tasksTableConfig.parse(tasksTableConfig.serialize(query))).toEqual(
+      query,
+    );
+  });
+
+  it("writes the same search as a nuqs serializer built on its codecs", () => {
+    const query = tasksTableConfig.parse(ROUND_TRIP_SEARCH);
+    const { stateCodecs, filterCodecs, defaultQuery, urlKeys } =
+      getDataTableConfigInternals(tasksTableConfig);
+    const serialize = createSerializer(
+      {
+        page: createParser(stateCodecs.page).withDefault(defaultQuery.page),
+        perPage: createParser(stateCodecs.perPage).withDefault(
+          defaultQuery.perPage,
+        ),
+        sort: createParser(stateCodecs.sort).withDefault(defaultQuery.sorting),
+        joinOperator: createParser(stateCodecs.joinOperator).withDefault(
+          defaultQuery.joinOperator,
+        ),
+        ...Object.fromEntries(
+          Object.entries(filterCodecs).map(([id, codec]) => [
+            id,
+            parseAsNativeArrayOf(createParser(codec)),
+          ]),
+        ),
+      },
+      { urlKeys },
+    );
+    const nuqsSearch = serialize({
+      page: query.page,
+      perPage: query.perPage,
+      sort: query.sorting,
+      joinOperator: query.joinOperator,
+      ...Object.fromEntries(
+        Object.keys(filterCodecs).map((id) => [
+          id,
+          query.filters.filter((filter) => filter.id === id),
+        ]),
+      ),
+    });
+
+    expect(tasksTableConfig.parse(nuqsSearch)).toEqual(query);
+    expect(tasksTableConfig.parse(tasksTableConfig.serialize(query))).toEqual(
+      tasksTableConfig.parse(nuqsSearch),
+    );
+  });
+
+  it("leaves defaults and unknown filter columns out", () => {
+    expect(
+      tasksTableConfig.serialize({
+        ...tasksTableConfig.defaultQuery,
+        page: 2,
+        filters: [
+          {
+            id: "code",
+            value: "x",
+            variant: "text",
+            operator: "iLike",
+            filterId: "code-0",
+          },
+        ],
+      } as never),
+    ).toBe("?page=2");
+    expect(tasksTableConfig.serialize({})).toBe("");
+  });
+
+  it("writes the search only when the global filter is on", () => {
+    const table = createDataTableConfig({
+      columns: TASK_COLUMNS,
+      enableGlobalFilter: true,
+    });
+
+    expect(table.serialize({ globalFilter: "login bug" })).toBe(
+      "?search=login%20bug",
+    );
+    expect(tasksTableConfig.serialize({ globalFilter: "login bug" })).toBe("");
   });
 });
