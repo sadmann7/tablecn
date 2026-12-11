@@ -10,6 +10,7 @@ import type * as React from "react";
 
 import { clamp } from "@base-ui/utils/clamp";
 import { ownerDocument } from "@base-ui/utils/owner";
+import { contains } from "@base-ui/utils/shadowDom";
 import {
   BaselineIcon,
   CalendarIcon,
@@ -957,6 +958,26 @@ export function getIsInPopover(element: unknown): boolean {
     element.closest("[data-slot='select-content']") !== null ||
     element.closest("[data-slot='faceted-content']") !== null
   );
+}
+
+const POPUP_SELECTOR = [
+  "[popover]",
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  "[data-grid-cell-editor]",
+  "[data-grid-popover]",
+].join(",");
+
+export function getIsInGridPopup(
+  target: EventTarget | null,
+  boundary: Element | null,
+) {
+  if (!(target instanceof Element)) return false;
+
+  const popup = target.closest(POPUP_SELECTOR);
+  return popup !== null && !contains(popup, boundary);
 }
 
 export function getIsEditableTarget(target: EventTarget | null) {
