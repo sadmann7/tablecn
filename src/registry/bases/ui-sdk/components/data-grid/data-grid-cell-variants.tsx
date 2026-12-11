@@ -12,6 +12,7 @@ import { platform } from "@base-ui/utils/platform";
 import { activeElement, contains, getTarget } from "@base-ui/utils/shadowDom";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useTimeout } from "@base-ui/utils/useTimeout";
+import { toISODate } from "@ui-sdk/core/date";
 import {
   Listbox,
   ListboxItem,
@@ -976,15 +977,14 @@ export function DateCell<TData extends RowData>(
   const { cell, isEditing, readOnly } = props;
   const value = getDateCellValue(useCellValue(cell));
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const isInvalidDate = value !== "" && !parseLocalDate(value);
-
-  const selectedDate = isInvalidDate || !value ? null : value;
+  const date = parseLocalDate(value);
+  const isInvalidDate = value !== "" && !date;
+  const selectedDate = toISODate(date) ?? null;
 
   const onDateSelect = React.useCallback(
     (date: CalendarValue) => {
-      if (typeof date !== "string" || readOnly) return;
-
-      cell.setValue(date);
+      if (readOnly) return;
+      if (typeof date === "string") cell.setValue(date);
       cell.table.stopEditing();
     },
     [cell, readOnly],
@@ -1008,6 +1008,7 @@ export function DateCell<TData extends RowData>(
           captionLayout="dropdown"
           mode="single"
           value={selectedDate}
+          deselectable
           onValueChange={onDateSelect}
         />
       </CellEditorPopover>

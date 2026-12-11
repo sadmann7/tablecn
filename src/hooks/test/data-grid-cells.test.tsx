@@ -855,6 +855,41 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
 
       expect(getValue("1", "joined")).toBe("2024-01-20");
     });
+
+    it("opens on a date stored as a timestamp", () => {
+      const { getCell, focus } = renderDataGrid({
+        data: skaters.map((skater) =>
+          skater.id === "1"
+            ? { ...skater, joined: "2024-01-15T00:00:00.000Z" }
+            : skater,
+        ),
+      });
+
+      focus("1", "joined");
+      press(getCell("1", "joined"), "Enter");
+
+      expect(
+        getCalendarDay(/January 15/)
+          .closest("[role=gridcell]")
+          ?.getAttribute("aria-selected"),
+      ).toBe("true");
+    });
+
+    it.runIf(base.name === "ui-sdk")(
+      "closes without a change when the picked day is already selected",
+      () => {
+        const { getCell, getValue, focus, table } = renderDataGrid();
+
+        focus("1", "joined");
+        press(getCell("1", "joined"), "Enter");
+        act(() => {
+          fireEvent.click(getCalendarDay(/January 15/));
+        });
+
+        expect(getValue("1", "joined")).toBe("2024-01-15");
+        expect(table.getEditingCell()).toBeNull();
+      },
+    );
   });
 
   describe("file", () => {
