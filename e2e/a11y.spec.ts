@@ -483,6 +483,8 @@ for (const base of GRID_BASES) {
       await page.keyboard.press("End");
       await page.keyboard.type(" Escaped");
       await expect(cell).toContainText("Escaped");
+      // Past the editor's 300 ms auto-save, so Escape has to undo a saved value.
+      await page.waitForTimeout(500);
       await page.keyboard.press("Escape");
 
       await expect(textarea).toHaveCount(0);
