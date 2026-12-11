@@ -68,6 +68,12 @@ export function DataTable<TData extends RowData>({
   const onRetry = table.options.onRetry;
   const errorMessage =
     status === "error" ? getDataTableErrorMessage(table.options.error) : "";
+  const [noticeMessage, setNoticeMessage] = React.useState<string | null>(null);
+  if (status === "error" && noticeMessage !== errorMessage) {
+    setNoticeMessage(errorMessage);
+  } else if (status === "idle" && noticeMessage !== null) {
+    setNoticeMessage(null);
+  }
 
   function onRetryClick() {
     onRetry?.();
@@ -106,9 +112,10 @@ export function DataTable<TData extends RowData>({
       {...props}
     >
       {children}
-      {status === "error" ? (
+      {noticeMessage !== null ? (
         <DataTableErrorNotice
-          message={errorMessage}
+          message={noticeMessage}
+          isRetrying={status !== "error"}
           onRetry={onRetry ? onRetryClick : undefined}
         />
       ) : null}
@@ -117,7 +124,7 @@ export function DataTable<TData extends RowData>({
         data-slot="data-table-frame"
         tabIndex={-1}
         className={cn(
-          "relative isolate rounded-md border outline-none",
+          "relative isolate rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           stickyHeader
             ? "min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
             : "overflow-hidden",
@@ -320,7 +327,7 @@ function DataTableBody<TData extends RowData>({
     <TableBody
       className={cn(
         "transition-opacity",
-        status === "refreshing" && "opacity-60",
+        (status === "refreshing" || status === "error") && "opacity-60",
       )}
       renderEmptyState={() => {
         if (status === "loading") {
@@ -399,10 +406,15 @@ function DataTableResultStatusText({
 
 interface DataTableErrorNoticeProps {
   message: string;
+  isRetrying: boolean;
   onRetry: (() => void) | undefined;
 }
 
-function DataTableErrorNotice({ message, onRetry }: DataTableErrorNoticeProps) {
+function DataTableErrorNotice({
+  message,
+  isRetrying,
+  onRetry,
+}: DataTableErrorNoticeProps) {
   return (
     <div
       data-slot="data-table-error"
@@ -410,7 +422,12 @@ function DataTableErrorNotice({ message, onRetry }: DataTableErrorNoticeProps) {
     >
       <p aria-hidden="true">{message}</p>
       {onRetry ? (
-        <Button variant="outline" size="sm" onPress={onRetry}>
+        <Button
+          variant="outline"
+          size="sm"
+          isDisabled={isRetrying}
+          onPress={onRetry}
+        >
           Retry
         </Button>
       ) : null}
@@ -423,7 +440,7 @@ function DataTableProgress() {
     <div
       aria-hidden="true"
       data-slot="data-table-progress"
-      className="pointer-events-none sticky top-0 z-40 -mb-0.5 h-0.5 animate-pulse bg-primary"
+      className="pointer-events-none sticky top-0 left-0 z-40 -mb-0.5 h-0.5 animate-pulse bg-primary"
     />
   );
 }

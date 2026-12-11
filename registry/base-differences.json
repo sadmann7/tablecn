@@ -108,7 +108,7 @@
     "components/data-table/data-table-sort-menu.tsx": "08bff61e6161",
     "components/data-table/data-table-toolbar.tsx": "d099885b9648",
     "components/data-table/data-table-view-options.tsx": "0f4f93aaad49",
-    "components/data-table/data-table.tsx": "d3b0bd951e79",
+    "components/data-table/data-table.tsx": "d5272ec0b014",
     "hooks/use-data-grid.ts": "radix-only",
     "hooks/use-data-table.ts": "identical",
     "ui/action-bar.tsx": "radix-only",

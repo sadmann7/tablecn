@@ -78,7 +78,7 @@ type DataTableState<
 > = {
   readonly mode: TMode;
   readonly isDebouncing: boolean;
-  /** Changes the query from outside the table, without waiting for the debounce. */
+  /** Changes the query from outside the table, without waiting for the debounce, and keeps its identity across renders. */
   setQuery(update: Partial<TQuery>): void;
   readonly [storeKey]: DataTableStore;
 } & (TMode extends "server"
@@ -682,36 +682,40 @@ function useStateFromStore<
   const { config, mode, query, setQuery: setStoreQuery } = store;
   const fetchQuery = isDebouncing ? settledQuery : query;
 
-  // Effects that depend on `state` would loop if it changed on every render.
-  const state = React.useMemo(() => {
-    const tableStore: DataTableStore = {
-      config,
-      mode,
-      query,
-      setQuery(patch, options) {
-        setIsOutsideChange(false);
-        setStoreQuery(patch, options);
-      },
-    };
-    return {
+  const setQuery = React.useCallback(
+    (update: Partial<TQuery>) => {
+      setIsOutsideChange(true);
+      setStoreQuery(update, {
+        resetsPage:
+          update.page === undefined &&
+          (update.filters !== undefined ||
+            update.sorting !== undefined ||
+            update.joinOperator !== undefined ||
+            update.globalFilter !== undefined ||
+            update.perPage !== undefined),
+      });
+    },
+    [setStoreQuery],
+  );
+
+  const state = React.useMemo(
+    () => ({
       mode,
       isDebouncing,
       fetchQuery,
-      setQuery(update: Partial<TQuery>) {
-        setIsOutsideChange(true);
-        setStoreQuery(update, {
-          resetsPage:
-            update.page === undefined &&
-            (update.filters !== undefined ||
-              update.sorting !== undefined ||
-              update.joinOperator !== undefined ||
-              update.globalFilter !== undefined ||
-              update.perPage !== undefined),
-        });
-      },
-      [storeKey]: tableStore,
-    };
-  }, [config, mode, query, isDebouncing, fetchQuery, setStoreQuery]);
+      setQuery,
+      [storeKey]: {
+        config,
+        mode,
+        query,
+        setQuery(patch, options) {
+          setIsOutsideChange(false);
+          setStoreQuery(patch, options);
+        },
+      } satisfies DataTableStore,
+    }),
+    [config, mode, query, isDebouncing, fetchQuery, setQuery, setStoreQuery],
+  );
   return state as unknown as DataTableState<TQuery, TMode>;
 }
 
@@ -815,7 +819,9 @@ function mergeQuery(
 ): DataTableQuery {
   const next = {
     ...query,
-    ...patch,
+    ...Object.fromEntries(
+      Object.entries(patch).filter(([, value]) => value !== undefined),
+    ),
     page: resetsPage ? 1 : (patch.page ?? query.page),
     perPage: patch.perPage ?? query.perPage,
   };

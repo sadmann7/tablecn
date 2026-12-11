@@ -158,6 +158,36 @@ describe.each(bases)("useDataTableView async states ($name)", (ui) => {
     expect(getIsDisabled(getPagerButton("Go to next page"))).toBe(false);
   });
 
+  it("dims the kept rows and keeps the notice in place while retrying", () => {
+    const error = new Error("Server is down.");
+    const onRetry = vi.fn();
+    const { rerender } = renderAsync(ui, {
+      data: tasks.slice(0, 2),
+      rowCount: 6,
+      onRetry,
+    });
+    rerender({ data: undefined, error, onRetry });
+    expect(getTable(ui).querySelector("tbody")?.className).toMatch(
+      /opacity-60/,
+    );
+
+    rerender({ data: undefined, error, isFetching: true, onRetry });
+    expect(screen.getByText("Server is down.")).toBeDefined();
+    expect(getIsDisabled(screen.getByRole("button", { name: "Retry" }))).toBe(
+      true,
+    );
+
+    rerender({ data: tasks.slice(2, 4), rowCount: 6, onRetry });
+    expect(screen.queryByText("Server is down.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("disables Next when the first request fails and the total is unknown", () => {
+    renderAsync(ui, { data: undefined, error: new Error("Nope.") });
+
+    expect(getIsDisabled(getPagerButton("Go to next page"))).toBe(true);
+  });
+
   it("calls onRetry and moves focus to the table frame", () => {
     const onRetry = vi.fn();
     renderAsync(ui, { data: undefined, error: new Error("Nope."), onRetry });
@@ -301,13 +331,30 @@ describe.each(["url", "local"] as const)("state.setQuery (%s)", (kind) => {
     ]);
   });
 
-  it("keeps state stable, so an effect that calls setQuery settles", () => {
-    const { fetchQueries, renderCount } = renderStateHook(kind, {
+  it("keeps setQuery stable, so an effect that calls it runs once", () => {
+    const { fetchQueries, renderCount, getTable } = renderStateHook(kind, {
       hasScopeEffect: true,
     });
 
     expect(renderCount()).toBeLessThan(10);
+    act(() => getTable().nextPage());
+
+    expect(fetchQueries.at(-1)?.page).toBe(2);
     expect(fetchQueries.at(-1)?.filters[0]?.value).toEqual(["done"]);
+  });
+
+  it("ignores keys set to undefined", () => {
+    const { fetchQueries, getState } = renderStateHook(kind);
+
+    act(() =>
+      getState().setQuery({
+        filters: undefined,
+        sorting: [{ id: "title", desc: true }],
+      }),
+    );
+
+    expect(fetchQueries.at(-1)?.filters).toEqual([]);
+    expect(fetchQueries.at(-1)?.sorting[0]?.id).toBe("title");
   });
 });
 
@@ -394,10 +441,10 @@ function renderStateHook(
   function Table({ state }: { state: radixHooks.DataTableState }) {
     renders++;
     stateRef.current = state;
-    const { fetchQuery } = state;
+    const { fetchQuery, setQuery } = state;
     React.useEffect(() => {
-      if (hasScopeEffect) state.setQuery({ filters: [doneFilter] });
-    }, [state]);
+      if (hasScopeEffect) setQuery({ filters: [doneFilter] });
+    }, [setQuery]);
     React.useEffect(() => {
       fetchQueries.push(fetchQuery);
     }, [fetchQuery]);

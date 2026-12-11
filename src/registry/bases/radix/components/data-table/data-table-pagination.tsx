@@ -89,7 +89,10 @@ function DataTablePaginationContent<TData extends RowData>({
   const pageCount = Math.max(knownPageCount, 1);
   const isLoading = table.options.status === "loading";
   const canPreviousPage = !isLoading && table.getCanPreviousPage();
-  const canNextPage = !isLoading && table.getCanNextPage();
+  const canNextPage =
+    !isLoading &&
+    table.getCanNextPage() &&
+    (knownPageCount >= 0 || table.getRowModel().rows.length > 0);
   const canLastPage = canNextPage && knownPageCount >= 0;
 
   const hiddenSelectedRowCount = selectedRowCount - visibleSelectedRowCount;
