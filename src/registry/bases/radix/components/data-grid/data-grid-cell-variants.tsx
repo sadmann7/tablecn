@@ -166,6 +166,14 @@ export function LongTextCell<TData extends RowData>(
     [cell, readOnly, onSave],
   );
 
+  const onEscapeKeyDown = React.useCallback(
+    (event: KeyboardEvent) => {
+      event.preventDefault();
+      onCancel();
+    },
+    [onCancel],
+  );
+
   const onOpenFocus = React.useCallback(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -215,6 +223,7 @@ export function LongTextCell<TData extends RowData>(
         className="w-100"
         onOpenChange={onOpenChange}
         onOpenFocus={onOpenFocus}
+        onEscapeKeyDown={onEscapeKeyDown}
         overlap
       >
         <Textarea

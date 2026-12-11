@@ -472,6 +472,24 @@ for (const base of GRID_BASES) {
       ).toBeFocused();
     });
 
+    test("reverts long text on Escape", async ({ page }) => {
+      const cell = gridCell(page, 1, "feedback");
+      await cell.click();
+      const before = await cell.textContent();
+
+      await page.keyboard.press("Enter");
+      const textarea = page.getByRole("textbox", { name: "Feedback" });
+      await expect(textarea).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Escaped");
+      await expect(cell).toContainText("Escaped");
+      await page.keyboard.press("Escape");
+
+      await expect(textarea).toHaveCount(0);
+      await expect(cell).toHaveText(before ?? "");
+      await expect(cell).toBeFocused();
+    });
+
     test("saves long text and moves on with Tab", async ({ page }) => {
       const cell = gridCell(page, 1, "feedback");
       await cell.click();
