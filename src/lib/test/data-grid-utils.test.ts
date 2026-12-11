@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createScrollAxisLock,
   getBooleanCellValue,
   getCellKey,
   getDateCellValue,
@@ -16,6 +17,7 @@ import {
   getTabTargetCell,
   getWindowedColumns,
   insertTextAtSelection,
+  lockGridScrollAxis,
   moveCaretToEdge,
   parseCellKey,
   parsePastedCellValue,
@@ -773,5 +775,73 @@ describe("moveCaretToEdge", () => {
     moveCaretToEdge(element, "end", true);
     expect(window.getSelection()?.toString()).toBe(" Hawk");
     expect(scrollLeft).toBe(240);
+  });
+});
+
+describe("scroll axis lock", () => {
+  it.each([
+    [6, -3, "x"],
+    [1, -8, "y"],
+    [-6, 4, "both"],
+    [4, 4, "both"],
+  ] as const)(
+    "keeps the initial decision for (%i, %i) through momentum",
+    (deltaX, deltaY, axis) => {
+      const getAxis = createScrollAxisLock();
+      expect(getAxis({ deltaX, deltaY, timeStamp: 0 })).toBe(axis);
+      expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 100 })).toBe(axis);
+      expect(getAxis({ deltaX: 1, deltaY: 0, timeStamp: 200 })).toBe(axis);
+    },
+  );
+
+  it("accumulates small deltas and forgets them after a pause", () => {
+    const getAxis = createScrollAxisLock();
+    expect(getAxis({ deltaX: -2, deltaY: 0, timeStamp: 0 })).toBeUndefined();
+    expect(getAxis({ deltaX: -1, deltaY: 1, timeStamp: 10 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 3, timeStamp: 160 })).toBe("y");
+  });
+
+  it("allows a fresh swipe to interrupt fading momentum on either axis", () => {
+    const getAxis = createScrollAxisLock();
+    expect(getAxis({ deltaX: 50, deltaY: 3, timeStamp: 0 })).toBe("x");
+    expect(getAxis({ deltaX: 5, deltaY: 1, timeStamp: 20 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 3, timeStamp: 55 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 65 })).toBe("y");
+    expect(getAxis({ deltaX: 1, deltaY: 8, timeStamp: 75 })).toBe("y");
+    expect(getAxis({ deltaX: 2, deltaY: 3, timeStamp: 100 })).toBe("y");
+    expect(getAxis({ deltaX: -15, deltaY: 0, timeStamp: 130 })).toBe("y");
+    expect(getAxis({ deltaX: -18, deltaY: 0, timeStamp: 140 })).toBe("x");
+  });
+
+  it("ignores a single cross-axis spike and a decaying tail", () => {
+    const getAxis = createScrollAxisLock();
+    expect(getAxis({ deltaX: 3, deltaY: 0, timeStamp: 0 })).toBe("x");
+    expect(getAxis({ deltaX: 2, deltaY: 8, timeStamp: 10 })).toBe("x");
+    expect(getAxis({ deltaX: 5, deltaY: 0, timeStamp: 20 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 7, timeStamp: 30 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 40 })).toBe("x");
+  });
+
+  it("only cancels mixed wheel input that needs correction", () => {
+    const grid = document.createElement("div");
+    const remove = lockGridScrollAxis(grid);
+    function wheel(options: WheelEventInit) {
+      return grid.dispatchEvent(
+        // happy-dom's WheelEvent drops modifier keys.
+        Object.assign(new Event("wheel", { cancelable: true }), {
+          deltaMode: 0,
+          deltaX: 20,
+          deltaY: 4,
+          ...options,
+        }),
+      );
+    }
+    expect(wheel({ shiftKey: true })).toBe(true);
+    expect(wheel({ ctrlKey: true })).toBe(true);
+    expect(wheel({ deltaMode: 1 })).toBe(true);
+    expect(wheel({ deltaY: 0 })).toBe(true);
+    expect(wheel({})).toBe(false);
+    remove();
+    expect(wheel({})).toBe(true);
   });
 });

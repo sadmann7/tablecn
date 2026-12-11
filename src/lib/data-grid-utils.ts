@@ -1245,3 +1245,91 @@ export function revokeFileObjectUrls<TData extends RowData>(
 function getSizeVar(prefix: string, id: string) {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
 }
+
+export function createScrollAxisLock() {
+  let lastTime = -Infinity;
+  let crossDelta = 0;
+  let x = 0;
+  let y = 0;
+  let axis: "x" | "y" | "both" | undefined;
+
+  return function getAxis({
+    deltaX,
+    deltaY,
+    timeStamp,
+  }: Pick<WheelEvent, "deltaX" | "deltaY" | "timeStamp">) {
+    const dx = Math.abs(deltaX);
+    const dy = Math.abs(deltaY);
+    if (timeStamp - lastTime >= 150) {
+      x = 0;
+      y = 0;
+      crossDelta = 0;
+      axis = undefined;
+    }
+    lastTime = timeStamp;
+
+    if (axis === "x" || axis === "y") {
+      const along = axis === "x" ? dx : dy;
+      const across = axis === "x" ? dy : dx;
+      // Wheel events have no gesture ID. Sustained cross-axis input can interrupt momentum.
+      if (across >= 2 * along && across >= 3) {
+        if (
+          crossDelta > 0 &&
+          across >= crossDelta &&
+          across + crossDelta >= 8
+        ) {
+          axis = axis === "x" ? "y" : "x";
+          crossDelta = 0;
+        } else {
+          crossDelta = across;
+        }
+      } else {
+        crossDelta = 0;
+      }
+    }
+    if (axis) return axis;
+
+    x += dx;
+    y += dy;
+    if (Math.max(x, y) < 3) return;
+    if (x >= 2 * y) axis = "x";
+    else if (y >= 2 * x) axis = "y";
+    else axis = "both";
+    return axis;
+  };
+}
+
+export function lockGridScrollAxis(grid: HTMLElement) {
+  const getAxis = createScrollAxisLock();
+
+  function onWheel(event: WheelEvent) {
+    if (
+      event.defaultPrevented ||
+      !event.cancelable ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.deltaMode !== 0 ||
+      getIsEditableTarget(event.target)
+    )
+      return;
+    const axis = getAxis(event);
+    const { deltaX, deltaY } = event;
+    if (axis === "x" && deltaY !== 0) {
+      event.preventDefault();
+      grid.scrollBy({ left: deltaX, behavior: "instant" });
+    } else if (axis === "y" && deltaX !== 0) {
+      if (
+        (deltaY < 0 && grid.scrollTop <= 0) ||
+        (deltaY > 0 &&
+          grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1)
+      )
+        return;
+      event.preventDefault();
+      grid.scrollBy({ top: deltaY, behavior: "instant" });
+    }
+  }
+
+  grid.addEventListener("wheel", onWheel, { passive: false });
+  return () => grid.removeEventListener("wheel", onWheel);
+}
