@@ -15,12 +15,16 @@ import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
 import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
+import { DataTableToolbar as AriaDataTableToolbar } from "@/registry/bases/aria/components/data-table/data-table-toolbar";
 import * as ariaHooks from "@/registry/bases/aria/hooks/use-data-table";
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
+import { DataTableToolbar as BaseDataTableToolbar } from "@/registry/bases/base/components/data-table/data-table-toolbar";
 import * as baseHooks from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
+import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import * as radixHooks from "@/registry/bases/radix/hooks/use-data-table";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import * as uiSdkHooks from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
@@ -46,24 +50,28 @@ const bases = [
   {
     name: "radix",
     DataTable: RadixDataTable,
+    DataTableToolbar: RadixDataTableToolbar,
     hooks: radixHooks,
     tableRole: "table",
   },
   {
     name: "base",
     DataTable: BaseDataTable,
+    DataTableToolbar: BaseDataTableToolbar,
     hooks: baseHooks,
     tableRole: "table",
   },
   {
     name: "ui-sdk",
     DataTable: UiSdkDataTable,
+    DataTableToolbar: UiSdkDataTableToolbar,
     hooks: uiSdkHooks,
     tableRole: "table",
   },
   {
     name: "aria",
     DataTable: AriaDataTable,
+    DataTableToolbar: AriaDataTableToolbar,
     hooks: ariaHooks,
     tableRole: "grid",
   },
@@ -163,6 +171,39 @@ describe.each(bases)("useDataTableView async states ($name)", (ui) => {
     expect(document.activeElement?.contains(getTable(ui))).toBe(true);
   });
 
+  it("moves focus to the table frame after Reset clears the filters", () => {
+    const hooks = ui.hooks as typeof radixHooks;
+    const tableRef: {
+      current?: ReturnType<typeof radixHooks.useDataTableView<Task>>["table"];
+    } = {};
+
+    function Harness() {
+      const state = hooks.useDataTableState({ config });
+      const { table } = hooks.useDataTableView({
+        state,
+        columns,
+        data: tasks.slice(0, 2),
+        rowCount: 6,
+      });
+      tableRef.current = table;
+      return (
+        <ui.DataTable aria-label="Tasks" table={table}>
+          <ui.DataTableToolbar table={table} />
+        </ui.DataTable>
+      );
+    }
+
+    render(<Harness />);
+    act(() =>
+      tableRef.current?.setColumnFilters([{ id: "title", value: "Task" }]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-slot="data-table-frame"]'),
+    );
+  });
+
   it("speaks an error once, and the result count only after loading settles", async () => {
     const { rerender } = renderAsync(ui, { data: undefined, rowCount: 6 });
     await virtual.start({ container: document.body });
@@ -247,6 +288,29 @@ describe("useDataTableUrlState and useDataTableState", () => {
   });
 });
 
+describe.each(["url", "local"] as const)("state.setQuery (%s)", (kind) => {
+  it("changes fetchQuery at once, even when it adds a filter", () => {
+    const { fetchQueries, getState } = renderStateHook(kind);
+
+    act(() => getState().setQuery({ filters: [doneFilter] }));
+
+    expect(getState().isDebouncing).toBe(false);
+    expect(fetchQueries.map((query) => query.filters[0]?.value)).toEqual([
+      undefined,
+      ["done"],
+    ]);
+  });
+
+  it("keeps state stable, so an effect that calls setQuery settles", () => {
+    const { fetchQueries, renderCount } = renderStateHook(kind, {
+      hasScopeEffect: true,
+    });
+
+    expect(renderCount()).toBeLessThan(10);
+    expect(fetchQueries.at(-1)?.filters[0]?.value).toEqual(["done"]);
+  });
+});
+
 describe("useDataTable server call sites", () => {
   it("renders an existing server call idle and still clamps the page in the URL", async () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
@@ -305,19 +369,35 @@ type StateKind = "url" | "local";
 
 interface StateHookOptions {
   onUrlUpdate?: (event: UrlUpdateEvent) => void;
+  hasScopeEffect?: boolean;
 }
+
+const doneFilter = {
+  id: "status",
+  value: ["done"],
+  variant: "select",
+  operator: "inArray",
+  filterId: "done",
+} as const satisfies radixHooks.DataTableState["fetchQuery"]["filters"][number];
 
 function renderStateHook(
   kind: StateKind,
-  { onUrlUpdate }: StateHookOptions = {},
+  { onUrlUpdate, hasScopeEffect = false }: StateHookOptions = {},
 ) {
   const fetchQueries: radixHooks.DataTableState["fetchQuery"][] = [];
+  const stateRef: { current?: radixHooks.DataTableState } = {};
+  let renders = 0;
   const tableRef: {
     current?: ReturnType<typeof radixHooks.useDataTableView<Task>>["table"];
   } = {};
 
   function Table({ state }: { state: radixHooks.DataTableState }) {
+    renders++;
+    stateRef.current = state;
     const { fetchQuery } = state;
+    React.useEffect(() => {
+      if (hasScopeEffect) state.setQuery({ filters: [doneFilter] });
+    }, [state]);
     React.useEffect(() => {
       fetchQueries.push(fetchQuery);
     }, [fetchQuery]);
@@ -352,6 +432,11 @@ function renderStateHook(
 
   return {
     fetchQueries,
+    renderCount: () => renders,
+    getState: () => {
+      if (!stateRef.current) throw new Error("State did not render");
+      return stateRef.current;
+    },
     getTable: () => {
       if (!tableRef.current) throw new Error("Table did not render");
       return tableRef.current;

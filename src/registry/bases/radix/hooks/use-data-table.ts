@@ -264,20 +264,19 @@ function useDataTableState<
     };
   });
 
-  const store: DataTableStore = {
-    config,
-    mode,
-    query,
-    setQuery(patch, options = {}) {
+  const { filterVariants } = config;
+  const setQuery = React.useCallback<DataTableStore["setQuery"]>(
+    (patch, options = {}) => {
       const filters = patch.filters
-        ? normalizeColumnFilters(patch.filters, config.filterVariants)
+        ? normalizeColumnFilters(patch.filters, filterVariants)
         : undefined;
       setLocalQuery((previous) =>
         mergeQuery(previous, filters ? { ...patch, filters } : patch, options),
       );
     },
-  };
-  return useStateFromStore(store, debounceMs);
+    [filterVariants],
+  );
+  return useStateFromStore({ config, mode, query, setQuery }, debounceMs);
 }
 
 /** Builds the table from a state hook's state and the rows for its query. */
@@ -625,35 +624,35 @@ function useUrlStore({
     globalFilter: config.enableGlobalFilter ? search : "",
   });
 
-  function setQuery(
-    patch: Partial<DataTableQuery>,
-    options: QueryUpdateOptions = {},
-  ) {
-    const updateOptions =
-      options.isTyped && urlDebounceMs !== undefined && !options.isClearing
-        ? { limitUrlUpdates: debounce(urlDebounceMs) }
-        : undefined;
+  const setQuery = React.useCallback<DataTableStore["setQuery"]>(
+    (patch, options = {}) => {
+      const updateOptions =
+        options.isTyped && urlDebounceMs !== undefined && !options.isClearing
+          ? { limitUrlUpdates: debounce(urlDebounceMs) }
+          : undefined;
 
-    if (patch.filters) {
-      const params: Record<string, ColumnFilterItem[] | null> = {};
-      for (const filter of patch.filters) {
-        params[filter.id] = [...(params[filter.id] ?? []), filter];
+      if (patch.filters) {
+        const params: Record<string, ColumnFilterItem[] | null> = {};
+        for (const filter of patch.filters) {
+          params[filter.id] = [...(params[filter.id] ?? []), filter];
+        }
+        for (const id of filterableIds) params[id] ??= null;
+        void setFilterParams(params, updateOptions);
       }
-      for (const id of filterableIds) params[id] ??= null;
-      void setFilterParams(params, updateOptions);
-    }
 
-    void setQueryState(
-      {
-        sort: patch.sorting,
-        joinOperator: patch.joinOperator,
-        search: patch.globalFilter,
-        page: options.resetsPage ? null : patch.page,
-        perPage: patch.perPage,
-      },
-      updateOptions,
-    );
-  }
+      void setQueryState(
+        {
+          sort: patch.sorting,
+          joinOperator: patch.joinOperator,
+          search: patch.globalFilter,
+          page: options.resetsPage ? null : patch.page,
+          perPage: patch.perPage,
+        },
+        updateOptions,
+      );
+    },
+    [filterableIds, setFilterParams, setQueryState, urlDebounceMs],
+  );
 
   return { config, mode, query, setQuery };
 }
@@ -663,11 +662,15 @@ function useStateFromStore<
   TMode extends DataTableMode,
 >(store: DataTableStore, debounceMs: number): DataTableState<TQuery, TMode> {
   const [settledQuery, setSettledQuery] = React.useState(store.query);
+  const [isOutsideChange, setIsOutsideChange] = React.useState(false);
   const isDebouncing =
-    settledQuery !== store.query && getIsTypedChange(settledQuery, store.query);
+    !isOutsideChange &&
+    settledQuery !== store.query &&
+    getIsTypedChange(settledQuery, store.query);
 
   if (!isDebouncing && settledQuery !== store.query) {
     setSettledQuery(store.query);
+    setIsOutsideChange(false);
   }
 
   React.useEffect(() => {
@@ -676,23 +679,39 @@ function useStateFromStore<
     return () => clearTimeout(timer);
   }, [isDebouncing, store.query, debounceMs]);
 
-  const state = {
-    mode: store.mode,
-    isDebouncing,
-    fetchQuery: isDebouncing ? settledQuery : store.query,
-    setQuery(update: Partial<TQuery>) {
-      store.setQuery(update, {
-        resetsPage:
-          update.page === undefined &&
-          (update.filters !== undefined ||
-            update.sorting !== undefined ||
-            update.joinOperator !== undefined ||
-            update.globalFilter !== undefined ||
-            update.perPage !== undefined),
-      });
-    },
-    [storeKey]: store,
-  };
+  const { config, mode, query, setQuery: setStoreQuery } = store;
+  const fetchQuery = isDebouncing ? settledQuery : query;
+
+  // Effects that depend on `state` would loop if it changed on every render.
+  const state = React.useMemo(() => {
+    const tableStore: DataTableStore = {
+      config,
+      mode,
+      query,
+      setQuery(patch, options) {
+        setIsOutsideChange(false);
+        setStoreQuery(patch, options);
+      },
+    };
+    return {
+      mode,
+      isDebouncing,
+      fetchQuery,
+      setQuery(update: Partial<TQuery>) {
+        setIsOutsideChange(true);
+        setStoreQuery(update, {
+          resetsPage:
+            update.page === undefined &&
+            (update.filters !== undefined ||
+              update.sorting !== undefined ||
+              update.joinOperator !== undefined ||
+              update.globalFilter !== undefined ||
+              update.perPage !== undefined),
+        });
+      },
+      [storeKey]: tableStore,
+    };
+  }, [config, mode, query, isDebouncing, fetchQuery, setStoreQuery]);
   return state as unknown as DataTableState<TQuery, TMode>;
 }
 
@@ -794,12 +813,13 @@ function mergeQuery(
   patch: Partial<DataTableQuery>,
   { resetsPage }: QueryUpdateOptions,
 ): DataTableQuery {
-  return {
+  const next = {
     ...query,
     ...patch,
     page: resetsPage ? 1 : (patch.page ?? query.page),
     perPage: patch.perPage ?? query.perPage,
   };
+  return JSON.stringify(next) === JSON.stringify(query) ? query : next;
 }
 
 function useStableQuery({
