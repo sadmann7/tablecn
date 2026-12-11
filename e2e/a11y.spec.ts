@@ -477,20 +477,27 @@ for (const base of GRID_BASES) {
       await expect(cell).toBeFocused();
     });
 
-    test("commits long text when the grid scrolls vertically", async ({
-      page,
-    }) => {
-      const cell = gridCell(page, 5, "feedback");
-      await cell.click();
-      await page.keyboard.press("Enter");
-      const textarea = page.getByRole("textbox", { name: "Feedback" });
-      await textarea.fill("Saved feedback");
-      await page.getByRole("grid").evaluate((grid) => grid.scrollBy(0, 24));
+    for (const [direction, offset] of [
+      ["vertically", { top: 24 }],
+      ["horizontally", { left: 24 }],
+    ] as const) {
+      test(`commits long text when the grid scrolls ${direction}`, async ({
+        page,
+      }) => {
+        const cell = gridCell(page, 5, "feedback");
+        await cell.click();
+        await page.keyboard.press("Enter");
+        const textarea = page.getByRole("textbox", { name: "Feedback" });
+        await textarea.fill("Saved feedback");
+        await page
+          .getByRole("grid")
+          .evaluate((grid, offset) => grid.scrollBy(offset), offset);
 
-      await expect(textarea).toHaveCount(0);
-      await expect(cell).toHaveText("Saved feedback");
-      await expect(cell).toBeFocused();
-    });
+        await expect(textarea).toHaveCount(0);
+        await expect(cell).toHaveText("Saved feedback");
+        await expect(cell).toBeFocused();
+      });
+    }
 
     test("reverts long text on Escape", async ({ page }) => {
       const cell = gridCell(page, 1, "feedback");
