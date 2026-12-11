@@ -113,6 +113,7 @@ export function DataTable<TData extends RowData>({
       ) : null}
       <div
         ref={frameRef}
+        data-slot="data-table-frame"
         tabIndex={-1}
         className={cn(
           "relative isolate rounded-md border outline-none",
@@ -379,7 +380,7 @@ function DataTableProgress() {
     <div
       aria-hidden="true"
       data-slot="data-table-progress"
-      className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 animate-pulse bg-primary"
+      className="pointer-events-none sticky top-0 z-40 -mb-0.5 h-0.5 animate-pulse bg-primary"
     />
   );
 }
