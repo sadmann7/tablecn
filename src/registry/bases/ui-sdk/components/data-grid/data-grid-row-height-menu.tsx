@@ -126,10 +126,17 @@ export function DataGridRowHeightMenu<TData extends RowData>({
             <SelectContent {...props}>
               <SelectGroup>
                 {rowHeights.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <option.icon />
-                    {option.label}
-                  </SelectItem>
+                  <SelectItem
+                    key={option.value}
+                    value={option.value}
+                    label={option.label}
+                    render={({ children, ...itemProps }) => (
+                      <div {...itemProps}>
+                        <option.icon />
+                        {children}
+                      </div>
+                    )}
+                  />
                 ))}
               </SelectGroup>
             </SelectContent>

@@ -792,6 +792,7 @@ function DataGridFilterInput<TData extends RowData>({
           >
             <Calendar
               captionLayout="dropdown"
+              monthFormat="short"
               mode="range"
               value={getCalendarRange(startDate, endDate)}
               onValueChange={(range) => {
@@ -852,6 +853,7 @@ function DataGridFilterInput<TData extends RowData>({
         >
           <Calendar
             captionLayout="dropdown"
+            monthFormat="short"
             mode="single"
             value={toISODate(dateValue) ?? null}
             onValueChange={(date) => {

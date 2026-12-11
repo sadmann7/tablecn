@@ -1008,6 +1008,7 @@ export function DateCell<TData extends RowData>(
       >
         <Calendar
           captionLayout="dropdown"
+          monthFormat="short"
           mode="single"
           value={selectedDate}
           deselectable
