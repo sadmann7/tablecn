@@ -30,12 +30,30 @@ describe("check-bases", () => {
     expect(removed).toEqual([]);
   });
 
+  it("locks the shared table and alert primitives in the ui sdk base", () => {
+    const pairs = getAllPairs().filter(
+      (pair) =>
+        pair.base === "ui-sdk" &&
+        (pair.file === "ui/table.tsx" || pair.file === "ui/alert.tsx"),
+    );
+
+    expect(pairs).toHaveLength(2);
+    for (const pair of pairs) {
+      expect(pair.mustBeIdentical).toBe(true);
+      expect(pair.state).toBe("identical");
+    }
+  });
+
   it("locks use-data-table.ts as identical across every base", () => {
     const tableHookPairs = getAllPairs().filter(
       (pair) => pair.file === "hooks/use-data-table.ts",
     );
 
-    expect(tableHookPairs.map((pair) => pair.base)).toEqual(["base", "aria"]);
+    expect(tableHookPairs.map((pair) => pair.base)).toEqual([
+      "base",
+      "aria",
+      "ui-sdk",
+    ]);
     for (const pair of tableHookPairs) {
       expect(pair.mustBeIdentical).toBe(true);
       expect(pair.state).toBe("identical");
@@ -80,6 +98,13 @@ describe("check-bases", () => {
         "ui/button.tsx",
         'import { Slot } from "radix-ui";',
         'import { useRender } from "@base-ui/react/use-render";',
+      ),
+    ).toBe(false);
+    expect(
+      getMustBeIdentical(
+        "ui/input.tsx",
+        'import { cn } from "cn";',
+        'import { Input } from "@ui-sdk/react/input";',
       ),
     ).toBe(false);
   });
