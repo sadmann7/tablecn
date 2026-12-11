@@ -85,9 +85,12 @@ function DataTablePaginationContent<TData extends RowData>({
   const sizeOptions = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
-  const pageCount = Math.max(table.getPageCount(), 1);
-  const canPreviousPage = table.getCanPreviousPage();
-  const canNextPage = table.getCanNextPage();
+  const knownPageCount = table.getPageCount();
+  const pageCount = Math.max(knownPageCount, 1);
+  const isLoading = table.options.status === "loading";
+  const canPreviousPage = !isLoading && table.getCanPreviousPage();
+  const canNextPage = !isLoading && table.getCanNextPage();
+  const canLastPage = canNextPage && knownPageCount >= 0;
 
   const hiddenSelectedRowCount = selectedRowCount - visibleSelectedRowCount;
   const selectionStatus = `${selectedRowCount.toLocaleString()} ${
@@ -122,6 +125,7 @@ function DataTablePaginationContent<TData extends RowData>({
             Rows per page
           </p>
           <Select
+            disabled={isLoading}
             value={`${pageSize}`}
             onValueChange={(value) => {
               table.setPageSize(Number(value));
@@ -142,7 +146,8 @@ function DataTablePaginationContent<TData extends RowData>({
           </Select>
         </div>
         <div className="flex items-center justify-center text-sm font-medium">
-          Page {pageIndex + 1} of {pageCount}
+          Page {pageIndex + 1}
+          {knownPageCount >= 0 ? ` of ${pageCount}` : null}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -200,7 +205,7 @@ function DataTablePaginationContent<TData extends RowData>({
             size="icon"
             className="hidden lg:flex"
             onClick={() => table.setPageIndex(pageCount - 1)}
-            disabled={!canNextPage}
+            disabled={!canLastPage}
           >
             <IconPlaceholder
               lucide="ChevronsRight"

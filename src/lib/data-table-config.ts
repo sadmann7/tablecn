@@ -2,6 +2,7 @@ import { type ColumnDef, type RowData } from "@tanstack/react-table";
 import {
   createLoader,
   createParser,
+  createSerializer,
   type LoaderInput,
   parseAsInteger,
   parseAsString,
@@ -10,6 +11,7 @@ import {
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type {
+  ColumnFilterItem,
   ColumnSortItem,
   DataTableColumnConfig,
   DataTableColumnConfigs,
@@ -94,6 +96,20 @@ export type DataTableConfigInput = Omit<
   "columns"
 >;
 
+export type DataTableQueryConfig = Pick<
+  DataTableConfig,
+  | "defaultSorting"
+  | "defaultPageSize"
+  | "defaultJoinOperator"
+  | "enableGlobalFilter"
+  | "filterVariants"
+  | "stateParsers"
+  | "filterParsers"
+  | "urlKeys"
+> & {
+  parse(search: never): DataTableQuery;
+};
+
 export type InferDataTableQuery<
   TConfig extends { parse: (search: never) => unknown },
 > = ReturnType<TConfig["parse"]>;
@@ -169,6 +185,48 @@ export function createDataTableConfig<
         globalFilter: enableGlobalFilter ? values.search : "",
       };
     },
+  });
+}
+
+/** Returns the query a table starts with when the URL or state is empty. */
+export function getDefaultDataTableQuery<TConfig extends DataTableQueryConfig>(
+  config: TConfig,
+): InferDataTableQuery<TConfig> {
+  const query: DataTableQuery = {
+    page: 1,
+    perPage: config.defaultPageSize,
+    sorting: config.defaultSorting,
+    filters: [],
+    joinOperator: config.defaultJoinOperator,
+    globalFilter: "",
+  };
+  return query as InferDataTableQuery<TConfig>;
+}
+
+/** Serializes a query to a search string such as `?page=2&sort=…`, the inverse of `config.parse`. */
+export function serializeDataTableQuery<TConfig extends DataTableQueryConfig>(
+  config: TConfig,
+  query: Partial<InferDataTableQuery<TConfig>>,
+): string {
+  const { filters = [], ...state }: Partial<DataTableQuery> = query;
+  const urlKeys: Record<string, string> = config.urlKeys;
+  const serialize = createSerializer(
+    { ...config.stateParsers, ...config.filterParsers },
+    { urlKeys },
+  );
+  const filtersById: Record<string, ColumnFilterItem[] | null> = {};
+  for (const filter of filters) {
+    if (!Object.hasOwn(config.filterVariants, filter.id)) continue;
+    filtersById[filter.id] = [...(filtersById[filter.id] ?? []), filter];
+  }
+
+  return serialize({
+    ...filtersById,
+    page: state.page,
+    perPage: state.perPage,
+    sort: state.sorting,
+    joinOperator: state.joinOperator,
+    search: config.enableGlobalFilter ? state.globalFilter : undefined,
   });
 }
 

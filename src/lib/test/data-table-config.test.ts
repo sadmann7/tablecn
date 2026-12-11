@@ -6,8 +6,11 @@ import { tasksTableConfig } from "@/app/lib/validations";
 import {
   applyColumnConfig,
   createDataTableConfig,
+  type DataTableConfig,
+  getDefaultDataTableQuery,
   getUnmatchedConfigIds,
   type InferDataTableQuery,
+  serializeDataTableQuery,
 } from "@/lib/data-table-config";
 
 interface Task {
@@ -345,5 +348,65 @@ describe("getUnmatchedConfigIds", () => {
         ],
       ),
     ).toEqual(["titel"]);
+  });
+});
+
+describe("getDefaultDataTableQuery", () => {
+  it("matches the query an empty URL parses to", () => {
+    expect(getDefaultDataTableQuery(tasksTableConfig)).toEqual(
+      tasksTableConfig.parse({}),
+    );
+  });
+});
+
+describe("serializeDataTableQuery", () => {
+  it("round-trips a query through parse", () => {
+    const query = tasksTableConfig.parse(
+      "?page=3&perPage=20&sort=title.asc&status=todo,done&title=bug&joinOperator=or",
+    );
+
+    expect(
+      tasksTableConfig.parse(serializeDataTableQuery(tasksTableConfig, query)),
+    ).toEqual(query);
+  });
+
+  it("leaves defaults and unknown filter columns out", () => {
+    expect(
+      serializeDataTableQuery(tasksTableConfig, {
+        ...getDefaultDataTableQuery(tasksTableConfig),
+        page: 2,
+        filters: [
+          {
+            id: "code",
+            value: "x",
+            variant: "text",
+            operator: "iLike",
+            filterId: "code-0",
+          },
+        ],
+      } as never),
+    ).toBe("?page=2");
+  });
+
+  it("works with a hand-written config that has no new members", () => {
+    const handWritten: Omit<DataTableConfig, "parse"> & {
+      parse: typeof tasksTableConfig.parse;
+    } = {
+      id: undefined,
+      columns: tasksTableConfig.columns,
+      defaultSorting: [],
+      defaultPageSize: 10,
+      pageSizeOptions: [10, 20],
+      defaultJoinOperator: "and",
+      enableGlobalFilter: false,
+      filterVariants: tasksTableConfig.filterVariants,
+      stateParsers: tasksTableConfig.stateParsers,
+      filterParsers: tasksTableConfig.filterParsers,
+      urlKeys: tasksTableConfig.urlKeys,
+      parse: (search) => tasksTableConfig.parse(search),
+    };
+
+    expect(getDefaultDataTableQuery(handWritten).page).toBe(1);
+    expect(serializeDataTableQuery(handWritten, { page: 4 })).toBe("?page=4");
   });
 });
