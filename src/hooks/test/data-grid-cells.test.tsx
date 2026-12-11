@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import type * as React from "react";
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,13 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { CellEditorProps, FileCellData } from "@/lib/data-grid-types";
 
-import { DataGrid } from "@/registry/bases/radix/components/data-grid/data-grid";
-import { getDataGridSelectColumn } from "@/registry/bases/radix/components/data-grid/data-grid-select-column";
+import { DataGrid as RadixDataGrid } from "@/registry/bases/radix/components/data-grid/data-grid";
+import { getDataGridSelectColumn as getRadixDataGridSelectColumn } from "@/registry/bases/radix/components/data-grid/data-grid-select-column";
 import {
-  useDataGrid,
   type UseDataGridProps,
+  useDataGrid as useRadixDataGrid,
 } from "@/registry/bases/radix/hooks/use-data-grid";
-import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
+import { TooltipProvider as RadixTooltipProvider } from "@/registry/bases/radix/ui/tooltip";
+import { DataGrid as UiSdkDataGrid } from "@/registry/bases/ui-sdk/components/data-grid/data-grid";
+import { getDataGridSelectColumn as getUiSdkDataGridSelectColumn } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-select-column";
+import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
 
 const toastError = vi.hoisted(() => vi.fn());
 
@@ -24,6 +28,9 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 
@@ -188,7 +195,40 @@ type GridOptions = Partial<
   columns?: ColumnDef<DataGridFeatures, Skater>[];
 };
 
-describe("DataGrid cells", () => {
+interface GridBase {
+  name: string;
+  DataGrid: typeof RadixDataGrid;
+  useDataGrid: typeof useRadixDataGrid;
+  getDataGridSelectColumn: typeof getRadixDataGridSelectColumn;
+  Wrapper: React.ComponentType<{ children: React.ReactNode }>;
+}
+
+const radixBase: GridBase = {
+  name: "radix",
+  DataGrid: RadixDataGrid,
+  useDataGrid: useRadixDataGrid,
+  getDataGridSelectColumn: getRadixDataGridSelectColumn,
+  Wrapper: RadixTooltipProvider,
+};
+
+const bases: GridBase[] = [
+  radixBase,
+  {
+    name: "ui-sdk",
+    DataGrid: UiSdkDataGrid,
+    useDataGrid: useUiSdkDataGrid,
+    getDataGridSelectColumn: getUiSdkDataGridSelectColumn,
+    Wrapper: UiSdkTooltipProvider,
+  },
+];
+
+const currentBase = { ...radixBase };
+
+describe.each(bases)("DataGrid cells ($name)", (base) => {
+  beforeEach(() => {
+    Object.assign(currentBase, base);
+  });
+
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       x: 0,
@@ -764,11 +804,12 @@ describe("DataGrid cells", () => {
       expect(getCell("2", "stance").textContent).toBe("Regular footed");
     });
 
-    it("opens on the current option and saves from the keyboard", () => {
+    it("opens on the current option and saves from the keyboard", async () => {
       const { getCell, getValue, focus } = renderDataGrid();
 
       focus("1", "stance");
       press(getCell("1", "stance"), "Enter");
+      await wait(0);
       expect(
         screen
           .getByRole("option", { name: "Goofy" })
@@ -809,7 +850,7 @@ describe("DataGrid cells", () => {
       focus("1", "joined");
       press(getCell("1", "joined"), "Enter");
       act(() => {
-        fireEvent.click(screen.getByRole("button", { name: /January 20/ }));
+        fireEvent.click(getCalendarDay(/January 20/));
       });
 
       expect(getValue("1", "joined")).toBe("2024-01-20");
@@ -1244,13 +1285,14 @@ describe("DataGrid cells", () => {
       });
     });
 
-    it("opens on Enter, F2 and a double click", () => {
+    it("opens on Enter, F2 and a double click", async () => {
       const { getCell, focus, table } = renderDataGrid({
         columns: sponsorColumns,
       });
 
       focus("1", "sponsor");
       press(getCell("1", "sponsor"), "Enter");
+      await wait(0);
       expect(table.getEditingCell()?.columnId).toBe("sponsor");
       expect(document.activeElement).toBe(getSponsorInput("name"));
       press(document.activeElement, "Escape");
@@ -1673,7 +1715,7 @@ describe("DataGrid cells", () => {
 
   describe("select column", () => {
     const selectColumns: ColumnDef<DataGridFeatures, Skater>[] = [
-      getDataGridSelectColumn<Skater>({ enableRowMarkers: true }),
+      currentBase.getDataGridSelectColumn<Skater>({ enableRowMarkers: true }),
       ...columns.slice(0, 1),
     ];
 
@@ -1779,7 +1821,10 @@ function renderDataGrid({
   columns: gridColumns = columns,
   ...options
 }: GridOptions = {}) {
-  const gridRef: { current?: ReturnType<typeof useDataGrid<Skater>> } = {};
+  const { DataGrid, useDataGrid, Wrapper } = currentBase;
+  const gridRef: {
+    current?: ReturnType<typeof useRadixDataGrid<Skater>>;
+  } = {};
 
   let currentRows = data;
   let currentColumns = gridColumns;
@@ -1802,7 +1847,7 @@ function renderDataGrid({
   }
 
   const view = render(<Harness rows={data} columns={gridColumns} />, {
-    wrapper: TooltipProvider,
+    wrapper: Wrapper,
   });
   const rendered = gridRef.current?.table;
   if (!rendered) throw new Error("Grid did not render");
@@ -1892,6 +1937,13 @@ function getTextarea() {
   return textarea;
 }
 
+function getCalendarDay(name: RegExp) {
+  return (
+    screen.queryByRole("button", { name }) ??
+    screen.getByRole("gridcell", { name })
+  );
+}
+
 async function wait(ms: number) {
   await act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 }
@@ -1921,6 +1973,10 @@ async function waitFrames(count = 2) {
         new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
     );
   }
+}
+
+function UiSdkTooltipProvider({ children }: { children: React.ReactNode }) {
+  return children;
 }
 
 function SponsorEditor({

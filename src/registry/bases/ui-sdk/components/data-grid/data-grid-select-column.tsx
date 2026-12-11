@@ -17,6 +17,8 @@ import type { DataGridFeatures } from "@/lib/data-grid-features";
 
 import { Checkbox } from "@/registry/bases/ui-sdk/ui/checkbox";
 
+const UNTABBABLE_BUTTON = <button tabIndex={-1} />;
+
 type HitboxSize = "default" | "sm" | "lg";
 
 interface GetDataGridSelectColumnOptions<TData extends RowData> extends Omit<
@@ -159,7 +161,7 @@ function DataGridSelectCheckbox({
         </div>
         <Checkbox
           id={id}
-          tabIndex={-1}
+          render={UNTABBABLE_BUTTON}
           className={cn(
             "relative translate-y-[3.5px] transition-none hover:border-primary/40",
             "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
@@ -176,7 +178,7 @@ function DataGridSelectCheckbox({
     <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
       <Checkbox
         id={id}
-        tabIndex={-1}
+        render={UNTABBABLE_BUTTON}
         className={cn(
           "relative translate-y-[3.5px] transition-none hover:border-primary/40",
           className,

@@ -5,6 +5,7 @@ import {
   type RowData,
   Subscribe,
 } from "@tanstack/react-table";
+import { createMenuController } from "@ui-sdk/react/menu";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -29,11 +30,7 @@ export function DataGridContextMenu<TData extends RowData>(
 ) {
   return (
     <Subscribe source={props.table.atoms.contextMenu}>
-      {(contextMenu) =>
-        contextMenu.open ? (
-          <ContextMenu {...props} contextMenu={contextMenu} />
-        ) : null
-      }
+      {(contextMenu) => <ContextMenu {...props} contextMenu={contextMenu} />}
     </Subscribe>
   );
 }
@@ -61,10 +58,15 @@ function ContextMenuImpl<TData extends RowData>({
   const canEditCells = table.getCanEditSelectedCells();
   const canDeleteRows = table.getCanDeleteRows();
 
-  const anchor = React.useMemo(
-    () => ({ x: contextMenu.x, y: contextMenu.y }),
-    [contextMenu.x, contextMenu.y],
-  );
+  const [menu] = React.useState(() => createMenuController());
+
+  React.useEffect(() => {
+    if (contextMenu.open) {
+      void menu.open({ anchor: { x: contextMenu.x, y: contextMenu.y } });
+    } else {
+      menu.close();
+    }
+  }, [menu, contextMenu.open, contextMenu.x, contextMenu.y]);
 
   const onFinalFocus = React.useCallback(() => {
     const focusedCell = table.getFocusedCell();
@@ -112,10 +114,9 @@ function ContextMenuImpl<TData extends RowData>({
   }, [table]);
 
   return (
-    <DropdownMenu open={contextMenu.open} onOpenChange={onOpenChange}>
+    <DropdownMenu controller={menu} onOpenChange={onOpenChange}>
       <DropdownMenuContent
         data-grid-popover=""
-        anchor={anchor}
         align="start"
         className="w-48"
         finalFocus={onFinalFocus}

@@ -71,9 +71,9 @@ export function UiSdkDataGridDemo() {
           aria-orientation="horizontal"
           className="flex flex-wrap items-center justify-end gap-2"
         >
-          <DataGridFilterMenu table={table} align="end" />
-          <DataGridSortMenu table={table} align="end" />
-          <DataGridRowHeightMenu table={table} align="end" />
+          <DataGridFilterMenu table={table} align="start" />
+          <DataGridSortMenu table={table} align="start" />
+          <DataGridRowHeightMenu table={table} align="start" />
           <DataGridViewMenu table={table} align="end" />
         </div>
         <DataGridKeyboardShortcuts table={table} />

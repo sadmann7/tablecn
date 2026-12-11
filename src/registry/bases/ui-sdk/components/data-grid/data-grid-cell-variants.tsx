@@ -12,6 +12,11 @@ import { platform } from "@base-ui/utils/platform";
 import { activeElement, contains, getTarget } from "@base-ui/utils/shadowDom";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useTimeout } from "@base-ui/utils/useTimeout";
+import {
+  Listbox,
+  ListboxItem,
+  ListboxItemIndicator,
+} from "@ui-sdk/react/listbox";
 import { cn } from "cn";
 import * as React from "react";
 import { toast } from "sonner";
@@ -32,6 +37,7 @@ import {
   formatFileSize,
   formatNumberForDisplay,
   getBooleanCellValue,
+  getCellFocusTarget,
   getCellKey,
   getColumnLabel,
   getColumnVariantOptions,
@@ -73,6 +79,8 @@ import { Skeleton } from "@/registry/bases/ui-sdk/ui/skeleton";
 import { Switch } from "@/registry/bases/ui-sdk/ui/switch";
 import { Textarea } from "@/registry/bases/ui-sdk/ui/textarea";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
+
+const UNTABBABLE_BUTTON = <button tabIndex={-1} />;
 
 const CELL_EDITOR_CLASS_NAME =
   "max-w-(--available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none";
@@ -585,7 +593,7 @@ export function BooleanCell<TData extends RowData>(
       {control === "switch" ? (
         <Switch
           aria-label={getColumnLabel(cell.column)}
-          tabIndex={-1}
+          render={UNTABBABLE_BUTTON}
           size="sm"
           checked={value}
           onCheckedChange={onCheckedChange}
@@ -597,7 +605,7 @@ export function BooleanCell<TData extends RowData>(
       ) : (
         <Checkbox
           aria-label={getColumnLabel(cell.column)}
-          tabIndex={-1}
+          render={UNTABBABLE_BUTTON}
           className="border-primary"
           checked={value}
           onCheckedChange={onCheckedChange}
@@ -630,20 +638,25 @@ export function SelectCell<TData extends RowData>(
   const { cell, isEditing, readOnly } = props;
   const value = getOptionCellValue(useCellValue(cell));
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const commandRef = React.useRef<HTMLDivElement>(null);
+  const listboxRef = React.useRef<HTMLDivElement>(null);
   const options =
     getColumnVariantOptions(cell.column, "select")?.options ?? NO_OPTIONS;
 
   const onValueChange = React.useCallback(
-    (newValue: string) => {
+    (newValue: string | null) => {
       if (readOnly) return;
-      cell.setValue(newValue);
+      if (newValue !== null) cell.setValue(newValue);
       cell.table.stopEditing();
     },
     [cell, readOnly],
   );
 
-  const getInitialFocus = React.useCallback(() => commandRef.current, []);
+  const getInitialFocus = React.useCallback(
+    () =>
+      listboxRef.current?.querySelector<HTMLElement>('[tabindex="0"]') ??
+      listboxRef.current,
+    [],
+  );
 
   const displayLabel = value ? getOptionLabel(options, value) : null;
 
@@ -661,29 +674,37 @@ export function SelectCell<TData extends RowData>(
         className="w-(--anchor-width) min-w-36"
         initialFocus={getInitialFocus}
       >
-        <Command
-          ref={commandRef}
-          tabIndex={-1}
-          className="bg-transparent p-px outline-none"
-          defaultValue={value ?? undefined}
+        <Listbox
+          ref={listboxRef}
+          aria-label={getColumnLabel(cell.column)}
+          value={value ?? null}
+          activation="manual"
+          deselectable
           loop
+          className="no-scrollbar max-h-72 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none"
+          onValueChange={onValueChange}
         >
-          <CommandList>
-            <CommandGroup className="p-1.5">
-              {options.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  value={option.value}
-                  keywords={[option.label]}
-                  data-checked={option.value === value}
-                  onSelect={() => onValueChange(option.value)}
-                >
-                  <span>{option.label}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
+          {options.map((option) => (
+            <ListboxItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              className="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-muted data-highlighted:text-foreground"
+            >
+              <span>{option.label}</span>
+              <ListboxItemIndicator className="ms-auto">
+                <IconPlaceholder
+                  lucide="CheckIcon"
+                  tabler="IconCheck"
+                  hugeicons="Tick02Icon"
+                  phosphor="CheckIcon"
+                  remixicon="RiCheckLine"
+                  className="size-4"
+                />
+              </ListboxItemIndicator>
+            </ListboxItem>
+          ))}
+        </Listbox>
       </CellEditorPopover>
       {displayLabel ? (
         <Badge
@@ -834,99 +855,95 @@ export function MultiSelectCell<TData extends RowData>(
       onCommit={onCommit}
       onCancel={onCancel}
     >
-      {isEditing ? (
-        <CellEditorPopover
-          cell={cell}
-          open={isEditing}
-          readOnly={readOnly}
-          containerRef={containerRef}
-          className="w-75 min-w-(--anchor-width)"
-          onOpenChange={onOpenChange}
-          initialFocus={getInitialFocus}
-          overlap
+      <CellEditorPopover
+        cell={cell}
+        open={isEditing}
+        readOnly={readOnly}
+        containerRef={containerRef}
+        className="w-75 min-w-(--anchor-width)"
+        onOpenChange={onOpenChange}
+        initialFocus={getInitialFocus}
+        overlap
+      >
+        <Command
+          query={searchValue}
+          onQueryChange={onSearchValueChange}
+          className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent"
         >
-          <Command
-            query={searchValue}
-            onQueryChange={onSearchValueChange}
-            className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent"
-          >
-            <div className="flex flex-wrap items-center gap-1 border-b px-3.5 py-2 has-data-[slot=badge]:px-1.75">
-              {selectedValues.map((value) => {
-                const label = getOptionLabel(options, value);
+          <div className="flex flex-wrap items-center gap-1 border-b px-3.5 py-2 has-data-[slot=badge]:px-1.75">
+            {selectedValues.map((value) => {
+              const label = getOptionLabel(options, value);
+
+              return (
+                <Badge
+                  key={value}
+                  variant="secondary"
+                  className="gap-1 px-1.5 py-px"
+                >
+                  {label}
+                  <button
+                    aria-label={`Remove ${label}`}
+                    type="button"
+                    onClick={(event) => removeValue(value, event)}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                  >
+                    <IconPlaceholder
+                      lucide="X"
+                      tabler="IconX"
+                      hugeicons="Cancel01Icon"
+                      phosphor="XIcon"
+                      remixicon="RiCloseLine"
+                      className="size-3"
+                    />
+                  </button>
+                </Badge>
+              );
+            })}
+            <CommandInput
+              aria-label={`Search ${getColumnLabel(cell.column)}`}
+              ref={inputRef}
+              onKeyDown={onInputKeyDown}
+              placeholder={selectedValues.length > 0 ? undefined : "Search..."}
+              className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
+            />
+          </div>
+          <CommandList className="max-h-full">
+            <CommandEmpty>No options found.</CommandEmpty>
+            <CommandGroup className="max-h-75 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5">
+              {options.map((option) => {
+                const isSelected = selectedValuesSet.has(option.value);
 
                 return (
-                  <Badge
-                    key={value}
-                    variant="secondary"
-                    className="gap-1 px-1.5 py-px"
+                  <CommandItem
+                    key={option.value}
+                    value={option.label}
+                    onSelect={() => onValueChange(option.value)}
+                    data-checked={isSelected}
                   >
-                    {label}
-                    <button
-                      aria-label={`Remove ${label}`}
-                      type="button"
-                      onClick={(event) => removeValue(value, event)}
-                      onPointerDown={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                      }}
-                    >
-                      <IconPlaceholder
-                        lucide="X"
-                        tabler="IconX"
-                        hugeicons="Cancel01Icon"
-                        phosphor="XIcon"
-                        remixicon="RiCloseLine"
-                        className="size-3"
-                      />
-                    </button>
-                  </Badge>
+                    <span>{option.label}</span>
+                  </CommandItem>
                 );
               })}
-              <CommandInput
-                aria-label={`Search ${getColumnLabel(cell.column)}`}
-                ref={inputRef}
-                onKeyDown={onInputKeyDown}
-                placeholder={
-                  selectedValues.length > 0 ? undefined : "Search..."
-                }
-                className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
-              />
-            </div>
-            <CommandList className="max-h-full">
-              <CommandEmpty>No options found.</CommandEmpty>
-              <CommandGroup className="max-h-75 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5">
-                {options.map((option) => {
-                  const isSelected = selectedValuesSet.has(option.value);
-
-                  return (
-                    <CommandItem
-                      key={option.value}
-                      value={option.label}
-                      onSelect={() => onValueChange(option.value)}
-                      data-checked={isSelected}
-                    >
-                      <span>{option.label}</span>
-                    </CommandItem>
-                  );
-                })}
-              </CommandGroup>
-              {selectedValues.length > 0 && (
-                <>
-                  <CommandSeparator />
-                  <CommandGroup className="p-1.5">
-                    <CommandItem
-                      onSelect={clearAll}
-                      className="justify-center text-muted-foreground"
-                    >
-                      Clear all
-                    </CommandItem>
-                  </CommandGroup>
-                </>
-              )}
-            </CommandList>
-          </Command>
-        </CellEditorPopover>
-      ) : null}
+            </CommandGroup>
+            {selectedValues.length > 0 && (
+              <>
+                <CommandSeparator />
+                <CommandGroup className="p-1.5">
+                  <CommandItem
+                    onSelect={clearAll}
+                    className="justify-center text-muted-foreground"
+                  >
+                    Clear all
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            )}
+          </CommandList>
+        </Command>
+      </CellEditorPopover>
       {displayLabels.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
           {visibleLabels.map((label, index) => (
@@ -1300,143 +1317,141 @@ export function FileCell<TData extends RowData>(
         "ring-1 ring-primary/80 ring-inset": isDraggingOver,
       })}
     >
-      {isEditing ? (
-        <CellEditorPopover
-          cell={cell}
-          open={isEditing}
-          readOnly={readOnly}
-          containerRef={containerRef}
-          className="w-100"
-          onOpenChange={onOpenChange}
-          initialFocus={getInitialFocus}
-          onKeyDown={onEditorKeyDown}
-          overlap
-        >
-          <div className="flex flex-col gap-2 p-3">
-            <span id={labelId} className="sr-only">
-              File upload
-            </span>
-            <div
-              role="region"
-              aria-labelledby={labelId}
-              aria-describedby={descriptionId}
-              aria-invalid={!!error}
-              aria-disabled={isPending}
-              data-dragging={isDragging ? "" : undefined}
-              data-invalid={error ? "" : undefined}
-              data-disabled={isPending ? "" : undefined}
-              tabIndex={isDragging || isPending ? -1 : 0}
-              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-6 transition-colors outline-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50"
-              ref={dropzoneRef}
-              onClick={onDropzoneClick}
-              {...dropzoneDropProps}
-              onKeyDown={onDropzoneKeyDown}
-            >
-              <IconPlaceholder
-                lucide="Upload"
-                tabler="IconCloudUpload"
-                hugeicons="CloudUploadIcon"
-                phosphor="CloudArrowUpIcon"
-                remixicon="RiUploadCloudLine"
-                className="size-8 text-muted-foreground"
-              />
-              <div className="text-center text-sm">
-                <p className="font-medium">
-                  {isDragging ? "Drop files here" : "Drag files here"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  or click to browse
-                </p>
-              </div>
-              <p id={descriptionId} className="text-xs text-muted-foreground">
-                {maxFileSize
-                  ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Max ${maxFiles} files` : ""}`
-                  : maxFiles
-                    ? `Max ${maxFiles} files`
-                    : "Select files to upload"}
+      <CellEditorPopover
+        cell={cell}
+        open={isEditing}
+        readOnly={readOnly}
+        containerRef={containerRef}
+        className="w-100"
+        onOpenChange={onOpenChange}
+        initialFocus={getInitialFocus}
+        onKeyDown={onEditorKeyDown}
+        overlap
+      >
+        <div className="flex flex-col gap-2 p-3">
+          <span id={labelId} className="sr-only">
+            File upload
+          </span>
+          <div
+            role="region"
+            aria-labelledby={labelId}
+            aria-describedby={descriptionId}
+            aria-invalid={!!error}
+            aria-disabled={isPending}
+            data-dragging={isDragging ? "" : undefined}
+            data-invalid={error ? "" : undefined}
+            data-disabled={isPending ? "" : undefined}
+            tabIndex={isDragging || isPending ? -1 : 0}
+            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-6 transition-colors outline-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50"
+            ref={dropzoneRef}
+            onClick={onDropzoneClick}
+            {...dropzoneDropProps}
+            onKeyDown={onDropzoneKeyDown}
+          >
+            <IconPlaceholder
+              lucide="Upload"
+              tabler="IconCloudUpload"
+              hugeicons="CloudUploadIcon"
+              phosphor="CloudArrowUpIcon"
+              remixicon="RiUploadCloudLine"
+              className="size-8 text-muted-foreground"
+            />
+            <div className="text-center text-sm">
+              <p className="font-medium">
+                {isDragging ? "Drop files here" : "Drag files here"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                or click to browse
               </p>
             </div>
-            <input
-              type="file"
-              aria-labelledby={labelId}
-              aria-describedby={descriptionId}
-              multiple={multiple}
-              accept={accept}
-              className="sr-only"
-              ref={fileInputRef}
-              onChange={onFileInputChange}
-            />
-            {files.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {files.length} {files.length === 1 ? "file" : "files"}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-6 text-xs text-muted-foreground"
-                    onClick={() =>
-                      void deleteFiles(cellValue.map((file) => file.id))
-                    }
-                    disabled={isPending}
-                  >
-                    Clear all
-                  </Button>
-                </div>
-                <div className="max-h-50 space-y-1 overflow-y-auto">
-                  {files.map((file) => {
-                    const FileIcon = getFileIcon(file.type);
-                    const isFileUploading = uploadingIds.has(file.id);
-                    const isFileDeleting = deletingIds.has(file.id);
-                    const isFilePending = isFileUploading || isFileDeleting;
-
-                    return (
-                      <div
-                        key={file.id}
-                        data-pending={isFilePending ? "" : undefined}
-                        className="flex items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5 data-pending:opacity-60"
-                      >
-                        {FileIcon && (
-                          <FileIcon className="size-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <div className="flex-1 overflow-hidden">
-                          <p className="truncate text-sm">{file.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {isFileUploading
-                              ? "Uploading..."
-                              : isFileDeleting
-                                ? "Deleting..."
-                                : formatFileSize(file.size)}
-                          </p>
-                        </div>
-                        <Button
-                          aria-label={`Remove ${file.name}`}
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-5 rounded-sm"
-                          onClick={() => void deleteFiles([file.id])}
-                          disabled={isPending}
-                        >
-                          <IconPlaceholder
-                            lucide="X"
-                            tabler="IconX"
-                            hugeicons="Cancel01Icon"
-                            phosphor="XIcon"
-                            remixicon="RiCloseLine"
-                            className="size-3"
-                          />
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <p id={descriptionId} className="text-xs text-muted-foreground">
+              {maxFileSize
+                ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Max ${maxFiles} files` : ""}`
+                : maxFiles
+                  ? `Max ${maxFiles} files`
+                  : "Select files to upload"}
+            </p>
           </div>
-        </CellEditorPopover>
-      ) : null}
+          <input
+            type="file"
+            aria-labelledby={labelId}
+            aria-describedby={descriptionId}
+            multiple={multiple}
+            accept={accept}
+            className="sr-only"
+            ref={fileInputRef}
+            onChange={onFileInputChange}
+          />
+          {files.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {files.length} {files.length === 1 ? "file" : "files"}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-6 text-xs text-muted-foreground"
+                  onClick={() =>
+                    void deleteFiles(cellValue.map((file) => file.id))
+                  }
+                  disabled={isPending}
+                >
+                  Clear all
+                </Button>
+              </div>
+              <div className="max-h-50 space-y-1 overflow-y-auto">
+                {files.map((file) => {
+                  const FileIcon = getFileIcon(file.type);
+                  const isFileUploading = uploadingIds.has(file.id);
+                  const isFileDeleting = deletingIds.has(file.id);
+                  const isFilePending = isFileUploading || isFileDeleting;
+
+                  return (
+                    <div
+                      key={file.id}
+                      data-pending={isFilePending ? "" : undefined}
+                      className="flex items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5 data-pending:opacity-60"
+                    >
+                      {FileIcon && (
+                        <FileIcon className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <div className="flex-1 overflow-hidden">
+                        <p className="truncate text-sm">{file.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {isFileUploading
+                            ? "Uploading..."
+                            : isFileDeleting
+                              ? "Deleting..."
+                              : formatFileSize(file.size)}
+                        </p>
+                      </div>
+                      <Button
+                        aria-label={`Remove ${file.name}`}
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-5 rounded-sm"
+                        onClick={() => void deleteFiles([file.id])}
+                        disabled={isPending}
+                      >
+                        <IconPlaceholder
+                          lucide="X"
+                          tabler="IconX"
+                          hugeicons="Cancel01Icon"
+                          phosphor="XIcon"
+                          remixicon="RiCloseLine"
+                          className="size-3"
+                        />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </CellEditorPopover>
       {isDraggingOver ? (
         <div className="flex items-center justify-center gap-2 text-sm text-primary">
           <IconPlaceholder
@@ -1598,6 +1613,7 @@ function CellEditorPopover<TData extends RowData>({
   onOpenChange,
   overlap,
   className,
+  onKeyDown,
   ...props
 }: CellEditorPopoverProps<TData>) {
   const onEditorOpenChange = React.useCallback(
@@ -1628,6 +1644,15 @@ function CellEditorPopover<TData extends RowData>({
     [containerRef, overlap],
   );
 
+  const onEditorKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(event);
+      // The cell commits on Tab, so the popover must not close on it first.
+      if (event.key === "Tab") event.preventDefault();
+    },
+    [onKeyDown],
+  );
+
   return (
     <Popover open={open} onOpenChange={onPopoverOpenChange}>
       <PopoverContent
@@ -1639,6 +1664,7 @@ function CellEditorPopover<TData extends RowData>({
         sideOffset={0}
         className={cn(CELL_EDITOR_CLASS_NAME, className)}
         finalFocus={onFinalFocus}
+        onKeyDown={onEditorKeyDown}
         {...props}
       />
     </Popover>
@@ -1871,14 +1897,15 @@ function useCellEditorDismiss({
 
   const onFinalFocus = React.useCallback(() => {
     const container = containerRef.current;
+    const grid = container?.closest('[role="grid"]');
     const active = activeElement(ownerDocument(container));
-    if (
-      active !== ownerDocument(container).body &&
-      contains(container?.closest('[role="grid"]'), active)
-    ) {
+    if (active !== ownerDocument(container).body && contains(grid, active)) {
       return active instanceof HTMLElement ? active : null;
     }
-    return container;
+    const focusedCell = grid?.querySelector<HTMLElement>(
+      '[data-slot="data-grid-cell"][data-focused]',
+    );
+    return focusedCell ? getCellFocusTarget(focusedCell) : container;
   }, [containerRef]);
 
   return { onPopoverOpenChange, onFinalFocus };

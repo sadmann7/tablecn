@@ -249,7 +249,7 @@ function DataGridSortMenuContent<TData extends RowData>({
           aria-describedby={descriptionId}
           dir={dir}
           className={cn(
-            "flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95",
+            "flex w-(--available-width) max-w-(--available-width) flex-col gap-3.5 p-4 sm:w-auto sm:min-w-95",
             className,
           )}
           {...props}

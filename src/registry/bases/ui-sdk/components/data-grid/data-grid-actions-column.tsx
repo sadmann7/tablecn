@@ -11,7 +11,6 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
-import { useDataGridPopupContainer } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell-variants";
 import { Button } from "@/registry/bases/ui-sdk/ui/button";
 import {
   DropdownMenu,
@@ -76,14 +75,27 @@ function DataGridActionsCell<TData extends RowData>({
   actions,
   getAriaLabel,
 }: DataGridActionsCellProps<TData>) {
-  const popupContainer = useDataGridPopupContainer();
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = React.useState(false);
+  const [popupContainer, setPopupContainer] = React.useState<Element>();
+
+  const onOpenChange = React.useCallback((nextOpen: boolean) => {
+    if (nextOpen) {
+      setPopupContainer(
+        triggerRef.current?.closest('[data-slot="data-grid-wrapper"]') ??
+          undefined,
+      );
+    }
+    setOpen(nextOpen);
+  }, []);
 
   return (
     <div className="-mx-3 flex justify-center">
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger
           render={
             <Button
+              ref={triggerRef}
               aria-label={getAriaLabel(row)}
               variant="ghost"
               size="icon-sm"

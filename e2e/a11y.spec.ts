@@ -24,7 +24,7 @@ const SCREEN_READER_SOURCE = fs.readFileSync(
 const ANNOUNCEMENT_SETTLE_MS = 1000;
 
 const TABLE_BASES = ["radix", "base", "aria", "ui-sdk"] as const;
-const GRID_BASES = ["radix", "base"] as const;
+const GRID_BASES = ["radix", "base", "ui-sdk"] as const;
 
 const AXE_TAGS = [
   "wcag2a",
@@ -412,7 +412,88 @@ for (const base of GRID_BASES) {
             - checkbox "Select all" [checked=mixed]
       `);
     });
+
+    test("opens the context menu on its first item", async ({ page }) => {
+      const cell = gridCell(page, 2, "name");
+      await cell.click();
+
+      await page.keyboard.press("Shift+F10");
+      await expect(page.locator("[role=menu]:focus-within")).toHaveCount(1);
+      await page.keyboard.press("ArrowDown");
+      await expect(page.locator("[role=menuitem]:focus")).toHaveCount(1);
+      await expect(cell).toHaveAttribute("data-focused", "");
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(cell).toBeFocused();
+    });
+
+    test("saves a select option from the keyboard and closes", async ({
+      page,
+    }) => {
+      const cell = gridCell(page, 1, "department");
+      await cell.click();
+      const before = await cell.textContent();
+
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("option", { selected: true })).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(cell).toHaveText(before ?? "");
+      await page.keyboard.press("Enter");
+
+      await expect(page.getByRole("option")).toHaveCount(0);
+      await expect(cell).not.toHaveText(before ?? "");
+      await expect(cell).toBeFocused();
+    });
+
+    test("saves a picked day from the keyboard and closes", async ({
+      page,
+    }) => {
+      const cell = gridCell(page, 1, "startDate");
+      await cell.click();
+      const before = await cell.textContent();
+
+      await page.keyboard.press("Enter");
+      await expect(page.locator("[data-grid-cell-editor]")).toHaveCount(1);
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+
+      await expect(page.locator("[data-grid-cell-editor]")).toHaveCount(0);
+      await expect(cell).not.toHaveText(before ?? "");
+      await expect(cell).toBeFocused();
+    });
+
+    test("focuses the multi-select search on open", async ({ page }) => {
+      await gridCell(page, 1, "skills").click();
+
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("combobox", { name: "Search Skills" }),
+      ).toBeFocused();
+    });
+
+    test("saves long text and moves on with Tab", async ({ page }) => {
+      const cell = gridCell(page, 1, "feedback");
+      await cell.click();
+
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("textbox", { name: "Feedback" }),
+      ).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Tabbed");
+      await page.keyboard.press("Tab");
+
+      await expect(cell).toContainText("Tabbed");
+      await expect(gridCell(page, 1, "department")).toBeFocused();
+    });
   });
+}
+
+function gridCell(page: Page, row: number, columnId: string) {
+  return page.locator(
+    `[data-slot=data-grid-body] [role=row][aria-rowindex='${row + 1}'] [data-slot=data-grid-cell][data-column-id='${columnId}']`,
+  );
 }
 
 function focusedCellPosition(page: Page) {
