@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   createScrollAxisLock,
@@ -822,26 +822,58 @@ describe("scroll axis lock", () => {
     expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 40 })).toBe("x");
   });
 
-  it("only cancels mixed wheel input that needs correction", () => {
+  it("restores the frozen offset and releases it on other input or cleanup", () => {
     const grid = document.createElement("div");
     const remove = lockGridScrollAxis(grid);
-    function wheel(options: WheelEventInit) {
-      return grid.dispatchEvent(
-        // happy-dom's WheelEvent drops modifier keys.
-        Object.assign(new Event("wheel", { cancelable: true }), {
-          deltaMode: 0,
-          deltaX: 20,
-          deltaY: 4,
-          ...options,
-        }),
-      );
+    function scroll(options: WheelEventInit) {
+      // happy-dom's WheelEvent drops modifier keys.
+      const event = Object.assign(new Event("wheel", { cancelable: true }), {
+        deltaMode: 0,
+        deltaX: 20,
+        deltaY: 4,
+        ...options,
+      });
+      expect(grid.dispatchEvent(event)).toBe(true);
+      grid.scrollLeft += event.deltaX;
+      grid.scrollTop += event.deltaY;
+      grid.dispatchEvent(new Event("scroll"));
+      return grid.scrollTop;
     }
-    expect(wheel({ shiftKey: true })).toBe(true);
-    expect(wheel({ ctrlKey: true })).toBe(true);
-    expect(wheel({ deltaMode: 1 })).toBe(true);
-    expect(wheel({ deltaY: 0 })).toBe(true);
-    expect(wheel({})).toBe(false);
+    expect(scroll({})).toBe(0);
+    expect(grid.scrollLeft).toBe(20);
+    expect(scroll({ shiftKey: true })).toBe(4);
+    expect(scroll({ ctrlKey: true })).toBe(8);
+    expect(scroll({ deltaMode: 1 })).toBe(12);
+    expect(scroll({})).toBe(12);
+    expect(scroll({ deltaX: 4, deltaY: 20, shiftKey: true })).toBe(32);
+    const left = grid.scrollLeft;
+    expect(scroll({ deltaX: 4, deltaY: 20 })).toBe(52);
+    expect(grid.scrollLeft).toBe(left);
+    grid.dispatchEvent(new Event("keydown"));
+    grid.scrollTop = 50;
+    grid.dispatchEvent(new Event("scroll"));
+    expect(grid.scrollTop).toBe(50);
     remove();
-    expect(wheel({})).toBe(true);
+    expect(scroll({})).toBe(54);
+  });
+
+  it("lets programmatic jumps through and expires drift at a scroll boundary", () => {
+    vi.useFakeTimers();
+    const grid = document.createElement("div");
+    const remove = lockGridScrollAxis(grid);
+    try {
+      grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: 4 }));
+      grid.scrollTop = 200;
+      grid.dispatchEvent(new Event("scroll"));
+      expect(grid.scrollTop).toBe(200);
+      grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: 4 }));
+      vi.advanceTimersByTime(150);
+      grid.scrollTop = 202;
+      grid.dispatchEvent(new Event("scroll"));
+      expect(grid.scrollTop).toBe(202);
+    } finally {
+      remove();
+      vi.useRealTimers();
+    }
   });
 });

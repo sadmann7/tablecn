@@ -1246,6 +1246,8 @@ function getSizeVar(prefix: string, id: string) {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
 }
 
+const WHEEL_GESTURE_GAP = 150;
+
 export function createScrollAxisLock() {
   let lastTime = -Infinity;
   let crossDelta = 0;
@@ -1260,7 +1262,7 @@ export function createScrollAxisLock() {
   }: Pick<WheelEvent, "deltaX" | "deltaY" | "timeStamp">) {
     const dx = Math.abs(deltaX);
     const dy = Math.abs(deltaY);
-    if (timeStamp - lastTime >= 150) {
+    if (timeStamp - lastTime >= WHEEL_GESTURE_GAP) {
       x = 0;
       y = 0;
       crossDelta = 0;
@@ -1300,36 +1302,74 @@ export function createScrollAxisLock() {
 }
 
 export function lockGridScrollAxis(grid: HTMLElement) {
-  const getAxis = createScrollAxisLock();
+  let getAxis = createScrollAxisLock();
+  let axis: ReturnType<typeof getAxis>;
+  let pendingDrift = 0;
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+  let left = grid.scrollLeft;
+  let top = grid.scrollTop;
+
+  function releaseDrift() {
+    pendingDrift = 0;
+  }
+
+  function reset() {
+    clearTimeout(releaseTimer);
+    getAxis = createScrollAxisLock();
+    axis = undefined;
+    pendingDrift = 0;
+  }
 
   function onWheel(event: WheelEvent) {
     if (
       event.defaultPrevented ||
-      !event.cancelable ||
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
       event.deltaMode !== 0 ||
       getIsEditableTarget(event.target)
-    )
+    ) {
+      reset();
       return;
-    const axis = getAxis(event);
-    const { deltaX, deltaY } = event;
-    if (axis === "x" && deltaY !== 0) {
-      event.preventDefault();
-      grid.scrollBy({ left: deltaX, behavior: "instant" });
-    } else if (axis === "y" && deltaX !== 0) {
-      if (
-        (deltaY < 0 && grid.scrollTop <= 0) ||
-        (deltaY > 0 &&
-          grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1)
-      )
-        return;
-      event.preventDefault();
-      grid.scrollBy({ top: deltaY, behavior: "instant" });
+    }
+    const nextAxis = getAxis(event);
+    if (nextAxis !== axis) pendingDrift = 0;
+    axis = nextAxis;
+    if (axis === "x") pendingDrift += Math.abs(event.deltaY);
+    if (axis === "y") pendingDrift += Math.abs(event.deltaX);
+    if (pendingDrift > 0) {
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(releaseDrift, WHEEL_GESTURE_GAP);
     }
   }
 
-  grid.addEventListener("wheel", onWheel, { passive: false });
-  return () => grid.removeEventListener("wheel", onWheel);
+  function onScroll(event: Event) {
+    if (event.target !== grid) return;
+    // A passive wheel event can arrive after the compositor has moved the viewport.
+    if (pendingDrift > 0) {
+      const drift =
+        axis === "x" ? grid.scrollTop - top : grid.scrollLeft - left;
+      if (drift !== 0) {
+        if (Math.abs(drift) <= Math.ceil(pendingDrift)) {
+          if (axis === "x") grid.scrollTop = top;
+          else grid.scrollLeft = left;
+        }
+        pendingDrift = 0;
+      }
+    }
+    left = grid.scrollLeft;
+    top = grid.scrollTop;
+  }
+
+  grid.addEventListener("wheel", onWheel, { passive: true });
+  grid.addEventListener("scroll", onScroll, true);
+  grid.addEventListener("pointerdown", reset);
+  grid.addEventListener("keydown", reset);
+  return () => {
+    clearTimeout(releaseTimer);
+    grid.removeEventListener("wheel", onWheel);
+    grid.removeEventListener("scroll", onScroll, true);
+    grid.removeEventListener("pointerdown", reset);
+    grid.removeEventListener("keydown", reset);
+  };
 }
