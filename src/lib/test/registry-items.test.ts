@@ -25,10 +25,8 @@ const FILE_DIRECTORIES: Record<string, RegExp> = {
 const IMPLICIT_PACKAGES = new Set(["cn", "lucide-react", "react", "react-dom"]);
 
 // TODO: https://linear.app/gamepad/issue/BASE-289 React Aria has no data grid yet.
-// TODO: https://linear.app/gamepad/issue/BASE-538 UI SDK has no data grid yet.
 const MISSING_ITEMS: Record<string, RegExp> = {
   aria: /^data-grid/,
-  "ui-sdk": /^data-grid/,
 };
 
 const PRIMITIVE_PACKAGES: Record<string, string> = {
