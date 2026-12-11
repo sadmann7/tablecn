@@ -229,7 +229,7 @@ export function LongTextCell<TData extends RowData>(
         <Textarea
           aria-label={getColumnLabel(cell.column)}
           placeholder="Enter text..."
-          className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset dark:bg-transparent"
+          className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-0 dark:bg-transparent"
           ref={textareaRef}
           value={value}
           onBlur={onBlur}
@@ -1659,9 +1659,17 @@ function CellEditorPopover<TData extends RowData>({
   const anchor = React.useMemo(
     () => ({
       getBoundingClientRect: () => {
-        const rect =
-          containerRef.current?.getBoundingClientRect() ?? new DOMRect();
-        return overlap ? new DOMRect(rect.x, rect.y, rect.width, 0) : rect;
+        const container = containerRef.current;
+        if (!container) return new DOMRect();
+        const rect = container.getBoundingClientRect();
+        return overlap
+          ? new DOMRect(
+              rect.x + container.clientLeft,
+              rect.y,
+              container.clientWidth,
+              0,
+            )
+          : rect;
       },
     }),
     [containerRef, overlap],
@@ -1685,7 +1693,11 @@ function CellEditorPopover<TData extends RowData>({
         container={popupContainer}
         align="start"
         sideOffset={0}
-        className={cn(CELL_EDITOR_CLASS_NAME, className)}
+        className={cn(
+          CELL_EDITOR_CLASS_NAME,
+          overlap && "shadow-none ring-ring",
+          className,
+        )}
         finalFocus={onFinalFocus}
         onKeyDown={onEditorKeyDown}
         {...props}
