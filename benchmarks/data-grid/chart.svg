@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">
+<rect width="100%" height="100%" fill="#fafaf8"/>
+<g font-family="system-ui,sans-serif" fill="#122132">
+<text x="24" y="40" font-size="24">100,000 rows  /  Median milliseconds  /  Lower is better</text>
+<text x="24" y="68" font-size="14">Independent scales per panel. Canvas shown separately in gray. Missing measurements use a dash.</text>
+<text x="24" y="118" font-size="19">First row</text>
+<text x="24" y="152" font-size="14">tablecn</text>
+<rect x="146" y="138" width="260" height="17" fill="#047857"/>
+<text x="414" y="152" font-size="14">396.5</text>
+<text x="24" y="186" font-size="14">AG Grid</text>
+<rect x="146" y="172" width="164.06557377046127" height="17" fill="#345481"/>
+<text x="318.06557377046124" y="186" font-size="14">250.2</text>
+<text x="24" y="220" font-size="14">react-data-grid</text>
+<rect x="146" y="206" width="39.47540983603504" height="17" fill="#345481"/>
+<text x="193.47540983603506" y="220" font-size="14">60.2</text>
+<text x="24" y="254" font-size="14">RevoGrid</text>
+<rect x="146" y="240" width="97.31147540985134" height="17" fill="#345481"/>
+<text x="251.31147540985134" y="254" font-size="14">148.4</text>
+<text x="24" y="288" font-size="14">Glide (canvas)</text>
+<rect x="146" y="274" width="46.16393442616844" height="17" fill="#89949c"/>
+<text x="200.16393442616845" y="288" font-size="14">70.4</text>
+<text x="514" y="118" font-size="19">Sort</text>
+<text x="514" y="152" font-size="14">tablecn</text>
+<rect x="636" y="138" width="65.3507865426535" height="17" fill="#047857"/>
+<text x="709.3507865426535" y="152" font-size="14">218.9</text>
+<text x="514" y="186" font-size="14">AG Grid</text>
+<rect x="636" y="172" width="260" height="17" fill="#345481"/>
+<text x="904" y="186" font-size="14">870.9</text>
+<text x="514" y="220" font-size="14">react-data-grid</text>
+<rect x="636" y="206" width="44.184177287856045" height="17" fill="#345481"/>
+<text x="688.1841772878561" y="220" font-size="14">148</text>
+<text x="514" y="254" font-size="14">RevoGrid</text>
+<rect x="636" y="240" width="68.9631415776672" height="17" fill="#345481"/>
+<text x="712.9631415776672" y="254" font-size="14">231</text>
+<text x="514" y="288" font-size="14">Glide (canvas)</text>
+<rect x="636" y="274" width="49.02055345043179" height="17" fill="#89949c"/>
+<text x="693.0205534504317" y="288" font-size="14">164.2</text>
+<text x="24" y="358" font-size="19">Filter after sort</text>
+<text x="24" y="392" font-size="14">tablecn</text>
+<rect x="146" y="378" width="85.84429588095308" height="17" fill="#047857"/>
+<text x="239.8442958809531" y="392" font-size="14">153.1</text>
+<text x="24" y="426" font-size="14">AG Grid</text>
+<rect x="146" y="412" width="260" height="17" fill="#345481"/>
+<text x="414" y="426" font-size="14">463.7</text>
+<text x="24" y="460" font-size="14">react-data-grid</text>
+<rect x="146" y="446" width="26.80181151602995" height="17" fill="#345481"/>
+<text x="180.80181151602994" y="460" font-size="14">47.8</text>
+<text x="24" y="494" font-size="14">RevoGrid</text>
+<rect x="146" y="480" width="73.45266335993837" height="17" fill="#345481"/>
+<text x="227.45266335993836" y="494" font-size="14">131</text>
+<text x="24" y="528" font-size="14">Glide (canvas)</text>
+<rect x="146" y="514" width="26.689670045277527" height="17" fill="#89949c"/>
+<text x="180.68967004527752" y="528" font-size="14">47.6</text>
+<text x="514" y="358" font-size="19">Wheel p95</text>
+<text x="514" y="392" font-size="14">tablecn</text>
+<rect x="636" y="378" width="260" height="17" fill="#047857"/>
+<text x="904" y="392" font-size="14">32.7</text>
+<text x="514" y="426" font-size="14">AG Grid</text>
+<rect x="636" y="412" width="229.78593272222489" height="17" fill="#345481"/>
+<text x="873.7859327222249" y="426" font-size="14">28.9</text>
+<text x="514" y="460" font-size="14">react-data-grid</text>
+<rect x="636" y="446" width="168.56269113321952" height="17" fill="#345481"/>
+<text x="812.5626911332195" y="460" font-size="14">21.2</text>
+<text x="514" y="494" font-size="14">RevoGrid</text>
+<rect x="636" y="480" width="155.04587155985382" height="17" fill="#345481"/>
+<text x="799.0458715598538" y="494" font-size="14">19.5</text>
+<text x="514" y="528" font-size="14">Glide (canvas)</text>
+<rect x="636" y="514" width="136.7584097857572" height="17" fill="#89949c"/>
+<text x="780.7584097857572" y="528" font-size="14">17.2</text>
+</g></svg>

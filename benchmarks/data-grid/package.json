@@ -1,0 +1,26 @@
+{
+  "name": "grid-benchmark",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node run.mjs && node report.mjs \"${OUT:-output}\""
+  },
+  "dependencies": {
+    "@glideapps/glide-data-grid": "6.0.3",
+    "@revolist/revogrid": "4.34.0",
+    "@stencil/core": "4.45.6",
+    "ag-grid-community": "37.0.0",
+    "ag-grid-react": "37.0.0",
+    "esbuild": "0.28.2",
+    "lodash": "4.18.1",
+    "marked": "4.3.0",
+    "playwright": "1.66.0",
+    "react": "19.3.0",
+    "react-data-grid": "7.0.0-beta.64",
+    "react-dom": "19.3.0",
+    "react-dom18": "npm:react-dom@18.3.1",
+    "react-responsive-carousel": "3.2.23",
+    "react18": "npm:react@18.3.1",
+    "selenium-webdriver": "4.55.0"
+  }
+}
