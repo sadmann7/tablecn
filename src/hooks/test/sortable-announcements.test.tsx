@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as BaseSortable from "@/registry/bases/base/ui/sortable";
 import * as RadixSortable from "@/registry/bases/radix/ui/sortable";
+import * as UiSdkSortable from "@/registry/bases/ui-sdk/ui/sortable";
 
 const ROW_HEIGHT = 40;
 
@@ -29,6 +30,7 @@ afterEach(async () => {
 
 describe.each([
   ["base", BaseSortable],
+  ["ui-sdk", UiSdkSortable],
   ["radix", RadixSortable],
 ])("Sortable announcements (%s)", (_base, ui) => {
   function Fruits() {

@@ -13,11 +13,16 @@ import { DataTable as BaseDataTable } from "@/registry/bases/base/components/dat
 import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
@@ -54,6 +59,7 @@ const columns = columnHelper.columns([
 const bases = [
   ["radix", RadixDataTable, useRadixDataTable],
   ["base", BaseDataTable, useBaseDataTable],
+  ["ui-sdk", UiSdkDataTable, useUiSdkDataTable],
   ["aria", AriaDataTable, useAriaDataTable],
 ] as const;
 

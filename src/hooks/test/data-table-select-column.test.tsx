@@ -12,11 +12,17 @@ import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/us
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
 import { getDataTableSelectColumn as getBaseSelectColumn } from "@/registry/bases/base/components/data-table/data-table-select-column";
 import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 
@@ -25,26 +31,29 @@ interface Task {
   title: string;
 }
 
-describe("DataTableSelectHeader (base)", () => {
-  it("is checked and not indeterminate when every row is selected", () => {
-    const { table, selectAll } = renderDataTable(bases.base);
+describe.each(["base", "ui-sdk"] as const)(
+  "DataTableSelectHeader (%s)",
+  (base) => {
+    it("is checked and not indeterminate when every row is selected", () => {
+      const { table, selectAll } = renderDataTable(bases[base]);
 
-    act(() => table.toggleAllPageRowsSelected(true));
+      act(() => table.toggleAllPageRowsSelected(true));
 
-    expect(selectAll.getAttribute("aria-checked")).toBe("true");
-    expect(selectAll.hasAttribute("data-checked")).toBe(true);
-    expect(selectAll.hasAttribute("data-indeterminate")).toBe(false);
-  });
+      expect(selectAll.getAttribute("aria-checked")).toBe("true");
+      expect(selectAll.hasAttribute("data-checked")).toBe(true);
+      expect(selectAll.hasAttribute("data-indeterminate")).toBe(false);
+    });
 
-  it("is indeterminate when some rows are selected", () => {
-    const { table, selectAll } = renderDataTable(bases.base);
+    it("is indeterminate when some rows are selected", () => {
+      const { table, selectAll } = renderDataTable(bases[base]);
 
-    act(() => table.getRow("0").toggleSelected(true));
+      act(() => table.getRow("0").toggleSelected(true));
 
-    expect(selectAll.getAttribute("aria-checked")).toBe("mixed");
-    expect(selectAll.hasAttribute("data-indeterminate")).toBe(true);
-  });
-});
+      expect(selectAll.getAttribute("aria-checked")).toBe("mixed");
+      expect(selectAll.hasAttribute("data-indeterminate")).toBe(true);
+    });
+  },
+);
 
 // React Aria renders a native input, so state lives in its properties and on the wrapping label.
 describe("DataTableSelectHeader (aria)", () => {
@@ -84,6 +93,11 @@ const bases = {
     DataTable: AriaDataTable,
     useDataTable: useAriaDataTable,
     getDataTableSelectColumn: getAriaSelectColumn,
+  },
+  "ui-sdk": {
+    DataTable: UiSdkDataTable,
+    useDataTable: useUiSdkDataTable,
+    getDataTableSelectColumn: getUiSdkSelectColumn,
   },
 } as const;
 

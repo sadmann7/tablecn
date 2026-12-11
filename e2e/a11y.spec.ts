@@ -23,7 +23,7 @@ const SCREEN_READER_SOURCE = fs.readFileSync(
 
 const ANNOUNCEMENT_SETTLE_MS = 1000;
 
-const TABLE_BASES = ["radix", "base", "aria"] as const;
+const TABLE_BASES = ["radix", "base", "aria", "ui-sdk"] as const;
 const GRID_BASES = ["radix", "base"] as const;
 
 const AXE_TAGS = [

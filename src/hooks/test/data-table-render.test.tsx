@@ -14,11 +14,16 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
@@ -34,6 +39,11 @@ interface Task {
 const bases = [
   { name: "radix", DataTable, useDataTable },
   { name: "base", DataTable: BaseDataTable, useDataTable: useBaseDataTable },
+  {
+    name: "ui-sdk",
+    DataTable: UiSdkDataTable,
+    useDataTable: useUiSdkDataTable,
+  },
   { name: "aria", DataTable: AriaDataTable, useDataTable: useAriaDataTable },
 ] as const;
 

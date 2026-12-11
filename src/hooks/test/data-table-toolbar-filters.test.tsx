@@ -15,11 +15,17 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
+import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
+import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
@@ -77,6 +83,7 @@ const config = createDataTableConfig({
 const bases = [
   ["radix", RadixDataTable, RadixDataTableToolbar, useRadixDataTable],
   ["base", BaseDataTable, BaseDataTableToolbar, useBaseDataTable],
+  ["ui-sdk", UiSdkDataTable, UiSdkDataTableToolbar, useUiSdkDataTable],
   ["aria", AriaDataTable, AriaDataTableToolbar, useAriaDataTable],
 ] as const;
 
@@ -194,27 +201,35 @@ describe.each(bases)(
       ]);
     });
 
-    it.skipIf(name === "aria")(
-      "treats one click in the date range as that day",
-      () => {
-        const getTable = renderToolbar();
+    it.skipIf(name === "aria")("treats a range of one day as that day", () => {
+      const getTable = renderToolbar();
 
-        act(() => {
-          fireEvent.click(screen.getByRole("button", { name: /^Due/ }));
-        });
-        const dialog = screen.getByRole("dialog");
-        const cell = within(dialog).getAllByRole("button", { name: /\d/ });
-        const dayButton = cell.find((button) => button.dataset.day);
-        if (!dayButton) throw new Error("No day cell rendered");
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: /^Due/ }));
+      });
+      const dialog = screen.getByRole("dialog");
+      const dayButton =
+        within(dialog)
+          .queryAllByRole("button", { name: /\d/ })
+          .find((button) => button.dataset.day) ??
+        within(dialog)
+          .queryAllByRole("gridcell")
+          .find((cell) => /\d/.test(cell.textContent ?? ""));
+      if (!dayButton) throw new Error("No day cell rendered");
+      act(() => {
+        fireEvent.click(dayButton);
+      });
+      // UI SDK commits a range once both ends are chosen.
+      if (name === "ui-sdk") {
         act(() => {
           fireEvent.click(dayButton);
         });
+      }
 
-        const [item] = getTable().getColumnFilterItems();
-        expect(item).toMatchObject({ id: "dueAt", operator: "eq" });
-        expect(item?.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      },
-    );
+      const [item] = getTable().getColumnFilterItems();
+      expect(item).toMatchObject({ id: "dueAt", operator: "eq" });
+      expect(item?.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
 
     it("shows a single day stored as one date", () => {
       const getTable = renderToolbar();

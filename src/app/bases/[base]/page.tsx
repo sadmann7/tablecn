@@ -12,12 +12,13 @@ import { BasesControls } from "../components/bases-controls";
 import { BasesView } from "../components/bases-view";
 import { RadixDataGridDemo } from "../components/radix-data-grid-demo";
 import { RadixDataTableDemo } from "../components/radix-data-table-demo";
+import { UiSdkDataTableDemo } from "../components/ui-sdk-data-table-demo";
 import { type Base, BASES, getIsBase } from "../lib/data";
 
 export const metadata: Metadata = {
   title: "Bases",
   description:
-    "The same data table and data grid built on Radix UI, Base UI, and React Aria.",
+    "The same data table and data grid built on Radix UI, Base UI, React Aria, and UI SDK.",
 };
 
 const DEMOS: Record<
@@ -27,6 +28,7 @@ const DEMOS: Record<
   radix: { table: RadixDataTableDemo, grid: RadixDataGridDemo },
   base: { table: BaseDataTableDemo, grid: BaseDataGridDemo },
   aria: { table: AriaDataTableDemo, grid: null },
+  "ui-sdk": { table: UiSdkDataTableDemo, grid: null },
 };
 
 export function generateStaticParams() {

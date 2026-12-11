@@ -34,7 +34,7 @@ const OTHER_BASES = BASES.map((base) => base.name).filter(
   (name) => name !== RADIX,
 );
 const BASE_SPECIFIC_IMPORT =
-  /\bfrom\s+["'](?:radix-ui|@base-ui\/react|react-aria(?:-components)?|@\/registry\/bases\/)/;
+  /\bfrom\s+["'](?:radix-ui|@base-ui\/react|react-aria(?:-components)?|@ui-sdk\/|@\/registry\/bases\/)/;
 
 export type PairState = "identical" | (string & {});
 
