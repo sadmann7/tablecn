@@ -56,6 +56,7 @@ import {
   getIsDataColumn,
   getIsEditableTarget,
   getIsEventOnScrollbar,
+  getIsInGridPopup,
   getIsInPopover,
   getRowDisplayIndex,
   getSelectionEdgePosition,
@@ -1044,6 +1045,13 @@ function useDataGrid<TData extends RowData>({
 
   const onDataGridKeyDown = React.useCallback(
     (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        getIsInGridPopup(getTarget(event), dataGridRef.current)
+      ) {
+        return;
+      }
+
       mouseDownCellRef.current = null;
       const currentTable = tableRef.current;
       if (!currentTable) return;
@@ -1301,7 +1309,6 @@ function useDataGrid<TData extends RowData>({
           direction = altKey ? "pageright" : "pagedown";
           break;
         case "Escape":
-          if (event.defaultPrevented) return;
           if (hasCellRangeSelection || currentTable.getHasRowSelection()) {
             event.preventDefault();
             currentTable.clearSelection();
@@ -1415,7 +1422,7 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      if (!isInDataGrid) return;
+      if (!isInDataGrid || getIsInGridPopup(target, dataGridElement)) return;
 
       if (key === "Escape") {
         const hasSelections =
@@ -1547,6 +1554,7 @@ function useDataGrid<TData extends RowData>({
       const target = getTarget(event);
       if (!(target instanceof Element)) return;
       if (!contains(dataGridRef.current, target)) return;
+      if (getIsInGridPopup(target, dataGridRef.current)) return;
 
       const columnId =
         target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')

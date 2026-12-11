@@ -19,6 +19,7 @@ import {
   CELL_TINTS,
   getCellFocusTarget,
   getCellLayoutStyle,
+  getIsInGridPopup,
 } from "@/lib/data-grid-utils";
 
 interface DataGridCellElementProps<TData extends RowData>
@@ -114,7 +115,12 @@ export function DataGridCell<TData extends RowData>({
         return;
       }
 
-      if (event.defaultPrevented) return;
+      if (
+        event.defaultPrevented ||
+        getIsInGridPopup(event.target, event.currentTarget)
+      ) {
+        return;
+      }
 
       if (
         event.key === "ArrowUp" ||
