@@ -24,5 +24,13 @@ export async function fetchTasks(
   if (!response.ok) {
     throw new Error(`The tasks request failed with ${response.status}.`);
   }
-  return response.json();
+  const page: TasksPage = await response.json();
+  return {
+    ...page,
+    rows: page.rows.map((row) => ({
+      ...row,
+      createdAt: new Date(row.createdAt),
+      updatedAt: row.updatedAt ? new Date(row.updatedAt) : null,
+    })),
+  };
 }
