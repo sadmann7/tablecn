@@ -132,7 +132,8 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
       description:
         "Paging, sorting, and filters go through the URL to your database.",
       code: [
-        "const state = useDataTableUrlState(config);",
+        "const state =",
+        "  useDataTableUrlState(config);",
         "",
         "const { table } = useDataTable({",
         "  state,",
@@ -141,7 +142,7 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
         "  rowCount,",
         "});",
       ],
-      highlightedLines: [0, 6],
+      highlightedLines: [1, 7],
     },
     steps: [
       ...urlSteps(700, "?status=todo"),
@@ -158,9 +159,10 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
       description:
         "Pass every row once. Sorting, filtering, and paging run locally.",
       code: [
-        "const state = useDataTableUrlState(config, {",
-        '  mode: "client",',
-        "});",
+        "const state =",
+        "  useDataTableUrlState(config, {",
+        '    mode: "client",',
+        "  });",
         "",
         "const { table } = useDataTable({",
         "  state,",
@@ -168,7 +170,7 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
         "  columns,",
         "});",
       ],
-      highlightedLines: [1],
+      highlightedLines: [2],
     },
     steps: [
       {

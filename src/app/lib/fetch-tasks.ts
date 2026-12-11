@@ -18,7 +18,12 @@ export async function fetchTasks(
   { signal }: FetchTasksContext,
 ): Promise<TasksPage> {
   const search = tasksTableConfig.serialize(query);
-  const response = await fetch(`/api/tasks${search}`, { signal });
+  const response = await fetch(`/api/tasks${search}`, { signal }).catch(
+    (error: unknown) => {
+      if (signal.aborted) throw error;
+      throw new Error("The tasks request couldn't reach the server.");
+    },
+  );
   if (!response.ok) {
     throw new Error(`The tasks request failed with ${response.status}.`);
   }
