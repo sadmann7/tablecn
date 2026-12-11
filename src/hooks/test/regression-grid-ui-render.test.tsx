@@ -33,6 +33,10 @@ import {
   type UseDataGridProps,
 } from "@/registry/bases/radix/hooks/use-data-grid";
 import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
+import { DataGridFilterMenu as UiSdkDataGridFilterMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-filter-menu";
+import { DataGridSortMenu as UiSdkDataGridSortMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-sort-menu";
+import { DataGridViewMenu as UiSdkDataGridViewMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-view-menu";
+import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
 
 const { engine } = vi.hoisted(() => ({ engine: { gecko: false } }));
 
@@ -46,6 +50,9 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 
@@ -193,6 +200,13 @@ const menuBases = [
     BaseDataGridSortMenu,
     BaseDataGridViewMenu,
     useBaseDataGrid,
+  ],
+  [
+    "ui-sdk",
+    UiSdkDataGridFilterMenu,
+    UiSdkDataGridSortMenu,
+    UiSdkDataGridViewMenu,
+    useUiSdkDataGrid,
   ],
 ] as const;
 

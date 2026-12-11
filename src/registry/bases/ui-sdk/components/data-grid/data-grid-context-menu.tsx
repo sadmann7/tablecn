@@ -1,0 +1,172 @@
+"use client";
+
+import {
+  type ReactTable,
+  type RowData,
+  Subscribe,
+} from "@tanstack/react-table";
+import { createMenuController } from "@ui-sdk/react/menu";
+import * as React from "react";
+import { toast } from "sonner";
+
+import type { DataGridFeatures } from "@/lib/data-grid-features";
+import type { ContextMenuState } from "@/lib/data-grid-types";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/registry/bases/ui-sdk/ui/dropdown-menu";
+import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
+
+interface DataGridContextMenuProps<TData extends RowData> {
+  table: ReactTable<DataGridFeatures, TData, unknown>;
+  dataGridRef: React.RefObject<HTMLDivElement | null>;
+}
+
+export function DataGridContextMenu<TData extends RowData>(
+  props: DataGridContextMenuProps<TData>,
+) {
+  return (
+    <Subscribe source={props.table.atoms.contextMenu}>
+      {(contextMenu) => <ContextMenu {...props} contextMenu={contextMenu} />}
+    </Subscribe>
+  );
+}
+
+interface ContextMenuProps<
+  TData extends RowData,
+> extends DataGridContextMenuProps<TData> {
+  contextMenu: ContextMenuState;
+}
+
+const ContextMenu = React.memo(ContextMenuImpl, (prev, next) => {
+  if (prev.contextMenu.open !== next.contextMenu.open) return false;
+  if (!next.contextMenu.open) return true;
+  return (
+    prev.contextMenu.x === next.contextMenu.x &&
+    prev.contextMenu.y === next.contextMenu.y
+  );
+}) as typeof ContextMenuImpl;
+
+function ContextMenuImpl<TData extends RowData>({
+  table,
+  dataGridRef,
+  contextMenu,
+}: ContextMenuProps<TData>) {
+  const canEditCells = table.getCanEditSelectedCells();
+  const canDeleteRows = table.getCanDeleteRows();
+
+  const [menu] = React.useState(() => createMenuController());
+
+  React.useEffect(() => {
+    if (contextMenu.open) {
+      void menu.open({ anchor: { x: contextMenu.x, y: contextMenu.y } });
+    } else {
+      menu.close();
+    }
+  }, [menu, contextMenu.open, contextMenu.x, contextMenu.y]);
+
+  const onFinalFocus = React.useCallback(() => {
+    const focusedCell = table.getFocusedCell();
+    if (focusedCell && table.options.onCellFocus) {
+      table.options.onCellFocus({
+        rowId: focusedCell.row.id,
+        columnId: focusedCell.column.id,
+      });
+      return null;
+    }
+    return dataGridRef.current;
+  }, [table, dataGridRef]);
+
+  const onOpenChange = React.useCallback(
+    (open: boolean) => {
+      if (!open) table.closeContextMenu();
+    },
+    [table],
+  );
+
+  const onCopy = React.useCallback(() => {
+    void table.copySelectedCells();
+  }, [table]);
+
+  const onCut = React.useCallback(() => {
+    void table.cutSelectedCells();
+  }, [table]);
+
+  const onClear = React.useCallback(() => {
+    const clearedCount = table.clearCells(table.getSelectedCells());
+    if (clearedCount === 0) return;
+
+    toast.success(
+      `${clearedCount} cell${clearedCount !== 1 ? "s" : ""} cleared`,
+    );
+  }, [table]);
+
+  const onDelete = React.useCallback(() => {
+    const rowIds = new Set(table.getSelectedCells().map((cell) => cell.rowId));
+    if (rowIds.size === 0) return;
+
+    table.deleteRows(Array.from(rowIds));
+
+    toast.success(`${rowIds.size} row${rowIds.size !== 1 ? "s" : ""} deleted`);
+  }, [table]);
+
+  return (
+    <DropdownMenu controller={menu} onOpenChange={onOpenChange}>
+      <DropdownMenuContent
+        data-grid-popover=""
+        align="start"
+        className="w-48"
+        finalFocus={onFinalFocus}
+      >
+        <DropdownMenuItem onSelect={onCopy}>
+          <IconPlaceholder
+            lucide="CopyIcon"
+            tabler="IconCopy"
+            hugeicons="Copy01Icon"
+            phosphor="CopyIcon"
+            remixicon="RiFileCopyLine"
+          />
+          Copy
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCut} disabled={!canEditCells}>
+          <IconPlaceholder
+            lucide="ScissorsIcon"
+            tabler="IconCut"
+            hugeicons="ScissorIcon"
+            phosphor="ScissorsIcon"
+            remixicon="RiScissorsLine"
+          />
+          Cut
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onClear} disabled={!canEditCells}>
+          <IconPlaceholder
+            lucide="EraserIcon"
+            tabler="IconEraser"
+            hugeicons="DeleteIcon"
+            phosphor="EraserIcon"
+            remixicon="RiEraserLine"
+          />
+          Clear
+        </DropdownMenuItem>
+        {canDeleteRows && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <IconPlaceholder
+                lucide="Trash2Icon"
+                tabler="IconTrash"
+                hugeicons="Delete02Icon"
+                phosphor="TrashIcon"
+                remixicon="RiDeleteBinLine"
+              />
+              Delete rows
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
