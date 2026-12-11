@@ -5,6 +5,7 @@
 @import "tw-animate-css";
 
 @import "shadcn/tailwind.css";
+@source not "../../benchmarks";
 
 @custom-variant style-vega (&:where(.style-vega *));
 @custom-variant style-nova (&:where(.style-nova *));
