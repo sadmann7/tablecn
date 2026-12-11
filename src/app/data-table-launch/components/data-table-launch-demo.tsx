@@ -14,7 +14,7 @@ import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-tabl
 import { useDataTableLaunchServer } from "../hooks/use-data-table-launch-server";
 import { useDataTableLaunchTimeline } from "../hooks/use-data-table-launch-timeline";
 import { useStageScale } from "../hooks/use-stage-scale";
-import { type DataTableLaunchTask, launchTasks } from "../lib/data";
+import { launchTasks } from "../lib/data";
 import {
   COLUMN_SNIPPETS,
   type DataTableLaunchScene,

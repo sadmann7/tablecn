@@ -20,9 +20,9 @@ import type {
 } from "@/lib/data-table-types";
 
 import {
+  type AnyDataTableConfig,
   applyColumnConfig,
   applyLocalColumnRules,
-  type AnyDataTableConfig,
   getColumnRuleWarnings,
   getLocalFilterVariants,
   type InferDataTableQuery,
@@ -124,7 +124,7 @@ type UseDataTableProps<TData extends RowData> = DataTableBaseProps<TData> &
   (
     | LocalStateProps
     | (QueryStateProps & {
-        state: DataTableState<DataTableQuery, "server">;
+        state: DataTableState;
         rowCount?: number;
       })
     | (QueryStateProps & {
@@ -170,7 +170,7 @@ function useDataTableState<TConfig extends AnyDataTableConfig>(
     defaultQuery,
     debounceMs = QUERY_DEBOUNCE_MS,
   }: UseDataTableStateOptions<TConfig> = {},
-): DataTableState<InferDataTableQuery<TConfig>, "server"> {
+): DataTableState<InferDataTableQuery<TConfig>> {
   const store = useLocalDataTableStore(
     getConfigRules(config),
     "server",

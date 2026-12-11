@@ -22,6 +22,7 @@ import { getDataTableSelectColumn as getRadixSelectColumn } from "@/registry/bas
 import { DataTableSkeleton as RadixDataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
 import { DataTableSkeleton as UiSdkDataTableSkeleton } from "@/registry/bases/ui-sdk/components/data-table/data-table-skeleton";
@@ -216,14 +217,14 @@ describe.each(bases)("DataTable accessibility ($name)", (ui) => {
   });
 
   it("reads the server result count once new data arrives", () => {
-    const { table, rerender } = renderServerTable(ui, data.slice(0, 10), 3);
+    const { table, rerender } = renderServerTable(ui, data.slice(0, 10), 30);
     vi.useFakeTimers();
 
-    expect(getResultStatus()).toBe("Page 1 of 3");
+    expect(getResultStatus()).toBe("30 results, page 1 of 3");
 
     act(() => table.setColumnFilters([{ id: "status", value: ["done"] }]));
     settleResultStatus();
-    expect(getResultStatus()).toBe("Page 1 of 3");
+    expect(getResultStatus()).toBe("30 results, page 1 of 3");
 
     rerender(data.slice(0, 1), 1);
     settleResultStatus();
@@ -234,21 +235,15 @@ describe.each(bases)("DataTable accessibility ($name)", (ui) => {
     expect(getResultStatus()).toBe("No results");
   });
 
-  it("reads only the page when the server doesn't know the page count", () => {
-    const { rerender } = renderServerTable(ui, data.slice(0, 10), -1);
+  it("reads only the page when the server doesn't know the row count", () => {
+    const { rerender } = renderServerTable(ui, data.slice(0, 10));
     vi.useFakeTimers();
 
     expect(getResultStatus()).toBe("Page 1");
 
-    rerender([], -1);
+    rerender([]);
     settleResultStatus();
     expect(getResultStatus()).toBe("No results");
-  });
-
-  it("keeps a known row count when the page count is unknown", () => {
-    renderServerTable(ui, data.slice(0, 10), -1, 120);
-
-    expect(getResultStatus()).toBe("120 results, page 1");
   });
 
   it("keeps the filter clear icon out of the trigger's focus and accessibility tree", () => {
@@ -289,6 +284,7 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
 
 const config = createDataTableConfig({
   columns: { title: {}, status: { variant: "select" } },
+  enableGlobalFilter: true,
 });
 
 function renderTable(ui: Base, search = "") {
@@ -300,8 +296,7 @@ function renderTable(ui: Base, search = "") {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      state: useDataTableUrlState(config, { mode: "client" }),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -327,24 +322,18 @@ function renderTable(ui: Base, search = "") {
   return { ...view, table };
 }
 
-function renderServerTable(
-  ui: Base,
-  rows: Task[],
-  pageCount: number,
-  rowCount?: number,
-) {
+function renderServerTable(ui: Base, rows: Task[], rowCount?: number) {
   const { DataTable, useDataTable } = ui;
   const columns = getColumns(ui);
   const tableRef: {
     current?: ReturnType<typeof useRadixDataTable<Task>>["table"];
   } = {};
 
-  function Harness(props: { rows: Task[]; pageCount: number }) {
+  function Harness(props: { rows: Task[]; rowCount?: number }) {
     const { table } = useDataTable<Task>({
-      config,
+      state: useDataTableUrlState(config),
       data: props.rows,
-      pageCount: props.pageCount,
-      rowCount,
+      rowCount: props.rowCount,
       columns,
       getRowId: (row) => row.id,
     });
@@ -353,23 +342,23 @@ function renderServerTable(
     return <DataTable aria-label="Tasks" table={table} />;
   }
 
-  function renderHarness(nextRows: Task[], nextPageCount: number) {
+  function renderHarness(nextRows: Task[], nextRowCount?: number) {
     return (
       <NuqsTestingAdapter hasMemory>
-        <Harness rows={nextRows} pageCount={nextPageCount} />
+        <Harness rows={nextRows} rowCount={nextRowCount} />
       </NuqsTestingAdapter>
     );
   }
 
-  const view = render(renderHarness(rows, pageCount));
+  const view = render(renderHarness(rows, rowCount));
 
   const table = tableRef.current;
   if (!table) throw new Error("Table did not render");
 
   return {
     table,
-    rerender: (nextRows: Task[], nextPageCount: number) =>
-      view.rerender(renderHarness(nextRows, nextPageCount)),
+    rerender: (nextRows: Task[], nextRowCount?: number) =>
+      view.rerender(renderHarness(nextRows, nextRowCount)),
   };
 }
 
@@ -394,10 +383,8 @@ function getColumns({ getDataTableSelectColumn }: Base) {
     columnHelper.accessor("status", {
       id: "status",
       header: "Status",
-      enableColumnFilter: true,
       meta: {
         label: "Status",
-        variant: "select",
         options: [
           { label: "Todo", value: "todo" },
           { label: "Done", value: "done" },

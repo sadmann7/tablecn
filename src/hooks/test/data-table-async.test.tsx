@@ -23,6 +23,7 @@ import * as baseHooks from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import * as radixHooks from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import * as uiSdkHooks from "@/registry/bases/ui-sdk/hooks/use-data-table";
@@ -92,6 +93,7 @@ const config = createDataTableConfig({
   },
   defaultPageSize: 2,
   pageSizeOptions: [2, 10],
+  enableGlobalFilter: true,
 });
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
@@ -108,7 +110,7 @@ interface AsyncProps {
   onRetry?: () => void;
 }
 
-describe.each(bases)("useDataTableView async states ($name)", (ui) => {
+describe.each(bases)("useDataTable async states ($name)", (ui) => {
   afterEach(async () => {
     vi.useRealTimers();
     await virtual.stop();
@@ -202,14 +204,14 @@ describe.each(bases)("useDataTableView async states ($name)", (ui) => {
   });
 
   it("moves focus to the table frame after Reset clears the filters", () => {
-    const hooks = ui.hooks as typeof radixHooks;
+    const { hooks } = ui;
     const tableRef: {
-      current?: ReturnType<typeof radixHooks.useDataTableView<Task>>["table"];
+      current?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
     } = {};
 
     function Harness() {
-      const state = hooks.useDataTableState({ config });
-      const { table } = hooks.useDataTableView({
+      const state = hooks.useDataTableState(config);
+      const { table } = hooks.useDataTable({
         state,
         columns,
         data: tasks.slice(0, 2),
@@ -263,7 +265,7 @@ describe.each(bases)("useDataTableView async states ($name)", (ui) => {
 describe("useDataTableUrlState and useDataTableState", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("sends one fetch query and writes the URL once for 13 typed keys", () => {
+  it("changes the query once and writes the URL once for 13 typed keys", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
     const { fetchQueries, getTable: getUrlTable } = renderStateHook("url", {
@@ -287,7 +289,7 @@ describe("useDataTableUrlState and useDataTableState", () => {
     );
   });
 
-  it("sends one fetch query for 13 typed keys in local state", () => {
+  it("changes the query once for 13 typed keys in local state", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const { fetchQueries, getTable: getLocalTable } = renderStateHook("local");
 
@@ -319,12 +321,11 @@ describe("useDataTableUrlState and useDataTableState", () => {
 });
 
 describe.each(["url", "local"] as const)("state.setQuery (%s)", (kind) => {
-  it("changes fetchQuery at once, even when it adds a filter", () => {
+  it("changes the query at once, even when it adds a filter", () => {
     const { fetchQueries, getState } = renderStateHook(kind);
 
     act(() => getState().setQuery({ filters: [doneFilter] }));
 
-    expect(getState().isDebouncing).toBe(false);
     expect(fetchQueries.map((query) => query.filters[0]?.value)).toEqual([
       undefined,
       ["done"],
@@ -358,17 +359,17 @@ describe.each(["url", "local"] as const)("state.setQuery (%s)", (kind) => {
   });
 });
 
-describe("useDataTable server call sites", () => {
-  it("renders an existing server call idle and still clamps the page in the URL", async () => {
+describe("useDataTableUrlState with server components", () => {
+  it("renders idle with rows from the server and still clamps the page in the URL", async () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
 
     function Harness() {
+      const state = useDataTableUrlState(config, { shallow: false });
       const { table } = radixHooks.useDataTable<Task>({
-        config,
+        state,
         columns,
         data: tasks.slice(0, 2),
-        pageCount: 3,
-        shallow: false,
+        rowCount: 6,
       });
       return <RadixDataTable aria-label="Tasks" table={table} />;
     }
@@ -389,14 +390,75 @@ describe("useDataTable server call sites", () => {
       expect(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).toBe("?page=3"),
     );
   });
+
+  it("shows the table as refreshing while the server renders the next page", async () => {
+    const pages = new Map([[1, Promise.resolve()]]);
+    const nextPage = createDeferred();
+    pages.set(2, nextPage.promise);
+    const tableRef: {
+      current?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+    } = {};
+
+    function ServerRows({ page }: { page: number }) {
+      React.use(pages.get(page) ?? Promise.resolve());
+      return <span>{`Server page ${page}`}</span>;
+    }
+
+    function Harness() {
+      const state = useDataTableUrlState(config, { shallow: false });
+      const { table } = radixHooks.useDataTable<Task>({
+        state,
+        columns,
+        data: tasks.slice(0, 2),
+        rowCount: 6,
+      });
+      tableRef.current = table;
+      return (
+        <>
+          <RadixDataTable aria-label="Tasks" table={table} />
+          <ServerRows page={state.query.page} />
+        </>
+      );
+    }
+
+    await act(async () => {
+      render(
+        <NuqsTestingAdapter hasMemory>
+          <React.Suspense fallback="Loading">
+            <Harness />
+          </React.Suspense>
+        </NuqsTestingAdapter>,
+      );
+    });
+    expect(screen.getByText("Server page 1")).toBeDefined();
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("false");
+
+    await act(async () => tableRef.current?.nextPage());
+
+    expect(screen.getByText("Server page 1")).toBeDefined();
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("true");
+
+    await act(async () => nextPage.resolve());
+
+    expect(screen.getByText("Server page 2")).toBeDefined();
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("false");
+  });
 });
 
+function createDeferred() {
+  let resolve = () => {};
+  const promise = new Promise<void>((onResolve) => {
+    resolve = onResolve;
+  });
+  return { promise, resolve };
+}
+
 function renderAsync(ui: Base, props: AsyncProps) {
-  const hooks = ui.hooks as typeof radixHooks;
+  const { hooks } = ui;
 
   function Harness(harnessProps: AsyncProps) {
-    const state = hooks.useDataTableState({ config });
-    const { table } = hooks.useDataTableView({
+    const state = hooks.useDataTableState(config);
+    const { table } = hooks.useDataTable({
       state,
       columns,
       getRowId: (row) => row.id,
@@ -425,31 +487,31 @@ const doneFilter = {
   variant: "select",
   operator: "inArray",
   filterId: "done",
-} as const satisfies radixHooks.DataTableState["fetchQuery"]["filters"][number];
+} as const satisfies radixHooks.DataTableState["query"]["filters"][number];
 
 function renderStateHook(
   kind: StateKind,
   { onUrlUpdate, hasScopeEffect = false }: StateHookOptions = {},
 ) {
-  const fetchQueries: radixHooks.DataTableState["fetchQuery"][] = [];
+  const fetchQueries: radixHooks.DataTableState["query"][] = [];
   const stateRef: { current?: radixHooks.DataTableState } = {};
   let renders = 0;
   const tableRef: {
-    current?: ReturnType<typeof radixHooks.useDataTableView<Task>>["table"];
+    current?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
   } = {};
 
   function Table({ state }: { state: radixHooks.DataTableState }) {
     renders++;
     stateRef.current = state;
-    const { fetchQuery, setQuery } = state;
+    const { query, setQuery } = state;
     React.useEffect(() => {
       if (hasScopeEffect) setQuery({ filters: [doneFilter] });
     }, [setQuery]);
     React.useEffect(() => {
-      fetchQueries.push(fetchQuery);
-    }, [fetchQuery]);
+      fetchQueries.push(query);
+    }, [query]);
 
-    const { table } = radixHooks.useDataTableView({
+    const { table } = radixHooks.useDataTable({
       state,
       columns,
       data: tasks.slice(0, 2),
@@ -460,11 +522,11 @@ function renderStateHook(
   }
 
   function UrlHarness() {
-    return <Table state={radixHooks.useDataTableUrlState({ config })} />;
+    return <Table state={useDataTableUrlState(config)} />;
   }
 
   function LocalHarness() {
-    return <Table state={radixHooks.useDataTableState({ config })} />;
+    return <Table state={radixHooks.useDataTableState(config)} />;
   }
 
   render(
@@ -492,7 +554,7 @@ function renderStateHook(
 }
 
 function typeTitle(
-  getTable: () => ReturnType<typeof radixHooks.useDataTableView<Task>>["table"],
+  getTable: () => ReturnType<typeof radixHooks.useDataTable<Task>>["table"],
   text: string,
 ) {
   for (let index = 1; index <= text.length; index++) {

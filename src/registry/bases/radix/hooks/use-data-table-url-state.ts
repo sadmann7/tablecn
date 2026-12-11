@@ -1,7 +1,8 @@
+import type { Options as QueryStateOptions } from "nuqs";
+
 import {
   createParser,
   debounce,
-  type Options as QueryStateOptions,
   parseAsNativeArrayOf,
   useQueryStates,
 } from "nuqs";
@@ -28,11 +29,6 @@ import {
 } from "@/lib/data-table-state";
 
 const QUERY_DEBOUNCE_MS = 300;
-
-const urlParsersCache = new WeakMap<
-  DataTableConfigInternals,
-  ReturnType<typeof createUrlParsers>
->();
 
 interface UseDataTableUrlStateOptions<TMode extends DataTableMode> extends Pick<
   QueryStateOptions,
@@ -149,6 +145,11 @@ function useDataTableUrlState<
     debounceMs,
   );
 }
+
+const urlParsersCache = new WeakMap<
+  DataTableConfigInternals,
+  ReturnType<typeof createUrlParsers>
+>();
 
 function getUrlParsers(rules: DataTableConfigInternals) {
   let parsers = urlParsersCache.get(rules);

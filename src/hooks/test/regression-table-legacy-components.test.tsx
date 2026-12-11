@@ -26,6 +26,7 @@ import { DataTableColumnHeader } from "@/registry/bases/radix/components/data-ta
 import { DataTableFilterMenu } from "@/registry/bases/radix/components/data-table/data-table-filter-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import {
   Command,
   CommandItem,
@@ -77,6 +78,7 @@ const config = createDataTableConfig({
     status: { variant: "select" },
     createdAt: { variant: "date" },
   },
+  enableGlobalFilter: true,
 });
 
 const data: Task[] = [
@@ -255,8 +257,7 @@ function toCalendarDay(date: Date) {
 function renderToolbar(searchParams: string) {
   function Harness() {
     const { table } = useDataTable<Task>({
-      mode: "client",
-      config,
+      state: useDataTableUrlState(config, { mode: "client" }),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -281,8 +282,7 @@ function renderFilterMenu(filters: ColumnFilterItem[]) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      state: useDataTableUrlState(config, { mode: "client" }),
       data,
       columns,
       getRowId: (row) => row.id,

@@ -135,11 +135,12 @@ export function createDataTableConfig<
   }
 
   const sortableIds = getSortableIds<TColumns>(columns);
+  const sortableColumnIds: readonly string[] = sortableIds;
   const maxPageSize = Math.max(defaultPageSize, ...pageSizeOptions);
   const stateCodecs: DataTableStateCodecs = {
     page: getIntegerCodec(1),
     perPage: getIntegerCodec(1, maxPageSize),
-    sort: getSortingCodec<string>(sortableIds),
+    sort: getSortingCodec(sortableColumnIds),
     joinOperator: getOneOfCodec(JOIN_OPERATORS),
     search: { parse: String, serialize: String, eq: Object.is },
   };

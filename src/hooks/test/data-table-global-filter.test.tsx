@@ -18,6 +18,7 @@ import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/d
 import { DataTableAdvancedToolbar as RadixDataTableAdvancedToolbar } from "@/registry/bases/radix/components/data-table/data-table-advanced-toolbar";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { DataTableAdvancedToolbar as UiSdkDataTableAdvancedToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-advanced-toolbar";
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
@@ -52,7 +53,10 @@ const columns = columnHelper.columns([
   columnHelper.accessor("title", { id: "title", header: "Title" }),
 ]);
 
-const config = createDataTableConfig({ columns: { title: {} } });
+const config = createDataTableConfig({
+  columns: { title: {} },
+  enableGlobalFilter: true,
+});
 
 const configWithoutSearch = createDataTableConfig({
   columns: { title: {} },
@@ -107,11 +111,13 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable<Task>({
-          mode: "client",
+          state: useDataTableUrlState(
+            enableGlobalFilter === false ? configWithoutSearch : config,
+            { mode: "client" },
+          ),
           data,
           columns,
           getRowId: (row) => row.id,
-          config: enableGlobalFilter === false ? configWithoutSearch : config,
         });
         tableRef.current = table;
 

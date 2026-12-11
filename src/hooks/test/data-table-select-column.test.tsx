@@ -12,6 +12,7 @@ import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/us
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
 import { getDataTableSelectColumn as getBaseSelectColumn } from "@/registry/bases/base/components/data-table/data-table-select-column";
 import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
@@ -106,7 +107,10 @@ const data: Task[] = Array.from({ length: 5 }, (_, index) => ({
   title: `Task ${index}`,
 }));
 
-const config = createDataTableConfig({ columns: { title: {} } });
+const config = createDataTableConfig({
+  columns: { title: {} },
+  enableGlobalFilter: true,
+});
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
@@ -125,8 +129,7 @@ function renderDataTable({
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      state: useDataTableUrlState(config, { mode: "client" }),
       data,
       columns,
       getRowId: (row) => row.id,
