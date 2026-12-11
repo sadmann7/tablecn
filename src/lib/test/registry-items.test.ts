@@ -125,6 +125,23 @@ describe("registry.json", () => {
     },
   );
 
+  it("installs only the ui sdk primitives each item imports", () => {
+    const unused = resolveBaseItems(registry, "ui-sdk").flatMap((item) => {
+      const contents = (item.files ?? []).map((file) =>
+        readFileSync(path.join(ROOT, file.path), "utf8"),
+      );
+      return (item.registryDependencies ?? [])
+        .filter((name) => !name.includes("/") && !name.includes(":"))
+        .filter(
+          (name) =>
+            !contents.some((content) => content.includes(`/ui/${name}"`)),
+        )
+        .map((name) => `${item.name}: ${name}`);
+    });
+
+    expect(unused).toEqual([]);
+  });
+
   it("flags a local import the item doesn't ship", () => {
     const item = resolveBaseItems(registry, "radix").find(
       (entry) => entry.name === "data-grid",
