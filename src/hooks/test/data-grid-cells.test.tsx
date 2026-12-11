@@ -1,12 +1,22 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type * as React from "react";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { CellEditorProps, FileCellData } from "@/lib/data-grid-types";
 
+import { DataGrid as BaseDataGrid } from "@/registry/bases/base/components/data-grid/data-grid";
+import { getDataGridSelectColumn as getBaseDataGridSelectColumn } from "@/registry/bases/base/components/data-grid/data-grid-select-column";
+import { useDataGrid as useBaseDataGrid } from "@/registry/bases/base/hooks/use-data-grid";
+import { TooltipProvider as BaseTooltipProvider } from "@/registry/bases/base/ui/tooltip";
 import { DataGrid as RadixDataGrid } from "@/registry/bases/radix/components/data-grid/data-grid";
 import { getDataGridSelectColumn as getRadixDataGridSelectColumn } from "@/registry/bases/radix/components/data-grid/data-grid-select-column";
 import {
@@ -27,6 +37,9 @@ vi.mock("sonner", () => ({
   }),
 }));
 
+vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -213,6 +226,13 @@ const radixBase: GridBase = {
 
 const bases: GridBase[] = [
   radixBase,
+  {
+    name: "base",
+    DataGrid: BaseDataGrid,
+    useDataGrid: useBaseDataGrid,
+    getDataGridSelectColumn: getBaseDataGridSelectColumn,
+    Wrapper: BaseTooltipProvider,
+  },
   {
     name: "ui-sdk",
     DataGrid: UiSdkDataGrid,
@@ -820,7 +840,7 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
       press(document.activeElement, "Enter");
 
       expect(getValue("1", "stance")).toBe("regular");
-      expect(screen.queryByRole("option")).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
       expect(document.activeElement).toBe(getCell("1", "stance"));
     });
   });
@@ -1227,7 +1247,7 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
       expect(table.getFocusedCell()?.column.id).toBe("name");
     });
 
-    it("closes a popover editor on Cmd+Enter without changing the value", () => {
+    it("closes a popover editor on Cmd+Enter without changing the value", async () => {
       const { getCell, getValue, focus, table } = renderDataGrid();
 
       focus("1", "stance");
@@ -1236,7 +1256,7 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
 
       expect(getValue("1", "stance")).toBe("goofy");
       expect(table.getEditingCell()).toBeNull();
-      expect(screen.queryByRole("option")).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
     });
 
     it("closes a popover editor on Tab and moves to the next column", () => {
