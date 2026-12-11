@@ -146,6 +146,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
         {column.getCanSort() && (
           <>
             <DropdownMenuCheckboxItem
+              closeOnSelect
               className="[&_svg]:text-muted-foreground"
               checked={sortDirection === "asc"}
               onCheckedChange={() => onSortDirectionChange("asc")}
@@ -160,6 +161,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
               Asc
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
+              closeOnSelect
               className="[&_svg]:text-muted-foreground"
               checked={sortDirection === "desc"}
               onCheckedChange={() => onSortDirectionChange("desc")}
@@ -177,6 +179,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
         )}
         {column.getCanHide() && (
           <DropdownMenuCheckboxItem
+            closeOnSelect
             className="[&_svg]:text-muted-foreground"
             checked={!isVisible}
             onCheckedChange={() => column.toggleVisibility(false)}

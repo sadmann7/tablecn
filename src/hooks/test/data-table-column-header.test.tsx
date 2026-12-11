@@ -1,5 +1,11 @@
 import { createColumnHelper, useTable } from "@tanstack/react-table";
-import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -125,3 +131,33 @@ describe.each([
     expect(trigger.className).toContain("max-w-[calc(100%+(--spacing(1.5)))]");
   });
 });
+
+describe.each([
+  [
+    "radix",
+    RadixDataTableColumnHeader,
+    (trigger: HTMLElement) => fireEvent.keyDown(trigger, { key: "Enter" }),
+  ],
+  [
+    "ui-sdk",
+    UiSdkDataTableColumnHeader,
+    (trigger: HTMLElement) => fireEvent.click(trigger),
+  ],
+])(
+  "%s DataTableColumnHeader menu",
+  (_base, DataTableColumnHeader, openMenu) => {
+    it("closes the menu once a sort direction is chosen", async () => {
+      const { result } = renderHook(() =>
+        useTable({ features: dataTableFeatures, columns, data }),
+      );
+      const code = result.current.getColumn("code");
+      if (!code) throw new Error("Missing column");
+
+      render(<DataTableColumnHeader column={code} />);
+      openMenu(screen.getByRole("button", { name: "Task" }));
+      fireEvent.click(await screen.findByText("Desc"));
+
+      await waitFor(() => expect(screen.queryByText("Desc")).toBeNull());
+    });
+  },
+);
