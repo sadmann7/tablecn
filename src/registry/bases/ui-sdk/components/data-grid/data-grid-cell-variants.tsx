@@ -911,8 +911,10 @@ export function MultiSelectCell<TData extends RowData>(
               className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
             />
           </div>
+          <CommandEmpty className="not-data-[empty]:py-0">
+            No options found.
+          </CommandEmpty>
           <CommandList className="max-h-full">
-            <CommandEmpty>No options found.</CommandEmpty>
             <CommandGroup className="max-h-75 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5">
               {options.map((option) => {
                 const isSelected = selectedValuesSet.has(option.value);
