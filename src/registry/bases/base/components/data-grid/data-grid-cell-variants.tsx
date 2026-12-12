@@ -1624,12 +1624,9 @@ function CellEditorPopover<TData extends RowData>({
     const grid = containerRef.current?.closest('[role="grid"]');
     if (!grid) return;
 
-    const { scrollTop, scrollLeft } = grid;
+    const { scrollTop } = grid;
     const onScroll = (event: Event) => {
-      if (
-        event.target === grid &&
-        (grid.scrollTop !== scrollTop || grid.scrollLeft !== scrollLeft)
-      ) {
+      if (event.target === grid && grid.scrollTop !== scrollTop) {
         onEditorOpenChange(false, "imperative-action");
       }
     };
