@@ -820,6 +820,10 @@ describe("scroll axis lock", () => {
     expect(getAxis({ deltaX: 5, deltaY: 0, timeStamp: 20 })).toBe("x");
     expect(getAxis({ deltaX: 0, deltaY: 7, timeStamp: 30 })).toBe("x");
     expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 40 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 50 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 4, timeStamp: 60 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 4, timeStamp: 70 })).toBe("x");
+    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 80 })).toBe("x");
   });
 
   it("restores the frozen offset and releases it on other input or cleanup", () => {
@@ -866,11 +870,19 @@ describe("scroll axis lock", () => {
       grid.scrollTop = 200;
       grid.dispatchEvent(new Event("scroll"));
       expect(grid.scrollTop).toBe(200);
+      grid.scrollTop = 0;
+      grid.dispatchEvent(new Event("scroll"));
+      grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: -4 }));
+      grid.scrollLeft = 20;
+      grid.dispatchEvent(new Event("scroll"));
+      grid.scrollTop = 2;
+      grid.dispatchEvent(new Event("scroll"));
+      expect(grid.scrollTop).toBe(2);
       grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: 4 }));
       vi.advanceTimersByTime(150);
-      grid.scrollTop = 202;
+      grid.scrollTop = 4;
       grid.dispatchEvent(new Event("scroll"));
-      expect(grid.scrollTop).toBe(202);
+      expect(grid.scrollTop).toBe(4);
     } finally {
       remove();
       vi.useRealTimers();

@@ -1278,7 +1278,7 @@ export function createScrollAxisLock() {
         if (
           crossDelta > 0 &&
           across >= crossDelta &&
-          across + crossDelta >= 8
+          (across >= 8 || across >= crossDelta + 2)
         ) {
           axis = axis === "x" ? "y" : "x";
           crossDelta = 0;
@@ -1349,11 +1349,11 @@ export function lockGridScrollAxis(grid: HTMLElement) {
     if (pendingDrift > 0) {
       const drift =
         axis === "x" ? grid.scrollTop - top : grid.scrollLeft - left;
-      if (drift !== 0) {
-        if (Math.abs(drift) <= Math.ceil(pendingDrift)) {
-          if (axis === "x") grid.scrollTop = top;
-          else grid.scrollLeft = left;
-        }
+      if (drift !== 0 && Math.abs(drift) <= Math.ceil(pendingDrift)) {
+        if (axis === "x") grid.scrollTop = top;
+        else grid.scrollLeft = left;
+      }
+      if (drift !== 0 || grid.scrollTop !== top || grid.scrollLeft !== left) {
         pendingDrift = 0;
       }
     }
