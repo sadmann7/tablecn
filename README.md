@@ -8,6 +8,16 @@ Data table and data grid components built with shadcn/ui, featuring sorting, fil
 
 See the [documentation](https://diceui.com/docs/components/base/data-table) to get started.
 
+### Data grid scrolling
+
+Set `lockScrollAxis` on `DataGrid` to keep a horizontal trackpad swipe on the same row or a vertical swipe in the same column. The [data grid demo](https://tablecn.com/data-grid) enables it. The default is `false`.
+
+```tsx
+<DataGrid {...dataGridProps} table={table} lockScrollAxis />
+```
+
+Once movement reaches 3 pixels on either axis, the grid locks to that axis if it has at least twice the movement of the other. Otherwise the gesture stays diagonal. The lock lasts through momentum. It resets after 150 ms without wheel input or when sustained movement on the other axis interrupts momentum. At the top and bottom, outward vertical scrolling passes through to the page. Touch, Shift+wheel, and pinch zoom keep their native behavior.
+
 ## Tech Stack
 
 - **Framework:** [Next.js](https://nextjs.org)

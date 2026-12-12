@@ -30,6 +30,7 @@ import {
   getHeaderSizeVar,
   getRowDisplayIndex,
   getWindowedColumns,
+  lockGridScrollAxis,
 } from "@/lib/data-grid-utils";
 import { DataGridColumnHeader } from "@/registry/bases/base/components/data-grid/data-grid-column-header";
 import { DataGridContextMenu } from "@/registry/bases/base/components/data-grid/data-grid-context-menu";
@@ -51,6 +52,7 @@ interface DataGridProps<TData extends RowData>
     Omit<React.ComponentProps<"div">, "dir"> {
   height?: number;
   stretchColumns?: boolean;
+  lockScrollAxis?: boolean;
   actionBar?: React.ReactNode;
 }
 
@@ -69,6 +71,7 @@ export function DataGrid<TData extends RowData>({
   adjustLayout,
   height = 600,
   stretchColumns = false,
+  lockScrollAxis,
   actionBar,
   onRowAdd,
   className,
@@ -102,6 +105,7 @@ export function DataGrid<TData extends RowData>({
         adjustLayout={adjustLayout}
         height={height}
         stretchColumns={stretchColumns}
+        lockScrollAxis={lockScrollAxis}
         onRowAdd={onRowAdd}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
@@ -129,6 +133,7 @@ const EMPTY_VIEWPORT_INSETS: ViewportInsets = {
 type DataGridViewportProps<TData extends RowData> = Pick<
   DataGridProps<TData>,
   | "table"
+  | "lockScrollAxis"
   | "dataGridRef"
   | "headerRef"
   | "footerRef"
@@ -162,11 +167,17 @@ function DataGridViewport<TData extends RowData>({
   adjustLayout,
   height,
   stretchColumns,
+  lockScrollAxis,
   onRowAdd: onRowAddProp,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }: DataGridViewportProps<TData>) {
+  React.useEffect(() => {
+    const grid = dataGridRef.current;
+    if (lockScrollAxis && grid) return lockGridScrollAxis(grid);
+  }, [dataGridRef, lockScrollAxis]);
+
   const rows = table.getRowModel().rows;
   const rowSize = table.getRowSize();
   const readOnly = table.getIsReadOnly();

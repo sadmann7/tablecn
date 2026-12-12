@@ -1245,3 +1245,131 @@ export function revokeFileObjectUrls<TData extends RowData>(
 function getSizeVar(prefix: string, id: string) {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
 }
+
+const WHEEL_GESTURE_GAP = 150;
+
+export function createScrollAxisLock() {
+  let lastTime = -Infinity;
+  let crossDelta = 0;
+  let x = 0;
+  let y = 0;
+  let axis: "x" | "y" | "both" | undefined;
+
+  return function getAxis({
+    deltaX,
+    deltaY,
+    timeStamp,
+  }: Pick<WheelEvent, "deltaX" | "deltaY" | "timeStamp">) {
+    const dx = Math.abs(deltaX);
+    const dy = Math.abs(deltaY);
+    if (timeStamp - lastTime >= WHEEL_GESTURE_GAP) {
+      x = 0;
+      y = 0;
+      crossDelta = 0;
+      axis = undefined;
+    }
+    lastTime = timeStamp;
+
+    if (axis === "x" || axis === "y") {
+      const along = axis === "x" ? dx : dy;
+      const across = axis === "x" ? dy : dx;
+      // Wheel events have no gesture ID. Sustained cross-axis input can interrupt momentum.
+      if (across >= 2 * along && across >= 3) {
+        if (
+          crossDelta > 0 &&
+          across >= crossDelta &&
+          (across >= 8 || across >= crossDelta + 2)
+        ) {
+          axis = axis === "x" ? "y" : "x";
+          crossDelta = 0;
+        } else {
+          crossDelta = across;
+        }
+      } else {
+        crossDelta = 0;
+      }
+    }
+    if (axis) return axis;
+
+    x += dx;
+    y += dy;
+    if (Math.max(x, y) < 3) return;
+    if (x >= 2 * y) axis = "x";
+    else if (y >= 2 * x) axis = "y";
+    else axis = "both";
+    return axis;
+  };
+}
+
+export function lockGridScrollAxis(grid: HTMLElement) {
+  let getAxis = createScrollAxisLock();
+  let axis: ReturnType<typeof getAxis>;
+  let pendingDrift = 0;
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+  let left = grid.scrollLeft;
+  let top = grid.scrollTop;
+
+  function releaseDrift() {
+    pendingDrift = 0;
+  }
+
+  function reset() {
+    clearTimeout(releaseTimer);
+    getAxis = createScrollAxisLock();
+    axis = undefined;
+    pendingDrift = 0;
+  }
+
+  function onWheel(event: WheelEvent) {
+    if (
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.deltaMode !== 0 ||
+      getIsEditableTarget(event.target)
+    ) {
+      reset();
+      return;
+    }
+    const nextAxis = getAxis(event);
+    if (nextAxis !== axis) pendingDrift = 0;
+    axis = nextAxis;
+    if (axis === "x") pendingDrift += Math.abs(event.deltaY);
+    if (axis === "y") pendingDrift += Math.abs(event.deltaX);
+    if (pendingDrift > 0) {
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(releaseDrift, WHEEL_GESTURE_GAP);
+    }
+  }
+
+  function onScroll(event: Event) {
+    if (event.target !== grid) return;
+    // A passive wheel event can arrive after the compositor has moved the viewport.
+    if (pendingDrift > 0) {
+      const drift =
+        axis === "x" ? grid.scrollTop - top : grid.scrollLeft - left;
+      if (drift !== 0 && Math.abs(drift) <= Math.ceil(pendingDrift)) {
+        if (axis === "x") grid.scrollTop = top;
+        else grid.scrollLeft = left;
+      }
+      if (drift !== 0 || grid.scrollTop !== top || grid.scrollLeft !== left) {
+        pendingDrift = 0;
+      }
+    }
+    left = grid.scrollLeft;
+    top = grid.scrollTop;
+  }
+
+  grid.addEventListener("wheel", onWheel, { passive: true });
+  grid.addEventListener("scroll", onScroll, true);
+  grid.addEventListener("pointerdown", reset);
+  grid.addEventListener("keydown", reset);
+  return () => {
+    clearTimeout(releaseTimer);
+    grid.removeEventListener("wheel", onWheel);
+    grid.removeEventListener("scroll", onScroll, true);
+    grid.removeEventListener("pointerdown", reset);
+    grid.removeEventListener("keydown", reset);
+  };
+}
