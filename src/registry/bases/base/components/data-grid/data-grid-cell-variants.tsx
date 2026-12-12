@@ -1641,7 +1641,7 @@ function CellEditorPopover<TData extends RowData>({
 
   const editorLayer = React.use(DataGridEditorLayerContext);
   const [placement, setEditor] = useCellEditorPlacement(containerRef, overlap);
-  useHoldGridScroll(containerRef, open);
+  useHoldScroll(containerRef, open);
   const { onPopoverOpenChange, onFinalFocus } = useCellEditorDismiss({
     containerRef,
     onOpenChange: onEditorOpenChange,
@@ -1912,12 +1912,15 @@ function useCellEditorPlacement(
     // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
-    const observer = new ResizeObserver(() => {
+    const update = () => {
       const next = getCellEditorPlacement({ anchor, editor, overlap });
       setPlacement((prev) =>
         isSameCellEditorPlacement(prev, next) ? prev : next,
       );
-    });
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
     observer.observe(editor);
     observer.observe(anchor);
     const grid = anchor.closest<HTMLElement>('[role="grid"]');
@@ -1931,26 +1934,36 @@ function useCellEditorPlacement(
   return [placement, setEditor] as const;
 }
 
-function useHoldGridScroll(
+function useHoldScroll(
   anchorRef: React.RefObject<HTMLElement | null>,
   open: boolean,
 ) {
   useIsoLayoutEffect(() => {
-    const grid = anchorRef.current?.closest<HTMLElement>('[role="grid"]');
-    if (!open || !grid) return;
-    // Until the editor is positioned it sits at the grid's origin, and cmdk
-    // scrolling its selected item into view would scroll the grid there.
-    const { scrollLeft, scrollTop } = grid;
-    const onScroll = () => grid.scrollTo(scrollLeft, scrollTop);
-    grid.addEventListener("scroll", onScroll, { capture: true });
+    const anchor = anchorRef.current;
+    if (!open || !anchor) return;
+    // Until the editor is positioned it sits above the grid, and cmdk scrolling
+    // its selected item into view would scroll the grid and the page there.
+    const positions = new Map<Element, [number, number]>();
+    for (let node = anchor.parentElement; node; node = node.parentElement) {
+      positions.set(node, [node.scrollLeft, node.scrollTop]);
+    }
+    const onScroll = (event: Event) => {
+      const target =
+        event.target instanceof Document
+          ? event.target.scrollingElement
+          : event.target;
+      const position = target instanceof Element && positions.get(target);
+      if (position) target.scrollTo(...position);
+    };
+    window.addEventListener("scroll", onScroll, { capture: true });
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() =>
-        grid.removeEventListener("scroll", onScroll, { capture: true }),
+        window.removeEventListener("scroll", onScroll, { capture: true }),
       );
     });
     return () => {
       cancelAnimationFrame(frame);
-      grid.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [anchorRef, open]);
 }

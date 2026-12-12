@@ -505,9 +505,10 @@ for (const base of GRID_BASES) {
     });
 
     for (const columnId of POPOVER_EDITOR_COLUMNS) {
-      test(`keeps the grid scroll when opening the ${columnId} editor`, async ({
+      test(`keeps the scroll position when opening the ${columnId} editor`, async ({
         page,
       }) => {
+        await page.setViewportSize({ width: 1440, height: 640 });
         const grid = page.locator("[data-slot=data-grid]");
         const cell = gridCell(page, 20, columnId);
         await grid.evaluate(async (element, columnId) => {
@@ -526,13 +527,18 @@ for (const base of GRID_BASES) {
             await new Promise((resolve) => requestAnimationFrame(resolve));
           }
           getCell()?.scrollIntoView({ block: "center", inline: "center" });
+          window.scrollBy(0, element.getBoundingClientRect().top - 40);
         }, columnId);
         await expect(async () => {
           await cell.click();
           await expect(cell).toBeFocused({ timeout: 500 });
         }).toPass();
         const getScroll = () =>
-          grid.evaluate((element) => [element.scrollLeft, element.scrollTop]);
+          grid.evaluate((element) => [
+            window.scrollY,
+            element.scrollLeft,
+            element.scrollTop,
+          ]);
         const before = await getScroll();
 
         await page.keyboard.press("Enter");
