@@ -26,6 +26,15 @@ const ANNOUNCEMENT_SETTLE_MS = 1000;
 const TABLE_BASES = ["radix", "base", "aria", "ui-sdk"] as const;
 const GRID_BASES = ["radix", "base", "ui-sdk"] as const;
 
+const POPOVER_EDITOR_COLUMNS = [
+  "feedback",
+  "department",
+  "skills",
+  "startDate",
+  "attachments",
+  "contact",
+];
+
 const AXE_TAGS = [
   "wcag2a",
   "wcag2aa",
@@ -344,11 +353,11 @@ for (const base of GRID_BASES) {
       await search.fill("ab");
       await expect
         .poll(() => readSpokenPhrases(page))
-        .toContain("polite: 1 of 44");
+        .toContain("polite: 1 of 49");
       await page.waitForTimeout(ANNOUNCEMENT_SETTLE_MS);
       expect(
         (await readSpokenPhrases(page)).filter(
-          (phrase) => phrase === "polite: 1 of 44",
+          (phrase) => phrase === "polite: 1 of 49",
         ),
       ).toHaveLength(1);
     });
@@ -463,34 +472,119 @@ for (const base of GRID_BASES) {
       await expect(cell).toBeFocused();
     });
 
-    test("focuses the multi-select search and closes it on grid scroll", async ({
-      page,
-    }) => {
+    test("focuses the multi-select search", async ({ page }) => {
       const cell = gridCell(page, 5, "skills");
       await cell.click();
 
       await page.keyboard.press("Enter");
-      const search = page.getByRole("combobox", { name: "Search Skills" });
-      await expect(search).toBeFocused();
-      await page.getByRole("grid").evaluate((grid) => grid.scrollBy(0, 24));
-      await expect(search).toHaveCount(0);
-      await expect(cell).toBeFocused();
+      await expect(
+        page.getByRole("combobox", { name: "Search Skills" }),
+      ).toBeFocused();
     });
 
-    test("commits long text when the grid scrolls vertically", async ({
-      page,
-    }) => {
-      const cell = gridCell(page, 5, "feedback");
-      await cell.click();
-      await page.keyboard.press("Enter");
-      const textarea = page.getByRole("textbox", { name: "Feedback" });
-      await textarea.fill("Saved feedback");
-      await page.getByRole("grid").evaluate((grid) => grid.scrollBy(0, 24));
+    for (const columnId of POPOVER_EDITOR_COLUMNS) {
+      for (const axis of ["x", "y"] as const) {
+        test(`keeps the ${columnId} editor on its cell while scrolling ${axis === "x" ? "horizontally" : "vertically"}`, async ({
+          page,
+        }) => {
+          const grid = page.locator("[data-slot=data-grid]");
+          const cell = gridCell(page, 5, columnId);
+          await grid.evaluate(async (element, columnId) => {
+            const getCell = () =>
+              element.querySelector(
+                `[data-slot=data-grid-row][data-index="5"] [data-column-id="${columnId}"]`,
+              );
+            while (
+              !getCell() &&
+              element.scrollLeft + element.clientWidth < element.scrollWidth
+            ) {
+              element.scrollBy(element.clientWidth / 2, 0);
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+            }
+            getCell()?.scrollIntoView({ block: "nearest", inline: "center" });
+          }, columnId);
+          await expect(async () => {
+            await cell.click();
+            await expect(cell).toBeFocused({ timeout: 500 });
+          }).toPass();
+          await page.keyboard.press("Enter");
+          await expect(page.locator("[data-grid-cell-editor]")).toBeVisible();
 
-      await expect(textarea).toHaveCount(0);
-      await expect(cell).toHaveText("Saved feedback");
-      await expect(cell).toBeFocused();
-    });
+          const samples = await grid.evaluate(
+            async (element, { axis, columnId }) => {
+              const cell = element.querySelector(
+                `[data-slot=data-grid-row][data-index="5"] [data-column-id="${columnId}"]`,
+              );
+              const getEditor = () =>
+                document.querySelector("[data-grid-cell-editor]");
+              const nextFrame = () =>
+                new Promise((resolve) => requestAnimationFrame(resolve));
+              const getOffset = () => {
+                const editor = getEditor();
+                if (!cell || !editor?.getClientRects().length) return null;
+                const cellRect = cell.getBoundingClientRect();
+                const editorRect = editor.getBoundingClientRect();
+                return {
+                  x: editorRect.left - cellRect.left,
+                  y: editorRect.top - cellRect.top,
+                };
+              };
+
+              await nextFrame();
+              await nextFrame();
+              const start = getOffset();
+              const room =
+                axis === "x"
+                  ? element.scrollLeft
+                  : element.scrollHeight -
+                    element.clientHeight -
+                    element.scrollTop;
+              const step =
+                axis === "x" && room < 96 ? 4 : axis === "x" ? -4 : 4;
+              const results: { drift: number | null; scrolled: number }[] = [];
+              const origin =
+                axis === "x" ? element.scrollLeft : element.scrollTop;
+              const record = () => {
+                const offset = getOffset();
+                results.push({
+                  drift:
+                    start && offset
+                      ? Math.max(
+                          Math.abs(offset.x - start.x),
+                          Math.abs(offset.y - start.y),
+                        )
+                      : null,
+                  scrolled: Math.abs(
+                    (axis === "x" ? element.scrollLeft : element.scrollTop) -
+                      origin,
+                  ),
+                });
+              };
+
+              for (let index = 0; index < 24; index++) {
+                element.scrollBy(
+                  axis === "x" ? step : 0,
+                  axis === "y" ? step : 0,
+                );
+                record();
+                await nextFrame();
+                record();
+              }
+              return results;
+            },
+            { axis, columnId },
+          );
+
+          expect(samples.at(-1)?.scrolled).toBe(96);
+          for (const sample of samples) {
+            expect(sample.drift).not.toBeNull();
+            expect(sample.drift).toBeLessThanOrEqual(1);
+          }
+          await expect(page.locator("[data-grid-cell-editor]")).toBeVisible();
+        });
+      }
+    }
 
     test("reverts long text on Escape", async ({ page }) => {
       const cell = gridCell(page, 1, "feedback");

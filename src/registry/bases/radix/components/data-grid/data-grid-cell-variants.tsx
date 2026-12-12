@@ -10,6 +10,7 @@ import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { cn } from "cn";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -24,12 +25,14 @@ import { useBadgeOverflow } from "@/hooks/use-badge-overflow";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
   createFileObjectUrl,
+  DEFAULT_CELL_EDITOR_PLACEMENT,
   execInsertText,
   formatDateForDisplay,
   formatDateToString,
   formatFileSize,
   formatNumberForDisplay,
   getBooleanCellValue,
+  getCellEditorPlacement,
   getCellKey,
   getColumnLabel,
   getColumnVariantOptions,
@@ -66,11 +69,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/registry/bases/radix/ui/command";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/registry/bases/radix/ui/popover";
+import { Popover, PopoverAnchor } from "@/registry/bases/radix/ui/popover";
 import { Skeleton } from "@/registry/bases/radix/ui/skeleton";
 import { Switch } from "@/registry/bases/radix/ui/switch";
 import { Textarea } from "@/registry/bases/radix/ui/textarea";
@@ -78,8 +77,15 @@ import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
 const CELL_BORDER_WIDTH = 1;
 const CELL_EDITOR_CLASS_NAME =
-  "max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none";
+  "z-50 flex w-72 max-w-[100cqw] flex-col gap-2.5 bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 ring-inset outline-hidden";
+const CALENDAR_INITIAL_FOCUS = "[data-day][tabindex='0']";
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0";
+
+const DataGridEditorLayerContext = React.createContext<HTMLElement | null>(
+  null,
+);
+
+export { DataGridEditorLayerContext };
 
 export function ShortTextCell<TData extends RowData>(
   props: DataGridCellProps<TData>,
@@ -179,7 +185,7 @@ export function LongTextCell<TData extends RowData>(
     const textarea = textareaRef.current;
     if (!textarea) return;
 
-    textarea.focus();
+    textarea.focus({ preventScroll: true });
     const length = textarea.value.length;
     textarea.setSelectionRange(length, length);
 
@@ -220,7 +226,6 @@ export function LongTextCell<TData extends RowData>(
         open={isEditing}
         readOnly={readOnly}
         containerRef={containerRef}
-        side="bottom"
         className="w-100"
         onOpenChange={onOpenChange}
         onOpenFocus={onOpenFocus}
@@ -644,7 +649,7 @@ export function SelectCell<TData extends RowData>(
   );
 
   const onOpenFocus = React.useCallback(() => {
-    commandRef.current?.focus();
+    commandRef.current?.focus({ preventScroll: true });
   }, []);
 
   const displayLabel = value ? getOptionLabel(options, value) : null;
@@ -736,7 +741,7 @@ export function MultiSelectCell<TData extends RowData>(
       queueMicrotask(() => {
         cell.setValue(newValues);
         clearDraft();
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       });
     },
     [cell, setDraftValues, clearDraft],
@@ -769,7 +774,7 @@ export function MultiSelectCell<TData extends RowData>(
     if (readOnly) return;
     clearDraft();
     cell.setValue([]);
-    queueMicrotask(() => inputRef.current?.focus());
+    queueMicrotask(() => inputRef.current?.focus({ preventScroll: true }));
   }, [cell, readOnly, clearDraft]);
 
   const onOpenChange = React.useCallback(
@@ -781,7 +786,7 @@ export function MultiSelectCell<TData extends RowData>(
   );
 
   const onOpenFocus = React.useCallback(() => {
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   }, []);
 
   const onCommit = React.useCallback(
@@ -805,7 +810,9 @@ export function MultiSelectCell<TData extends RowData>(
         if (selectedValues.length > 0) {
           commitValues(selectedValues.slice(0, -1));
         } else {
-          queueMicrotask(() => inputRef.current?.focus());
+          queueMicrotask(() =>
+            inputRef.current?.focus({ preventScroll: true }),
+          );
         }
       }
       if (event.key === "Escape") {
@@ -964,6 +971,7 @@ export function DateCell<TData extends RowData>(
   const { cell, isEditing, readOnly } = props;
   const value = getDateCellValue(useCellValue(cell));
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const calendarRef = React.useRef<HTMLDivElement>(null);
   const isInvalidDate = value !== "" && !parseLocalDate(value);
 
   const selectedDate = value ? (parseLocalDate(value) ?? undefined) : undefined;
@@ -978,6 +986,12 @@ export function DateCell<TData extends RowData>(
     [cell, readOnly],
   );
 
+  const onOpenFocus = React.useCallback(() => {
+    calendarRef.current
+      ?.querySelector<HTMLElement>(CALENDAR_INITIAL_FOCUS)
+      ?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <DataGridCell<TData>
       {...props}
@@ -989,16 +1003,18 @@ export function DateCell<TData extends RowData>(
         open={isEditing}
         readOnly={readOnly}
         containerRef={containerRef}
+        onOpenFocus={onOpenFocus}
         className="w-auto"
       >
-        <Calendar
-          autoFocus
-          captionLayout="dropdown"
-          mode="single"
-          defaultMonth={selectedDate}
-          selected={selectedDate}
-          onSelect={onDateSelect}
-        />
+        <div ref={calendarRef} className="contents">
+          <Calendar
+            captionLayout="dropdown"
+            mode="single"
+            defaultMonth={selectedDate}
+            selected={selectedDate}
+            onSelect={onDateSelect}
+          />
+        </div>
       </CellEditorPopover>
       <span
         data-slot="data-grid-cell-content"
@@ -1264,7 +1280,7 @@ export function FileCell<TData extends RowData>(
 
   const onOpenFocus = React.useCallback(() => {
     queueMicrotask(() => {
-      dropzoneRef.current?.focus();
+      dropzoneRef.current?.focus({ preventScroll: true });
     });
   }, []);
 
@@ -1583,8 +1599,8 @@ export function EditorCell<TData extends RowData>({
 }
 
 interface CellEditorPopoverProps<TData extends RowData> extends Omit<
-  React.ComponentProps<typeof PopoverContent>,
-  "align" | "alignOffset" | "sideOffset"
+  React.ComponentProps<typeof PopoverPrimitive.Content>,
+  "side" | "align" | "alignOffset" | "sideOffset" | "avoidCollisions"
 > {
   cell: DataGridCellProps<TData>["cell"];
   open: boolean;
@@ -1614,22 +1630,8 @@ function CellEditorPopover<TData extends RowData>({
     }
   });
 
-  useIsoLayoutEffect(() => {
-    if (!open || !overlap) return;
-    const grid = containerRef.current?.closest('[role="grid"]');
-    if (!grid) return;
-
-    const { scrollTop } = grid;
-    const onScroll = (event: Event) => {
-      if (event.target === grid && grid.scrollTop !== scrollTop) {
-        onEditorOpenChange(false);
-      }
-    };
-
-    grid.addEventListener("scroll", onScroll, true);
-    return () => grid.removeEventListener("scroll", onScroll, true);
-  }, [open, overlap, containerRef, onEditorOpenChange]);
-
+  const editorLayer = React.use(DataGridEditorLayerContext);
+  const [placement, setEditor] = useCellEditorPlacement(containerRef, overlap);
   const { onPointerDownOutside, onCloseAutoFocus } =
     useCellEditorDismiss(containerRef);
 
@@ -1646,17 +1648,24 @@ function CellEditorPopover<TData extends RowData>({
       <PopoverAnchor asChild>
         <div className="absolute inset-0" />
       </PopoverAnchor>
-      <PopoverContent
-        aria-label={getColumnLabel(cell.column)}
-        data-grid-cell-editor=""
-        align="start"
-        sideOffset={overlap ? getOverlapOffset(cell) : 0}
-        className={cn(CELL_EDITOR_CLASS_NAME, className)}
-        onOpenAutoFocus={onOpenFocus ? onOpenAutoFocus : undefined}
-        onPointerDownOutside={onPointerDownOutside}
-        onCloseAutoFocus={onCloseAutoFocus}
-        {...props}
-      />
+      <PopoverPrimitive.Portal container={editorLayer}>
+        <PopoverPrimitive.Content
+          ref={setEditor}
+          aria-label={getColumnLabel(cell.column)}
+          data-slot="popover-content"
+          data-grid-cell-editor=""
+          side={placement.side}
+          align="start"
+          sideOffset={overlap ? getOverlapOffset(cell) : 0}
+          alignOffset={placement.alignOffset}
+          avoidCollisions={false}
+          className={cn(CELL_EDITOR_CLASS_NAME, className)}
+          onOpenAutoFocus={onOpenFocus ? onOpenAutoFocus : undefined}
+          onPointerDownOutside={onPointerDownOutside}
+          onCloseAutoFocus={onCloseAutoFocus}
+          {...props}
+        />
+      </PopoverPrimitive.Portal>
     </Popover>
   );
 }
@@ -1858,6 +1867,40 @@ function useCellDraft<TValue>({
   const clearDraft = React.useCallback(() => setDraft(null), []);
 
   return { value, setDraftValue, clearDraft };
+}
+
+function useCellEditorPlacement(
+  anchorRef: React.RefObject<HTMLElement | null>,
+  overlap = false,
+) {
+  const [editor, setEditor] = React.useState<HTMLElement | null>(null);
+  const [placement, setPlacement] = React.useState(
+    DEFAULT_CELL_EDITOR_PLACEMENT,
+  );
+
+  useIsoLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (!editor || !anchor) return;
+    // The editor renders in a layer beside the rows, so the cell claims it.
+    anchor.setAttribute("aria-owns", editor.id);
+
+    const observer = new ResizeObserver(() => {
+      const next = getCellEditorPlacement({ anchor, editor, overlap });
+      setPlacement((prev) =>
+        prev.side === next.side && prev.alignOffset === next.alignOffset
+          ? prev
+          : next,
+      );
+    });
+    observer.observe(editor);
+    observer.observe(anchor);
+    return () => {
+      observer.disconnect();
+      anchor.removeAttribute("aria-owns");
+    };
+  }, [anchorRef, editor, overlap]);
+
+  return [placement, setEditor] as const;
 }
 
 function useCellEditorDismiss(

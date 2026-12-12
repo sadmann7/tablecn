@@ -31,6 +31,7 @@ import {
   getRowDisplayIndex,
   getWindowedColumns,
 } from "@/lib/data-grid-utils";
+import { DataGridEditorLayerContext } from "@/registry/bases/base/components/data-grid/data-grid-cell-variants";
 import { DataGridColumnHeader } from "@/registry/bases/base/components/data-grid/data-grid-column-header";
 import { DataGridContextMenu } from "@/registry/bases/base/components/data-grid/data-grid-context-menu";
 import { DataGridPasteDialog } from "@/registry/bases/base/components/data-grid/data-grid-paste-dialog";
@@ -179,6 +180,9 @@ function DataGridViewport<TData extends RowData>({
   const centerWidth = getColumnsWidth(centerColumns);
   const endWidth = getColumnsWidth(table.getEndVisibleLeafColumns());
   const [insets, setInsets] = React.useState(EMPTY_VIEWPORT_INSETS);
+  const [editorLayer, setEditorLayer] = React.useState<HTMLDivElement | null>(
+    null,
+  );
 
   const isColumnVirtualizationEnabled =
     !stretchColumns && headerGroups.length === 1;
@@ -527,24 +531,31 @@ function DataGridViewport<TData extends RowData>({
           }
         >
           <DataGridRowContext value={rowContext}>
-            {virtualRows.map((virtualItem) => {
-              const row = rows[virtualItem.index];
-              if (!row) return null;
+            <DataGridEditorLayerContext value={editorLayer}>
+              {virtualRows.map((virtualItem) => {
+                const row = rows[virtualItem.index];
+                if (!row) return null;
 
-              return (
-                <DataGridRow
-                  key={getRowSlotKey(virtualItem.index, rowSlots)}
-                  row={row}
-                  leafColumns={leafColumns}
-                  virtualItem={virtualItem}
-                  columnWindow={columnWindow}
-                  isScrolling={isScrolling || deferredIsScrolling}
-                />
-              );
-            })}
+                return (
+                  <DataGridRow
+                    key={getRowSlotKey(virtualItem.index, rowSlots)}
+                    row={row}
+                    leafColumns={leafColumns}
+                    virtualItem={virtualItem}
+                    columnWindow={columnWindow}
+                    isScrolling={isScrolling || deferredIsScrolling}
+                  />
+                );
+              })}
+            </DataGridEditorLayerContext>
           </DataGridRowContext>
         </div>
       </div>
+      <div
+        ref={setEditorLayer}
+        data-slot="data-grid-editor-layer"
+        className="@container absolute start-0 top-0 z-20 w-full contain-layout select-text"
+      />
       {hasFooter && (
         <div
           role="rowgroup"
