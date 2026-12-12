@@ -1943,27 +1943,30 @@ function useHoldScroll(
     if (!open || !anchor) return;
     // Until the editor is positioned it sits above the grid, and cmdk scrolling
     // its selected item into view would scroll the grid and the page there.
-    const positions = new Map<Element, [number, number]>();
+    const doc = anchor.ownerDocument;
+    const view = doc.defaultView;
+    if (!view) return;
+    const restores = new Map<EventTarget, () => void>();
     for (let node = anchor.parentElement; node; node = node.parentElement) {
-      positions.set(node, [node.scrollLeft, node.scrollTop]);
+      const element = node;
+      const { scrollLeft: left, scrollTop: top } = element;
+      restores.set(element, () =>
+        element.scrollTo({ left, top, behavior: "instant" }),
+      );
     }
     const onScroll = (event: Event) => {
-      const target =
-        event.target instanceof Document
-          ? event.target.scrollingElement
-          : event.target;
-      const position = target instanceof Element && positions.get(target);
-      if (position) target.scrollTo(...position);
+      const target = event.target === doc ? doc.scrollingElement : event.target;
+      if (target) restores.get(target)?.();
     };
-    window.addEventListener("scroll", onScroll, { capture: true });
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() =>
-        window.removeEventListener("scroll", onScroll, { capture: true }),
+    view.addEventListener("scroll", onScroll, { capture: true });
+    let frame = view.requestAnimationFrame(() => {
+      frame = view.requestAnimationFrame(() =>
+        view.removeEventListener("scroll", onScroll, { capture: true }),
       );
     });
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll, { capture: true });
+      view.cancelAnimationFrame(frame);
+      view.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [anchorRef, open]);
 }
