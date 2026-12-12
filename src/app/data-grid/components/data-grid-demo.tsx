@@ -460,7 +460,6 @@ function DataGridDemoContent({
         </div>
         <DataGridKeyboardShortcuts table={table} />
         <DataGrid
-          lockScrollAxis
           {...dataGridProps}
           table={table}
           height={height}

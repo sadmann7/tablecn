@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
-  createScrollAxisLock,
   getBooleanCellValue,
   getCellKey,
   getDateCellValue,
@@ -17,7 +16,7 @@ import {
   getTabTargetCell,
   getWindowedColumns,
   insertTextAtSelection,
-  lockGridScrollAxis,
+  lockScrollAxis,
   moveCaretToEdge,
   parseCellKey,
   parsePastedCellValue,
@@ -778,114 +777,55 @@ describe("moveCaretToEdge", () => {
   });
 });
 
-describe("scroll axis lock", () => {
-  it.each([
-    [6, -3, "x"],
-    [1, -8, "y"],
-    [-6, 4, "both"],
-    [4, 4, "both"],
-  ] as const)(
-    "keeps the initial decision for (%i, %i) through momentum",
-    (deltaX, deltaY, axis) => {
-      const getAxis = createScrollAxisLock();
-      expect(getAxis({ deltaX, deltaY, timeStamp: 0 })).toBe(axis);
-      expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 100 })).toBe(axis);
-      expect(getAxis({ deltaX: 1, deltaY: 0, timeStamp: 200 })).toBe(axis);
-    },
-  );
-
-  it("accumulates small deltas and forgets them after a pause", () => {
-    const getAxis = createScrollAxisLock();
-    expect(getAxis({ deltaX: -2, deltaY: 0, timeStamp: 0 })).toBeUndefined();
-    expect(getAxis({ deltaX: -1, deltaY: 1, timeStamp: 10 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 3, timeStamp: 160 })).toBe("y");
-  });
-
-  it("allows a fresh swipe to interrupt fading momentum on either axis", () => {
-    const getAxis = createScrollAxisLock();
-    expect(getAxis({ deltaX: 50, deltaY: 3, timeStamp: 0 })).toBe("x");
-    expect(getAxis({ deltaX: 5, deltaY: 1, timeStamp: 20 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 3, timeStamp: 55 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 65 })).toBe("y");
-    expect(getAxis({ deltaX: 1, deltaY: 8, timeStamp: 75 })).toBe("y");
-    expect(getAxis({ deltaX: 2, deltaY: 3, timeStamp: 100 })).toBe("y");
-    expect(getAxis({ deltaX: -15, deltaY: 0, timeStamp: 130 })).toBe("y");
-    expect(getAxis({ deltaX: -18, deltaY: 0, timeStamp: 140 })).toBe("x");
-  });
-
-  it("ignores a single cross-axis spike and a decaying tail", () => {
-    const getAxis = createScrollAxisLock();
-    expect(getAxis({ deltaX: 3, deltaY: 0, timeStamp: 0 })).toBe("x");
-    expect(getAxis({ deltaX: 2, deltaY: 8, timeStamp: 10 })).toBe("x");
-    expect(getAxis({ deltaX: 5, deltaY: 0, timeStamp: 20 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 7, timeStamp: 30 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 40 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 50 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 4, timeStamp: 60 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 4, timeStamp: 70 })).toBe("x");
-    expect(getAxis({ deltaX: 0, deltaY: 5, timeStamp: 80 })).toBe("x");
-  });
-
-  it("restores the frozen offset and releases it on other input or cleanup", () => {
+describe("lockScrollAxis", () => {
+  function setup() {
     const grid = document.createElement("div");
-    const remove = lockGridScrollAxis(grid);
-    function scroll(options: WheelEventInit) {
-      // happy-dom's WheelEvent drops modifier keys.
-      const event = Object.assign(new Event("wheel", { cancelable: true }), {
-        deltaMode: 0,
-        deltaX: 20,
-        deltaY: 4,
-        ...options,
-      });
-      expect(grid.dispatchEvent(event)).toBe(true);
-      grid.scrollLeft += event.deltaX;
-      grid.scrollTop += event.deltaY;
-      grid.dispatchEvent(new Event("scroll"));
-      return grid.scrollTop;
+    const remove = lockScrollAxis(grid);
+    function scroll(deltaX: number, deltaY: number, timeStamp: number) {
+      grid.dispatchEvent(
+        at(new WheelEvent("wheel", { deltaX, deltaY }), timeStamp),
+      );
+      grid.scrollLeft += deltaX;
+      grid.scrollTop += deltaY;
+      grid.dispatchEvent(at(new Event("scroll"), timeStamp + 8));
+      return [grid.scrollLeft, grid.scrollTop];
     }
-    expect(scroll({})).toBe(0);
-    expect(grid.scrollLeft).toBe(20);
-    expect(scroll({ shiftKey: true })).toBe(4);
-    expect(scroll({ ctrlKey: true })).toBe(8);
-    expect(scroll({ deltaMode: 1 })).toBe(12);
-    expect(scroll({})).toBe(12);
-    expect(scroll({ deltaX: 4, deltaY: 20, shiftKey: true })).toBe(32);
-    const left = grid.scrollLeft;
-    expect(scroll({ deltaX: 4, deltaY: 20 })).toBe(52);
-    expect(grid.scrollLeft).toBe(left);
-    grid.dispatchEvent(new Event("keydown"));
-    grid.scrollTop = 50;
-    grid.dispatchEvent(new Event("scroll"));
-    expect(grid.scrollTop).toBe(50);
+    return { grid, remove, scroll };
+  }
+
+  function at<T extends Event>(event: T, timeStamp: number) {
+    return Object.defineProperty(event, "timeStamp", { value: timeStamp });
+  }
+
+  it("keeps a horizontal swipe on its rows through a decaying tail", () => {
+    const { scroll } = setup();
+    expect(scroll(40, 4, 0)).toEqual([40, 0]);
+    expect(scroll(10, 3, 16)).toEqual([50, 0]);
+    expect(scroll(2, 2, 32)).toEqual([52, 0]);
+  });
+
+  it("hands over to a new swipe on the other axis", () => {
+    const { scroll } = setup();
+    scroll(20, 0, 0);
+    expect(scroll(0, 6, 16)).toEqual([20, 0]);
+    expect(scroll(1, 12, 32)).toEqual([21, 12]);
+    expect(scroll(2, 16, 48)).toEqual([21, 28]);
+  });
+
+  it("forgets the previous swipe after a pause", () => {
+    const { scroll } = setup();
+    scroll(40, 0, 0);
+    expect(scroll(0, 4, 200)).toEqual([40, 4]);
+  });
+
+  it("lets other input and cleanup through", () => {
+    const { grid, remove, scroll } = setup();
+    scroll(40, 0, 0);
+    grid.dispatchEvent(new Event("pointerdown"));
+    grid.scrollTop = 80;
+    grid.dispatchEvent(at(new Event("scroll"), 16));
+    expect(grid.scrollTop).toBe(80);
     remove();
-    expect(scroll({})).toBe(54);
-  });
-
-  it("lets programmatic jumps through and expires drift at a scroll boundary", () => {
-    vi.useFakeTimers();
-    const grid = document.createElement("div");
-    const remove = lockGridScrollAxis(grid);
-    try {
-      grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: 4 }));
-      grid.scrollTop = 200;
-      grid.dispatchEvent(new Event("scroll"));
-      expect(grid.scrollTop).toBe(200);
-      grid.scrollTop = 0;
-      grid.dispatchEvent(new Event("scroll"));
-      grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: -4 }));
-      grid.scrollLeft = 20;
-      grid.dispatchEvent(new Event("scroll"));
-      grid.scrollTop = 2;
-      grid.dispatchEvent(new Event("scroll"));
-      expect(grid.scrollTop).toBe(2);
-      grid.dispatchEvent(new WheelEvent("wheel", { deltaX: 20, deltaY: 4 }));
-      vi.advanceTimersByTime(150);
-      grid.scrollTop = 4;
-      grid.dispatchEvent(new Event("scroll"));
-      expect(grid.scrollTop).toBe(4);
-    } finally {
-      remove();
-      vi.useRealTimers();
-    }
+    expect(scroll(40, 4, 32)).toEqual([80, 84]);
   });
 });
