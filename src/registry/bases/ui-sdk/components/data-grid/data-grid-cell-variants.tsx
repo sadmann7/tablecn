@@ -21,7 +21,7 @@ import {
 } from "@ui-sdk/react/listbox";
 import { cn } from "cn";
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import type {
@@ -35,6 +35,7 @@ import { useBadgeOverflow } from "@/hooks/use-badge-overflow";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
   createFileObjectUrl,
+  DEFAULT_CELL_EDITOR_PLACEMENT,
   execInsertText,
   formatDateForDisplay,
   formatFileSize,
@@ -87,7 +88,7 @@ import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 const UNTABBABLE_BUTTON = <button tabIndex={-1} />;
 
 const CELL_EDITOR_CLASS_NAME =
-  "absolute max-w-[100cqw] rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none";
+  "absolute rounded-none p-0 ring-inset transition-none data-open:animate-none data-closed:animate-none";
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0";
 
 export function ShortTextCell<TData extends RowData>(
@@ -1607,6 +1608,7 @@ export function EditorCell<TData extends RowData>({
 interface CellEditorStyle extends React.CSSProperties {
   top: number;
   left: number;
+  maxWidth?: number;
   "--anchor-width": string;
 }
 
@@ -1909,14 +1911,11 @@ function useCellEditorPosition(
     // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
-    const update = () => {
+    let placement = DEFAULT_CELL_EDITOR_PLACEMENT;
+    const position = () => {
       const origin = editor.offsetParent?.getBoundingClientRect();
       if (!origin) return;
-      const { side, alignOffset } = getCellEditorPlacement({
-        anchor,
-        editor,
-        overlap,
-      });
+      const { side, alignOffset, maxWidth } = placement;
       const rect = anchor.getBoundingClientRect();
       const cell = new DOMRect(
         rect.left + anchor.clientLeft,
@@ -1937,23 +1936,46 @@ function useCellEditorPosition(
       const next: CellEditorStyle = {
         top: Math.round(top - origin.top),
         left: Math.round(left - origin.left),
+        maxWidth,
         "--anchor-width": `${cell.width}px`,
       };
       setStyle((prev) =>
         prev?.top === next.top &&
         prev.left === next.left &&
+        prev.maxWidth === next.maxWidth &&
         prev["--anchor-width"] === next["--anchor-width"]
           ? prev
           : next,
       );
     };
+    const place = () => {
+      placement = getCellEditorPlacement({ anchor, editor, overlap });
+      position();
+    };
 
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(editor);
-    observer.observe(anchor);
+    place();
+    const resizeObserver = new ResizeObserver(place);
+    resizeObserver.observe(editor);
+    resizeObserver.observe(anchor);
+    // Rows and columns move the cell through style changes, not resizes.
+    const mutationObserver = new MutationObserver(position);
+    const row = anchor.closest('[data-slot="data-grid-row"]');
+    if (row) {
+      mutationObserver.observe(row, {
+        attributes: true,
+        attributeFilter: ["style"],
+        subtree: true,
+      });
+    }
+    // Pinned cells stay put while the layer scrolls with the rows.
+    const onScroll = () => flushSync(position);
+    const grid = anchor.closest<HTMLElement>('[role="grid"]');
+    grid?.addEventListener("scroll", onScroll, { passive: true });
+    if (grid) resizeObserver.observe(grid);
     return () => {
-      observer.disconnect();
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      grid?.removeEventListener("scroll", onScroll);
       anchor.removeAttribute("aria-owns");
     };
   }, [anchorRef, editor, overlap]);

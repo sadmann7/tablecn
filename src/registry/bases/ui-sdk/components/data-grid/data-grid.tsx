@@ -566,7 +566,7 @@ function DataGridViewport<TData extends RowData>({
       <div
         ref={setEditorLayer}
         data-slot="data-grid-editor-layer"
-        className="@container absolute start-0 top-0 z-20 w-full contain-layout select-text"
+        className="absolute start-0 top-0 z-20 w-full will-change-transform select-text"
       />
       {hasFooter && (
         <div

@@ -46,6 +46,7 @@ import {
   getTextCellValue,
   getUrlHref,
   insertTextAtSelection,
+  isSameCellEditorPlacement,
   moveCaretToEdge,
   moveCaretToEnd,
   parseLocalDate,
@@ -76,7 +77,7 @@ import { Textarea } from "@/registry/bases/base/ui/textarea";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
 const CELL_EDITOR_CLASS_NAME =
-  "flex w-72 max-w-[100cqw] flex-col gap-2.5 bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 ring-inset outline-hidden";
+  "flex w-72 flex-col gap-2.5 bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 ring-inset outline-hidden";
 const CELL_EDITOR_COLLISION_AVOIDANCE = {
   side: "none",
   align: "none",
@@ -1640,6 +1641,7 @@ function CellEditorPopover<TData extends RowData>({
 
   const editorLayer = React.use(DataGridEditorLayerContext);
   const [placement, setEditor] = useCellEditorPlacement(containerRef, overlap);
+  useHoldGridScroll(containerRef, open);
   const { onPopoverOpenChange, onFinalFocus } = useCellEditorDismiss({
     containerRef,
     onOpenChange: onEditorOpenChange,
@@ -1672,6 +1674,7 @@ function CellEditorPopover<TData extends RowData>({
             aria-label={getColumnLabel(cell.column)}
             data-slot="popover-content"
             data-grid-cell-editor=""
+            style={{ maxWidth: placement.maxWidth }}
             className={cn(
               CELL_EDITOR_CLASS_NAME,
               overlap && "shadow-none ring-ring",
@@ -1912,13 +1915,13 @@ function useCellEditorPlacement(
     const observer = new ResizeObserver(() => {
       const next = getCellEditorPlacement({ anchor, editor, overlap });
       setPlacement((prev) =>
-        prev.side === next.side && prev.alignOffset === next.alignOffset
-          ? prev
-          : next,
+        isSameCellEditorPlacement(prev, next) ? prev : next,
       );
     });
     observer.observe(editor);
     observer.observe(anchor);
+    const grid = anchor.closest<HTMLElement>('[role="grid"]');
+    if (grid) observer.observe(grid);
     return () => {
       observer.disconnect();
       anchor.removeAttribute("aria-owns");
@@ -1926,6 +1929,30 @@ function useCellEditorPlacement(
   }, [anchorRef, editor, overlap]);
 
   return [placement, setEditor] as const;
+}
+
+function useHoldGridScroll(
+  anchorRef: React.RefObject<HTMLElement | null>,
+  open: boolean,
+) {
+  useIsoLayoutEffect(() => {
+    const grid = anchorRef.current?.closest<HTMLElement>('[role="grid"]');
+    if (!open || !grid) return;
+    // Until the editor is positioned it sits at the grid's origin, and cmdk
+    // scrolling its selected item into view would scroll the grid there.
+    const { scrollLeft, scrollTop } = grid;
+    const onScroll = () => grid.scrollTo(scrollLeft, scrollTop);
+    grid.addEventListener("scroll", onScroll, { capture: true });
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() =>
+        grid.removeEventListener("scroll", onScroll, { capture: true }),
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      grid.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, [anchorRef, open]);
 }
 
 function useCellEditorDismiss({

@@ -1249,12 +1249,24 @@ function getSizeVar(prefix: string, id: string) {
 export interface CellEditorPlacement {
   side: "top" | "bottom";
   alignOffset: number;
+  maxWidth?: number;
 }
 
 export const DEFAULT_CELL_EDITOR_PLACEMENT: CellEditorPlacement = {
   side: "bottom",
   alignOffset: 0,
 };
+
+export function isSameCellEditorPlacement(
+  a: CellEditorPlacement,
+  b: CellEditorPlacement,
+) {
+  return (
+    a.side === b.side &&
+    a.alignOffset === b.alignOffset &&
+    a.maxWidth === b.maxWidth
+  );
+}
 
 export function getCellEditorPlacement({
   anchor,
@@ -1301,5 +1313,9 @@ export function getCellEditorPlacement({
   );
   const shift = clamp(overflow, 0, Math.max(room, 0));
 
-  return { side, alignOffset: shift === 0 ? 0 : -Math.round(shift) };
+  return {
+    side,
+    alignOffset: shift === 0 ? 0 : -Math.round(shift),
+    maxWidth: grid.clientWidth,
+  };
 }
