@@ -482,6 +482,28 @@ for (const base of GRID_BASES) {
       ).toBeFocused();
     });
 
+    test("matches the focused cell ring when opening an overlay editor", async ({
+      page,
+    }) => {
+      const cell = gridCell(page, 5, "feedback");
+      await cell.click();
+      const ring = await cell.evaluate(getRing);
+
+      await page.keyboard.press("Enter");
+      const editor = page.locator("[data-grid-cell-editor]");
+      await expect(editor).toBeVisible();
+      await expect.poll(() => editor.evaluate(getRing)).toEqual(ring);
+
+      function getRing(element: Element) {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left + element.clientLeft,
+          top: rect.top + element.clientTop,
+          shadow: getComputedStyle(element).boxShadow,
+        };
+      }
+    });
+
     for (const columnId of POPOVER_EDITOR_COLUMNS) {
       for (const axis of ["x", "y"] as const) {
         test(`keeps the ${columnId} editor on its cell while scrolling ${axis === "x" ? "horizontally" : "vertically"}`, async ({

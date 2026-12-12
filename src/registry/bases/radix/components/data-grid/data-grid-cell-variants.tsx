@@ -235,7 +235,7 @@ export function LongTextCell<TData extends RowData>(
         <Textarea
           aria-label={getColumnLabel(cell.column)}
           placeholder="Enter text..."
-          className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset dark:bg-transparent"
+          className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-0 dark:bg-transparent"
           ref={textareaRef}
           value={value}
           onBlur={onBlur}
@@ -1659,7 +1659,11 @@ function CellEditorPopover<TData extends RowData>({
           sideOffset={overlap ? getOverlapOffset(cell) : 0}
           alignOffset={placement.alignOffset}
           avoidCollisions={false}
-          className={cn(CELL_EDITOR_CLASS_NAME, className)}
+          className={cn(
+            CELL_EDITOR_CLASS_NAME,
+            overlap && "shadow-none ring-ring",
+            className,
+          )}
           onOpenAutoFocus={onOpenFocus ? onOpenAutoFocus : undefined}
           onPointerDownOutside={onPointerDownOutside}
           onCloseAutoFocus={onCloseAutoFocus}
