@@ -1289,3 +1289,77 @@ export function lockScrollAxis(element: HTMLElement) {
 function getSizeVar(prefix: string, id: string) {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
 }
+
+export interface CellEditorPlacement {
+  side: "top" | "bottom";
+  alignOffset: number;
+  maxWidth?: number;
+}
+
+export const DEFAULT_CELL_EDITOR_PLACEMENT: CellEditorPlacement = {
+  side: "bottom",
+  alignOffset: 0,
+};
+
+export function isSameCellEditorPlacement(
+  a: CellEditorPlacement,
+  b: CellEditorPlacement,
+) {
+  return (
+    a.side === b.side &&
+    a.alignOffset === b.alignOffset &&
+    a.maxWidth === b.maxWidth
+  );
+}
+
+export function getCellEditorPlacement({
+  anchor,
+  editor,
+  overlap,
+}: {
+  anchor: HTMLElement;
+  editor: HTMLElement;
+  overlap: boolean;
+}): CellEditorPlacement {
+  const grid = anchor.closest<HTMLElement>('[role="grid"]');
+  if (!grid) return DEFAULT_CELL_EDITOR_PLACEMENT;
+
+  const cell = anchor.getBoundingClientRect();
+  const gridRect = grid.getBoundingClientRect();
+  const header = grid.querySelector('[data-slot="data-grid-header"]');
+  const footer = grid.querySelector('[data-slot="data-grid-footer"]');
+  const top =
+    gridRect.top +
+    grid.clientTop +
+    (header?.getBoundingClientRect().height ?? 0);
+  const bottom =
+    gridRect.top +
+    grid.clientTop +
+    grid.clientHeight -
+    (footer?.getBoundingClientRect().height ?? 0);
+  const left = gridRect.left + grid.clientLeft;
+  const right = left + grid.clientWidth;
+
+  const roomBelow = bottom - (overlap ? cell.top : cell.bottom);
+  const roomAbove = (overlap ? cell.bottom : cell.top) - top;
+  const side =
+    editor.offsetHeight <= roomBelow || roomBelow >= roomAbove
+      ? "bottom"
+      : "top";
+
+  const isRtl = getComputedStyle(grid).direction === "rtl";
+  const overflow = isRtl
+    ? left - (cell.right - editor.offsetWidth)
+    : cell.left + editor.offsetWidth - right;
+  const room = Math.min(
+    isRtl ? right - cell.right : cell.left - left,
+    editor.offsetWidth - cell.width,
+  );
+  const shift = clamp(overflow, 0, Math.max(room, 0));
+
+  return {
+    side,
+    alignOffset: shift === 0 ? 0 : -Math.round(shift),
+    maxWidth: grid.clientWidth,
+  };
+}
