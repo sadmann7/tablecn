@@ -1257,13 +1257,11 @@ export function lockScrollAxis(element: HTMLElement) {
       movedY = 0;
     }
     wheelTime = event.timeStamp;
-    // Same decay and 2:1 ratio as Chromium's trackpad rails on macOS.
     movedX = movedX * 0.8 + Math.abs(event.deltaX);
     movedY = movedY * 0.8 + Math.abs(event.deltaY);
   }
 
   function onScroll(event: Event) {
-    // Wheel listeners stay passive to keep compositor scrolling, so drift is undone after the fact.
     if (event.timeStamp - wheelTime <= WHEEL_GESTURE_GAP) {
       if (movedX > 0 && movedX >= 2 * movedY) element.scrollTop = top;
       else if (movedY > 0 && movedY >= 2 * movedX) element.scrollLeft = left;
