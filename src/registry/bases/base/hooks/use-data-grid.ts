@@ -60,6 +60,7 @@ import {
   getIsInPopover,
   getRowDisplayIndex,
   getSelectionEdgePosition,
+  lockScrollAxis,
   renderDefaultCell,
   revokeFileObjectUrls,
   scrollCellIntoView,
@@ -1357,6 +1358,11 @@ function useDataGrid<TData extends RowData>({
     return () =>
       dataGridElement.removeEventListener("keydown", onDataGridKeyDown);
   }, [onDataGridKeyDown]);
+
+  React.useEffect(() => {
+    const dataGridElement = dataGridRef.current;
+    if (dataGridElement) return lockScrollAxis(dataGridElement);
+  }, []);
 
   React.useEffect(() => {
     function onGlobalKeyDown(event: KeyboardEvent) {

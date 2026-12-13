@@ -16,6 +16,7 @@ import {
   getTabTargetCell,
   getWindowedColumns,
   insertTextAtSelection,
+  lockScrollAxis,
   moveCaretToEdge,
   parseCellKey,
   parsePastedCellValue,
@@ -773,5 +774,58 @@ describe("moveCaretToEdge", () => {
     moveCaretToEdge(element, "end", true);
     expect(window.getSelection()?.toString()).toBe(" Hawk");
     expect(scrollLeft).toBe(240);
+  });
+});
+
+describe("lockScrollAxis", () => {
+  function setup() {
+    const grid = document.createElement("div");
+    const remove = lockScrollAxis(grid);
+    function scroll(deltaX: number, deltaY: number, timeStamp: number) {
+      grid.dispatchEvent(
+        at(new WheelEvent("wheel", { deltaX, deltaY }), timeStamp),
+      );
+      grid.scrollLeft += deltaX;
+      grid.scrollTop += deltaY;
+      grid.dispatchEvent(at(new Event("scroll"), timeStamp + 8));
+      return [grid.scrollLeft, grid.scrollTop];
+    }
+    return { grid, remove, scroll };
+  }
+
+  function at<T extends Event>(event: T, timeStamp: number) {
+    return Object.defineProperty(event, "timeStamp", { value: timeStamp });
+  }
+
+  it("keeps a horizontal swipe on its rows through a decaying tail", () => {
+    const { scroll } = setup();
+    expect(scroll(40, 4, 0)).toEqual([40, 0]);
+    expect(scroll(10, 3, 16)).toEqual([50, 0]);
+    expect(scroll(2, 2, 32)).toEqual([52, 0]);
+  });
+
+  it("hands over to a new swipe on the other axis", () => {
+    const { scroll } = setup();
+    scroll(20, 0, 0);
+    expect(scroll(0, 6, 16)).toEqual([20, 0]);
+    expect(scroll(1, 12, 32)).toEqual([21, 12]);
+    expect(scroll(2, 16, 48)).toEqual([21, 28]);
+  });
+
+  it("forgets the previous swipe after a pause", () => {
+    const { scroll } = setup();
+    scroll(40, 0, 0);
+    expect(scroll(0, 4, 200)).toEqual([40, 4]);
+  });
+
+  it("lets other input and cleanup through", () => {
+    const { grid, remove, scroll } = setup();
+    scroll(40, 0, 0);
+    grid.dispatchEvent(new Event("pointerdown"));
+    grid.scrollTop = 80;
+    grid.dispatchEvent(at(new Event("scroll"), 16));
+    expect(grid.scrollTop).toBe(80);
+    remove();
+    expect(scroll(40, 4, 32)).toEqual([80, 84]);
   });
 });

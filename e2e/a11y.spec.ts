@@ -24,7 +24,16 @@ const SCREEN_READER_SOURCE = fs.readFileSync(
 const ANNOUNCEMENT_SETTLE_MS = 1000;
 
 const TABLE_BASES = ["radix", "base", "aria", "ui-sdk"] as const;
-const GRID_BASES = ["radix", "base"] as const;
+const GRID_BASES = ["radix", "base", "ui-sdk"] as const;
+
+const POPOVER_EDITOR_COLUMNS = [
+  "feedback",
+  "department",
+  "skills",
+  "startDate",
+  "attachments",
+  "contact",
+];
 
 const AXE_TAGS = [
   "wcag2a",
@@ -344,11 +353,11 @@ for (const base of GRID_BASES) {
       await search.fill("ab");
       await expect
         .poll(() => readSpokenPhrases(page))
-        .toContain("polite: 1 of 44");
+        .toContain("polite: 1 of 49");
       await page.waitForTimeout(ANNOUNCEMENT_SETTLE_MS);
       expect(
         (await readSpokenPhrases(page)).filter(
-          (phrase) => phrase === "polite: 1 of 44",
+          (phrase) => phrase === "polite: 1 of 49",
         ),
       ).toHaveLength(1);
     });
@@ -412,7 +421,282 @@ for (const base of GRID_BASES) {
             - checkbox "Select all" [checked=mixed]
       `);
     });
+
+    test("opens the context menu on its first item", async ({ page }) => {
+      const cell = gridCell(page, 2, "name");
+      await cell.click();
+
+      await page.keyboard.press("Shift+F10");
+      await expect(page.locator("[role=menu]:focus-within")).toHaveCount(1);
+      await page.keyboard.press("ArrowDown");
+      await expect(page.locator("[role=menuitem]:focus")).toHaveCount(1);
+      await expect(cell).toHaveAttribute("data-focused", "");
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(cell).toBeFocused();
+    });
+
+    test("saves a select option from the keyboard and closes", async ({
+      page,
+    }) => {
+      const cell = gridCell(page, 1, "department");
+      await cell.click();
+      const before = await cell.textContent();
+
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("option", { selected: true })).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(cell).toHaveText(before ?? "");
+      await page.keyboard.press("Enter");
+
+      await expect(page.getByRole("option")).toHaveCount(0);
+      await expect(cell).not.toHaveText(before ?? "");
+      await expect(cell).toBeFocused();
+    });
+
+    test("saves a picked day from the keyboard and closes", async ({
+      page,
+    }) => {
+      const cell = gridCell(page, 1, "startDate");
+      await cell.click();
+      const before = await cell.textContent();
+
+      await page.keyboard.press("Enter");
+      await expect(page.locator("[data-grid-cell-editor]")).toHaveCount(1);
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+
+      await expect(page.locator("[data-grid-cell-editor]")).toHaveCount(0);
+      await expect(cell).not.toHaveText(before ?? "");
+      await expect(cell).toBeFocused();
+    });
+
+    test("focuses the multi-select search", async ({ page }) => {
+      const cell = gridCell(page, 5, "skills");
+      await cell.click();
+
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("combobox", { name: "Search Skills" }),
+      ).toBeFocused();
+    });
+
+    test("matches the focused cell ring when opening an overlay editor", async ({
+      page,
+    }) => {
+      const cell = gridCell(page, 5, "feedback");
+      await cell.click();
+      const ring = await cell.evaluate(getRing);
+
+      await page.keyboard.press("Enter");
+      const editor = page.locator("[data-grid-cell-editor]");
+      await expect(editor).toBeVisible();
+      await expect.poll(() => editor.evaluate(getRing)).toEqual(ring);
+
+      function getRing(element: Element) {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left + element.clientLeft,
+          top: rect.top + element.clientTop,
+          shadow: getComputedStyle(element).boxShadow,
+        };
+      }
+    });
+
+    for (const columnId of POPOVER_EDITOR_COLUMNS) {
+      test(`keeps the scroll position when opening the ${columnId} editor`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1440, height: 640 });
+        const grid = page.locator("[data-slot=data-grid]");
+        const cell = gridCell(page, 20, columnId);
+        await grid.evaluate(async (element, columnId) => {
+          const getCell = () =>
+            element.querySelector(
+              `[data-slot=data-grid-row][data-index="20"] [data-column-id="${columnId}"]`,
+            );
+          element.scrollTop = 600;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          while (
+            !getCell() &&
+            element.scrollLeft + element.clientWidth < element.scrollWidth
+          ) {
+            element.scrollBy(element.clientWidth / 2, 0);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          getCell()?.scrollIntoView({ block: "center", inline: "center" });
+          window.scrollBy(0, element.getBoundingClientRect().top - 40);
+        }, columnId);
+        await expect(async () => {
+          await cell.click();
+          await expect(cell).toBeFocused({ timeout: 500 });
+        }).toPass();
+        const getScroll = () =>
+          grid.evaluate((element) => [
+            window.scrollY,
+            element.scrollLeft,
+            element.scrollTop,
+          ]);
+        const before = await getScroll();
+
+        await page.keyboard.press("Enter");
+        await expect(page.locator("[data-grid-cell-editor]")).toBeVisible();
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        );
+        expect(await getScroll()).toEqual(before);
+      });
+
+      for (const axis of ["x", "y"] as const) {
+        test(`keeps the ${columnId} editor on its cell while scrolling ${axis === "x" ? "horizontally" : "vertically"}`, async ({
+          page,
+        }) => {
+          const grid = page.locator("[data-slot=data-grid]");
+          const cell = gridCell(page, 5, columnId);
+          await grid.evaluate(async (element, columnId) => {
+            const getCell = () =>
+              element.querySelector(
+                `[data-slot=data-grid-row][data-index="5"] [data-column-id="${columnId}"]`,
+              );
+            while (
+              !getCell() &&
+              element.scrollLeft + element.clientWidth < element.scrollWidth
+            ) {
+              element.scrollBy(element.clientWidth / 2, 0);
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+            }
+            getCell()?.scrollIntoView({ block: "nearest", inline: "center" });
+          }, columnId);
+          await expect(async () => {
+            await cell.click();
+            await expect(cell).toBeFocused({ timeout: 500 });
+          }).toPass();
+          await page.keyboard.press("Enter");
+          await expect(page.locator("[data-grid-cell-editor]")).toBeVisible();
+
+          const samples = await grid.evaluate(
+            async (element, { axis, columnId }) => {
+              const cell = element.querySelector(
+                `[data-slot=data-grid-row][data-index="5"] [data-column-id="${columnId}"]`,
+              );
+              const getEditor = () =>
+                document.querySelector("[data-grid-cell-editor]");
+              const nextFrame = () =>
+                new Promise((resolve) => requestAnimationFrame(resolve));
+              const getOffset = () => {
+                const editor = getEditor();
+                if (!cell || !editor?.getClientRects().length) return null;
+                const cellRect = cell.getBoundingClientRect();
+                const editorRect = editor.getBoundingClientRect();
+                return {
+                  x: editorRect.left - cellRect.left,
+                  y: editorRect.top - cellRect.top,
+                };
+              };
+
+              await nextFrame();
+              await nextFrame();
+              const start = getOffset();
+              const room =
+                axis === "x"
+                  ? element.scrollLeft
+                  : element.scrollHeight -
+                    element.clientHeight -
+                    element.scrollTop;
+              const step =
+                axis === "x" && room < 96 ? 4 : axis === "x" ? -4 : 4;
+              const results: { drift: number | null; scrolled: number }[] = [];
+              const origin =
+                axis === "x" ? element.scrollLeft : element.scrollTop;
+              const record = () => {
+                const offset = getOffset();
+                results.push({
+                  drift:
+                    start && offset
+                      ? Math.max(
+                          Math.abs(offset.x - start.x),
+                          Math.abs(offset.y - start.y),
+                        )
+                      : null,
+                  scrolled: Math.abs(
+                    (axis === "x" ? element.scrollLeft : element.scrollTop) -
+                      origin,
+                  ),
+                });
+              };
+
+              for (let index = 0; index < 24; index++) {
+                element.scrollBy(
+                  axis === "x" ? step : 0,
+                  axis === "y" ? step : 0,
+                );
+                record();
+                await nextFrame();
+                record();
+              }
+              return results;
+            },
+            { axis, columnId },
+          );
+
+          expect(samples.at(-1)?.scrolled).toBe(96);
+          for (const sample of samples) {
+            expect(sample.drift).not.toBeNull();
+            expect(sample.drift).toBeLessThanOrEqual(1);
+          }
+          await expect(page.locator("[data-grid-cell-editor]")).toBeVisible();
+        });
+      }
+    }
+
+    test("reverts long text on Escape", async ({ page }) => {
+      const cell = gridCell(page, 1, "feedback");
+      await cell.click();
+      const before = await cell.textContent();
+
+      await page.keyboard.press("Enter");
+      const textarea = page.getByRole("textbox", { name: "Feedback" });
+      await expect(textarea).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Escaped");
+      await expect(cell).toContainText("Escaped");
+      // Past the editor's 300 ms auto-save, so Escape has to undo a saved value.
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Escape");
+
+      await expect(textarea).toHaveCount(0);
+      await expect(cell).toHaveText(before ?? "");
+      await expect(cell).toBeFocused();
+    });
+
+    test("saves long text and moves on with Tab", async ({ page }) => {
+      const cell = gridCell(page, 1, "feedback");
+      await cell.click();
+
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("textbox", { name: "Feedback" }),
+      ).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Tabbed");
+      await page.keyboard.press("Tab");
+
+      await expect(cell).toContainText("Tabbed");
+      await expect(gridCell(page, 1, "department")).toBeFocused();
+    });
   });
+}
+
+function gridCell(page: Page, row: number, columnId: string) {
+  return page.locator(
+    `[data-slot=data-grid-body] [role=row][aria-rowindex='${row + 1}'] [data-slot=data-grid-cell][data-column-id='${columnId}']`,
+  );
 }
 
 function focusedCellPosition(page: Page) {

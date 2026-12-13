@@ -12,6 +12,8 @@ import { TooltipProvider as BaseTooltipProvider } from "@/registry/bases/base/ui
 import { DataGrid as RadixDataGrid } from "@/registry/bases/radix/components/data-grid/data-grid";
 import { useDataGrid as useRadixDataGrid } from "@/registry/bases/radix/hooks/use-data-grid";
 import { TooltipProvider as RadixTooltipProvider } from "@/registry/bases/radix/ui/tooltip";
+import { DataGrid as UiSdkDataGrid } from "@/registry/bases/ui-sdk/components/data-grid/data-grid";
+import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), {
@@ -24,6 +26,9 @@ vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 
@@ -58,6 +63,7 @@ const columns: ColumnDef<DataGridFeatures, Skater>[] = [
 const bases = [
   ["radix", RadixDataGrid, useRadixDataGrid, RadixTooltipProvider],
   ["base", BaseDataGrid, useBaseDataGrid, BaseTooltipProvider],
+  ["ui-sdk", UiSdkDataGrid, useUiSdkDataGrid, UiSdkTooltipProvider],
 ] as const;
 
 describe.each(bases)(
@@ -256,4 +262,8 @@ function getFocusedCell() {
   return cell
     ? { rowId: cell.dataset.rowId, columnId: cell.dataset.columnId }
     : null;
+}
+
+function UiSdkTooltipProvider({ children }: { children: React.ReactNode }) {
+  return children;
 }
