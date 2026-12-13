@@ -7,6 +7,10 @@ import { getFilterFn } from "@/lib/data-grid-filters";
 import type { BasesGridLabels } from "./data-grid-fixtures";
 
 import {
+  ContactEditor,
+  formatContact,
+} from "../../data-grid/components/contact-editor";
+import {
   departments,
   type Person,
   skills,
@@ -129,6 +133,23 @@ export function getBasesDataGridColumns({
         minSize: 240,
         filterFn,
         meta: { label: "Website", variant: "url" },
+      }),
+      columnHelper.accessor("contact", {
+        id: "contact",
+        header: "Emergency Contact",
+        minSize: 240,
+        cell: ({ getValue }) => formatContact(getValue()),
+        meta: {
+          label: "Emergency Contact",
+          editor: ContactEditor,
+          formatValue: formatContact,
+        },
+      }),
+      columnHelper.accessor("attachments", {
+        id: "attachments",
+        header: "Attachments",
+        minSize: 240,
+        meta: { label: "Attachments", variant: "file" },
       }),
       actionsColumn,
     ])
