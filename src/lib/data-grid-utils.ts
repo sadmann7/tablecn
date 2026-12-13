@@ -1242,6 +1242,50 @@ export function revokeFileObjectUrls<TData extends RowData>(
   }
 }
 
+const WHEEL_GESTURE_GAP = 150;
+
+export function lockScrollAxis(element: HTMLElement) {
+  let wheelTime = -Infinity;
+  let movedX = 0;
+  let movedY = 0;
+  let left = element.scrollLeft;
+  let top = element.scrollTop;
+
+  function onWheel(event: WheelEvent) {
+    if (event.timeStamp - wheelTime > WHEEL_GESTURE_GAP) {
+      movedX = 0;
+      movedY = 0;
+    }
+    wheelTime = event.timeStamp;
+    movedX = movedX * 0.8 + Math.abs(event.deltaX);
+    movedY = movedY * 0.8 + Math.abs(event.deltaY);
+  }
+
+  function onScroll(event: Event) {
+    if (event.timeStamp - wheelTime <= WHEEL_GESTURE_GAP) {
+      if (movedX > 0 && movedX >= 2 * movedY) element.scrollTop = top;
+      else if (movedY > 0 && movedY >= 2 * movedX) element.scrollLeft = left;
+    }
+    left = element.scrollLeft;
+    top = element.scrollTop;
+  }
+
+  function onRelease() {
+    wheelTime = -Infinity;
+  }
+
+  element.addEventListener("wheel", onWheel, { passive: true });
+  element.addEventListener("scroll", onScroll);
+  element.addEventListener("pointerdown", onRelease);
+  element.addEventListener("keydown", onRelease);
+  return () => {
+    element.removeEventListener("wheel", onWheel);
+    element.removeEventListener("scroll", onScroll);
+    element.removeEventListener("pointerdown", onRelease);
+    element.removeEventListener("keydown", onRelease);
+  };
+}
+
 function getSizeVar(prefix: string, id: string) {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
 }
