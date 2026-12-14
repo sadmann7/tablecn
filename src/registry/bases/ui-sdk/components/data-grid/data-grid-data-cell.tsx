@@ -43,6 +43,7 @@ export const DataGridDataCell = React.memo(
     if (prev.isSelected !== next.isSelected) return false;
     if (prev.isSearchMatch !== next.isSearchMatch) return false;
     if (prev.isActiveSearchMatch !== next.isActiveSearchMatch) return false;
+    if (prev.errorMessage !== next.errorMessage) return false;
     if (prev.presence?.color !== next.presence?.color) return false;
     if (prev.presence?.name !== next.presence?.name) return false;
     if (prev.readOnly !== next.readOnly) return false;
@@ -93,7 +94,10 @@ function DataGridDataCellImpl<TData extends RowData>({
     return (
       <EditorCell key={rowId} {...props}>
         {getHasCustomCellContent(cell.column) ? (
-          <DataGridCustomCellContent cell={cell} />
+          <DataGridCustomCellContent
+            cell={cell}
+            errorMessage={props.errorMessage}
+          />
         ) : null}
       </EditorCell>
     );
@@ -103,7 +107,13 @@ function DataGridDataCellImpl<TData extends RowData>({
     return <DataGridWrittenCell key={rowId} {...props} writeCell={writeCell} />;
   }
 
-  if (isPreview && !props.isFocused && !props.isEditing && !hasCustomCell) {
+  if (
+    isPreview &&
+    !props.isFocused &&
+    !props.isEditing &&
+    !hasCustomCell &&
+    props.errorMessage === undefined
+  ) {
     return (
       <DataGridCellPreview
         cell={cell}
@@ -126,7 +136,10 @@ function DataGridDataCellImpl<TData extends RowData>({
   if (hasCustomCell) {
     return (
       <DataGridCell key={rowId} {...props}>
-        <DataGridCustomCellContent cell={cell} />
+        <DataGridCustomCellContent
+          cell={cell}
+          errorMessage={props.errorMessage}
+        />
       </DataGridCell>
     );
   }
@@ -186,6 +199,7 @@ function DataGridWrittenCell<TData extends RowData>({
   const rowId = props.cell.row.id;
   const columnId = props.cell.column.id;
   const ref = React.useRef<HTMLDivElement>(null);
+  const isInvalid = props.errorMessage !== undefined;
 
   useIsoLayoutEffect(() => {
     const element = ref.current;
@@ -196,12 +210,25 @@ function DataGridWrittenCell<TData extends RowData>({
     };
     write();
     return table.subscribeCell(rowId, columnId, write);
-  }, [table, rowId, columnId, writeCell]);
+  }, [table, rowId, columnId, writeCell, isInvalid]);
+
+  // A writer can replace all of its element's children.
+  if (isInvalid) {
+    return (
+      <DataGridCell key="invalid" {...props}>
+        <div
+          ref={ref}
+          className="absolute inset-px overflow-hidden [padding:inherit]"
+        />
+      </DataGridCell>
+    );
+  }
 
   return <DataGridCell {...props} ref={ref} />;
 }
 
 interface DataGridCustomCellContentProps<TData extends RowData> {
+  errorMessage?: string;
   cell: Cell<DataGridFeatures, TData>;
 }
 

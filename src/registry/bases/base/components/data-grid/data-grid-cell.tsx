@@ -21,6 +21,7 @@ import {
   getCellLayoutStyle,
   getIsInGridPopup,
 } from "@/lib/data-grid-utils";
+import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
 interface DataGridCellElementProps<TData extends RowData>
   extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
@@ -38,6 +39,7 @@ export function DataGridCell<TData extends RowData>({
   isSearchMatch,
   isActiveSearchMatch,
   presence,
+  errorMessage,
   readOnly,
   rowHeight,
   width,
@@ -57,6 +59,9 @@ export function DataGridCell<TData extends RowData>({
 }: DataGridCellElementProps<TData>) {
   const rowId = cell.row.id;
   const columnId = cell.column.id;
+  const errorId = React.useId();
+  const isInvalid = errorMessage !== undefined;
+  const showError = isInvalid && !isEditing;
   const cellRef = React.useRef<HTMLDivElement>(null);
   const composedRef = useMergedRefs(ref, cellRef);
 
@@ -164,12 +169,16 @@ export function DataGridCell<TData extends RowData>({
       role="gridcell"
       aria-colindex={columnIndex + 1}
       aria-selected={isSelected}
+      aria-invalid={isInvalid || undefined}
+      aria-describedby={isInvalid ? errorId : undefined}
+      title={showError ? errorMessage : undefined}
       aria-readonly={readOnly || undefined}
       {...props}
       ref={composedRef}
       data-slot="data-grid-cell"
       data-row-id={rowId}
       data-column-id={columnId}
+      data-invalid={isInvalid ? "" : undefined}
       data-editing={isEditing ? "" : undefined}
       data-focused={isFocused ? "" : undefined}
       data-selected={isSelected ? "" : undefined}
@@ -180,10 +189,13 @@ export function DataGridCell<TData extends RowData>({
           grow,
           "border-s": showStartBorder,
           "border-e": showEndBorder,
-          "ring-1 ring-inset": isFocused || !!presence,
+          "ring-1 ring-inset": isFocused || !!presence || isInvalid,
+          "ring-destructive": isInvalid && !isFocused && !presence,
+          "pe-7": showError,
           "ring-ring": isFocused,
-          "bg-background": !isTinted,
-          [CELL_TINTS.tinted]: isTinted,
+          "bg-background": !isTinted && !isInvalid,
+          [CELL_TINTS.invalid]: isInvalid && !isTinted,
+          [CELL_TINTS.tinted]: isTinted || isInvalid,
           [CELL_TINTS.selected]: isSelectionTinted,
           [CELL_TINTS.activeSearchMatch]:
             isActiveSearchMatch && !isSelectionTinted,
@@ -216,7 +228,25 @@ export function DataGridCell<TData extends RowData>({
         ...style,
       }}
       onKeyDown={onKeyDown}
-    />
+    >
+      {props.children}
+      {isInvalid && (
+        <span id={errorId} hidden>
+          {errorMessage}
+        </span>
+      )}
+      {showError && (
+        <IconPlaceholder
+          lucide="CircleAlert"
+          tabler="IconAlertCircle"
+          hugeicons="AlertCircleIcon"
+          phosphor="WarningCircleIcon"
+          remixicon="RiErrorWarningLine"
+          aria-hidden="true"
+          className="pointer-events-none absolute end-2 top-2.5 size-3.5 text-destructive"
+        />
+      )}
+    </div>
   );
 }
 

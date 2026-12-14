@@ -611,6 +611,8 @@ export function getColumnPinningStyle<TData extends RowData>(
 
 export const CELL_TINTS = {
   tinted: "bg-(--cell-tint,var(--background))",
+  invalid:
+    "[--cell-tint:color-mix(in_srgb,var(--color-destructive)_8%,var(--background))]",
   selected:
     "[--cell-tint:color-mix(in_srgb,var(--color-primary)_10%,var(--background))]",
   activeSearchMatch: "[--cell-tint:var(--color-orange-200)]",

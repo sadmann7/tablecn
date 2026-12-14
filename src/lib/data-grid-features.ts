@@ -33,6 +33,7 @@ import {
 import type {
   AddRowsOptions,
   CellChange,
+  CellError,
   CellPosition,
   CellPresence,
   CellUpdate,
@@ -317,6 +318,24 @@ interface Cell_DataGridPresence {
   getPresence: () => CellPresence | null;
 }
 
+interface TableState_DataGridCellErrors {
+  cellErrors: CellError[];
+}
+
+interface TableOptions_DataGridCellErrors {
+  onCellErrorsChange?: OnChangeFn<CellError[]>;
+}
+
+interface Table_DataGridCellErrors {
+  getCellErrors: () => CellError[];
+  setCellErrors: (updater: Updater<CellError[]>) => void;
+  getCellErrorsByRowId: () => Map<string, Map<string, CellError>>;
+}
+
+interface Cell_DataGridCellErrors {
+  getError: () => CellError | null;
+}
+
 interface TableState_DataGridSelection {
   cellDragAnchor: CellPosition | null;
   contextMenu: ContextMenuState;
@@ -357,6 +376,7 @@ declare module "@tanstack/react-table" {
     dataGridClipboardFeature: TableFeature;
     dataGridSearchFeature: TableFeature;
     dataGridPresenceFeature: TableFeature;
+    dataGridCellErrorsFeature: TableFeature;
     dataGridSelectionFeature: TableFeature;
   }
 
@@ -368,6 +388,7 @@ declare module "@tanstack/react-table" {
     dataGridClipboardFeature: TableState_DataGridClipboard;
     dataGridSearchFeature: TableState_DataGridSearch;
     dataGridPresenceFeature: TableState_DataGridPresence;
+    dataGridCellErrorsFeature: TableState_DataGridCellErrors;
     dataGridSelectionFeature: TableState_DataGridSelection;
   }
 
@@ -382,6 +403,7 @@ declare module "@tanstack/react-table" {
     dataGridClipboardFeature: TableOptions_DataGridClipboard;
     dataGridSearchFeature: TableOptions_DataGridSearch;
     dataGridPresenceFeature: TableOptions_DataGridPresence;
+    dataGridCellErrorsFeature: TableOptions_DataGridCellErrors;
     dataGridSelectionFeature: TableOptions_DataGridSelection;
   }
 
@@ -405,6 +427,7 @@ declare module "@tanstack/react-table" {
     dataGridClipboardFeature: Table_DataGridClipboard;
     dataGridSearchFeature: Table_DataGridSearch;
     dataGridPresenceFeature: Table_DataGridPresence;
+    dataGridCellErrorsFeature: Table_DataGridCellErrors;
     dataGridSelectionFeature: Table_DataGridSelection;
   }
 
@@ -421,6 +444,7 @@ declare module "@tanstack/react-table" {
     dataGridDataFeature: Cell_DataGridData;
     dataGridSearchFeature: Cell_DataGridSearch;
     dataGridPresenceFeature: Cell_DataGridPresence;
+    dataGridCellErrorsFeature: Cell_DataGridCellErrors;
   }
 }
 
@@ -2737,6 +2761,81 @@ const dataGridPresenceFeature: TableFeature = {
   },
 };
 
+const EMPTY_CELL_ERRORS: CellError[] = [];
+
+const dataGridCellErrorsFeature: TableFeature = {
+  getInitialState: (initialState) => ({
+    cellErrors: EMPTY_CELL_ERRORS,
+    ...initialState,
+  }),
+  getDefaultTableOptions: (table) => {
+    const options: TableOptions_DataGridCellErrors = {
+      onCellErrorsChange: makeStateUpdater("cellErrors", table),
+    };
+    return options;
+  },
+  constructTableAPIs: (table) => {
+    const instance = asDataGrid(table);
+
+    let previous = new Map<string, Map<string, CellError>>();
+
+    assignTableAPIs("dataGridCellErrorsFeature", table, {
+      table_getCellErrors: {
+        fn: () => instance.atoms.cellErrors.get(),
+      },
+      table_setCellErrors: {
+        fn: (updater: Updater<CellError[]>) =>
+          setStateSlice(instance, "cellErrors", updater),
+      },
+      table_getCellErrorsByRowId: {
+        fn: (cellErrors: CellError[]) => {
+          const byRow = new Map<string, Map<string, CellError>>();
+          for (const error of cellErrors) {
+            let columns = byRow.get(error.rowId);
+            if (!columns) {
+              columns = new Map();
+              byRow.set(error.rowId, columns);
+            }
+            if (!columns.has(error.columnId)) {
+              columns.set(error.columnId, error);
+            }
+          }
+
+          for (const [rowId, columns] of byRow) {
+            const last = previous.get(rowId);
+            if (last && hasSameErrors(last, columns)) byRow.set(rowId, last);
+          }
+          previous = byRow;
+          return byRow;
+        },
+        memoDeps: () => [instance.atoms.cellErrors.get()],
+      },
+    });
+  },
+  assignCellPrototype: (prototype, table) => {
+    assignPrototypeAPIs("dataGridCellErrorsFeature", prototype, table, {
+      cell_getError: {
+        fn: (cell: DataGridCellInstance) =>
+          cell.table
+            .getCellErrorsByRowId()
+            .get(cell.row.id)
+            ?.get(cell.column.id) ?? null,
+      },
+    });
+  },
+};
+
+function hasSameErrors(
+  previous: Map<string, CellError>,
+  next: Map<string, CellError>,
+) {
+  if (previous.size !== next.size) return false;
+  for (const [columnId, error] of next) {
+    if (previous.get(columnId)?.message !== error.message) return false;
+  }
+  return true;
+}
+
 const DEFAULT_CONTEXT_MENU: ContextMenuState = { open: false, x: 0, y: 0 };
 
 const dataGridSelectionFeature: TableFeature = {
@@ -2951,6 +3050,7 @@ export const dataGridFeatures = tableFeatures({
   dataGridClipboardFeature,
   dataGridSearchFeature,
   dataGridPresenceFeature,
+  dataGridCellErrorsFeature,
   dataGridSelectionFeature,
   filteredRowModel: createDataGridFilteredRowModel(),
   coreRowModel: createDataGridCoreRowModel(),

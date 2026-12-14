@@ -4,6 +4,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { Copy, Languages, Rows2, Rows3, Rows4, Trash2 } from "lucide-react";
 import { parseAsStringEnum, useQueryState } from "nuqs";
 import * as React from "react";
+import { z } from "zod";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { Direction } from "@/lib/data-grid-types";
@@ -411,7 +412,36 @@ function DataGridDemoContent({
     data,
     columns,
     getRowId: (row) => row.id,
-    onDataChange: setData,
+    onDataChange: (nextData, { changes, addedRows, removedRows }) => {
+      setData(nextData);
+      const emails = new Map<string, unknown>();
+      for (const row of addedRows) emails.set(row.id, row.email);
+      for (const row of removedRows) emails.set(row.id, null);
+      for (const change of changes) {
+        if (change.columnId === "email") {
+          emails.set(change.rowId, change.newValue);
+        }
+      }
+      if (!emails.size) return;
+
+      table.setCellErrors((previous) => {
+        const errors = previous.filter((error) => !emails.has(error.rowId));
+        for (const [rowId, email] of emails) {
+          if (
+            typeof email === "string" &&
+            email !== "" &&
+            !z.regexes.html5Email.test(email)
+          ) {
+            errors.push({
+              rowId,
+              columnId: "email",
+              message: "Enter a valid email address.",
+            });
+          }
+        }
+        return errors;
+      });
+    },
     createRow,
     uploadFiles,
     deleteFiles,
@@ -431,7 +461,26 @@ function DataGridDemoContent({
     <DirectionProvider dir={dir}>
       <div className="container flex flex-col gap-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {rowCountSelect}
+          <div className="flex items-center gap-3">
+            {rowCountSelect}
+            <table.Subscribe
+              selector={(state) =>
+                state.cellErrors.length &&
+                !state.editingCell &&
+                state.focusedHeaderColumnId === null
+                  ? table.getFocusedCell()?.getError()?.message
+                  : null
+              }
+            >
+              {(message) =>
+                message && (
+                  <span aria-hidden="true" className="text-sm text-destructive">
+                    {message}
+                  </span>
+                )
+              }
+            </table.Subscribe>
+          </div>
           <div
             role="toolbar"
             aria-orientation="horizontal"
