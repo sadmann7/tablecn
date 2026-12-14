@@ -514,6 +514,21 @@ function DataGridDemoContent({
           height={height}
           aria-label="People"
           actionBar={<PeopleDataGridActionBar table={table} />}
+          contextMenuItems={(rowIds) => {
+            const rows = rowIds.map((rowId) => table.getRow(rowId));
+            return {
+              label:
+                rows.length === 1
+                  ? rows[0]?.original.name
+                  : `${rows.length} rows`,
+              start: (
+                <DropdownMenuItem onSelect={() => duplicateRows(table, rows)}>
+                  <Copy />
+                  Duplicate
+                </DropdownMenuItem>
+              ),
+            };
+          }}
         />
       </div>
     </DirectionProvider>

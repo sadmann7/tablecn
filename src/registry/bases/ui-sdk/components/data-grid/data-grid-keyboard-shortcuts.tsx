@@ -35,6 +35,7 @@ interface DataGridKeyboardShortcutsProps<TData extends RowData> {
   table?: ReactTable<DataGridFeatures, TData, unknown>;
   enableSearch?: boolean;
   enableUndoRedo?: boolean;
+  enableCut?: boolean;
   enablePaste?: boolean;
   enableRowCreation?: boolean;
   enableRowDeletion?: boolean;
@@ -48,12 +49,14 @@ function DataGridKeyboardShortcutsImpl<TData extends RowData>({
   table,
   enableSearch,
   enableUndoRedo,
+  enableCut,
   enablePaste,
   enableRowCreation,
   enableRowDeletion,
 }: DataGridKeyboardShortcutsProps<TData>) {
   const canSearch = enableSearch ?? !!table?.options.enableSearch;
   const canUndoRedo = enableUndoRedo ?? !!table?.getIsUndoRedoEnabled();
+  const canCut = enableCut ?? (!table || table.getCanCut());
   const canPaste = enablePaste ?? !!table?.getCanPaste();
   const canAddRows = enableRowCreation ?? !!table?.getCanAddRows();
   const canDeleteRows = enableRowDeletion ?? !!table?.getCanDeleteRows();
@@ -257,7 +260,7 @@ function DataGridKeyboardShortcutsImpl<TData extends RowData>({
             keys: [modKey, "C"],
             description: "Copy selected cells",
           },
-          ...(canEditCells
+          ...(canCut
             ? [
                 {
                   keys: [modKey, "X"],
@@ -384,6 +387,7 @@ function DataGridKeyboardShortcutsImpl<TData extends RowData>({
       modKey,
       canSearch,
       canUndoRedo,
+      canCut,
       canPaste,
       canAddRows,
       canDeleteRows,

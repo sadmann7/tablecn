@@ -1201,6 +1201,7 @@ function useDataGrid<TData extends RowData>({
         !shiftKey &&
         key === "x" &&
         canCopyCells &&
+        currentTable.getCanCut() &&
         currentTable.getCanEditSelectedCells()
       ) {
         event.preventDefault();
