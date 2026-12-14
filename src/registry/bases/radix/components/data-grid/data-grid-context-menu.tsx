@@ -251,7 +251,7 @@ function ContextMenuImpl<TData extends RowData>({
       <DropdownMenuContent
         data-grid-popover=""
         align="start"
-        className="w-auto min-w-48"
+        className="w-auto max-w-80 min-w-48"
         onCloseAutoFocus={onCloseAutoFocus}
       >
         {groups.map((group, index) => (
@@ -259,7 +259,9 @@ function ContextMenuImpl<TData extends RowData>({
             {index > 0 && <DropdownMenuSeparator />}
             <DropdownMenuGroup>
               {index === 0 && customItems?.label && (
-                <DropdownMenuLabel>{customItems.label}</DropdownMenuLabel>
+                <DropdownMenuLabel className="truncate">
+                  {customItems.label}
+                </DropdownMenuLabel>
               )}
               {group.items}
             </DropdownMenuGroup>
