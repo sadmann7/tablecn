@@ -213,6 +213,32 @@ describe.each(bases)(
       }
     });
 
+    it("stays closed for a row with no items", async () => {
+      const table = renderGrid(
+        {},
+        {
+          contextMenuHiddenItems: ["copy", "cut", "clear"],
+          contextMenuItems: ([rowId]) =>
+            rowId === "1"
+              ? { end: <DropdownMenuItem>Remove</DropdownMenuItem> }
+              : undefined,
+        },
+      );
+
+      for (const [rowId, count] of [
+        ["2", 0],
+        ["1", 1],
+      ] as const) {
+        await act(async () => {
+          table.setFocusedCell(rowId, "name");
+          table.openContextMenu({ x: 10, y: 10 });
+        });
+
+        expect(table.getContextMenu().open).toBe(count === 1);
+        expect(screen.queryAllByRole("menu")).toHaveLength(count);
+      }
+    });
+
     it("leaves no separator beside an empty group", async () => {
       const menu = await openMenu(
         renderGrid(

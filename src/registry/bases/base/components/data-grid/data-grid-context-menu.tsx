@@ -234,7 +234,13 @@ function ContextMenuImpl<TData extends RowData>({
     { key: "end", items: customItems?.end },
   ].filter((group) => group.items);
 
-  if (groups.length === 0) return null;
+  const isEmpty = groups.length === 0;
+
+  React.useEffect(() => {
+    if (contextMenu.open && isEmpty) table.closeContextMenu();
+  }, [table, contextMenu.open, isEmpty]);
+
+  if (isEmpty) return null;
 
   return (
     <DropdownMenu open={contextMenu.open} onOpenChange={onOpenChange}>
