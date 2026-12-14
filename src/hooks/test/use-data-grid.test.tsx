@@ -3825,6 +3825,64 @@ describe("useDataGrid", () => {
   });
 
   describe("advanced paste operations", () => {
+    it.each([
+      {
+        direction: "upward",
+        range: {
+          anchorRowId: "1",
+          anchorColumnId: "name",
+          focusRowId: "0",
+          focusColumnId: "trick",
+        },
+      },
+      {
+        direction: "leftward",
+        range: {
+          anchorRowId: "0",
+          anchorColumnId: "trick",
+          focusRowId: "1",
+          focusColumnId: "name",
+        },
+      },
+      {
+        direction: "upward and leftward",
+        range: {
+          anchorRowId: "1",
+          anchorColumnId: "trick",
+          focusRowId: "0",
+          focusColumnId: "name",
+        },
+      },
+    ])("should paste into a range selected $direction", async ({ range }) => {
+      const onDataChange = vi.fn();
+      mockClipboard.readText.mockResolvedValue("A\tB\nC\tD");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            onDataChange,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.selectCellRange(range);
+      });
+
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      const nextData = onDataChange.mock.calls[0]?.[0];
+      expect(nextData).toEqual([
+        { ...testData[0], name: "A", trick: "B" },
+        { ...testData[1], name: "C", trick: "D" },
+        testData[2],
+      ]);
+    });
+
     it("should parse numbers correctly when pasting", async () => {
       const onDataChange = vi.fn();
       mockClipboard.readText.mockResolvedValue("42");
