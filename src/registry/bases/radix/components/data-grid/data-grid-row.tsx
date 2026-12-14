@@ -20,6 +20,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type {
+  CellError,
   CellPresence,
   ColumnWindow,
   RowHeightValue,
@@ -110,6 +111,7 @@ interface RowState<TData extends RowData> {
   cellSelectionKey: string;
   searchMatchColumns: Set<string> | null;
   activeSearchColumnId: string | null;
+  errorColumns: Map<string, CellError> | null;
   presenceColumns: Map<string, CellPresence> | null;
   isRowSelected: boolean;
 }
@@ -150,6 +152,7 @@ function selectRowState<TData extends RowData>(
     searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
     activeSearchColumnId:
       activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
+    errorColumns: table.getCellErrorsByRowId().get(rowId) ?? null,
     presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
     isRowSelected,
   };
@@ -194,6 +197,7 @@ function DataGridRowContent<TData extends RowData>({
     cellSelectionKey,
     searchMatchColumns,
     activeSearchColumnId,
+    errorColumns,
     presenceColumns,
     isRowSelected,
   } = rowState;
@@ -299,6 +303,7 @@ function DataGridRowContent<TData extends RowData>({
             isSelected={isCellSelected}
             isSearchMatch={isSearchMatch}
             isActiveSearchMatch={isActiveSearchMatch}
+            errorMessage={errorColumns?.get(columnId)?.message}
             presence={presenceColumns?.get(columnId) ?? null}
             readOnly={readOnlyColumnIds.has(columnId)}
             pinned={pinned}

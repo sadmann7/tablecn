@@ -8,6 +8,29 @@ Data table and data grid components built with shadcn/ui, featuring sorting, fil
 
 See the [documentation](https://diceui.com/docs/components/base/data-table) to get started.
 
+### Mark invalid data grid cells
+
+Validate rows in your app after a paste, an import, or a save. Pass each issue as a `CellError` with a stable `rowId`, a `columnId`, and a `message`. The [data grid demo](https://tablecn.com/data-grid) checks edited and pasted email addresses.
+
+```tsx
+const { table, ...gridProps } = useDataGrid({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  onDataChange: setData,
+})
+
+function onSaveRejected(errors: CellError[]) {
+  table.setCellErrors(errors)
+}
+```
+
+Call `table.setCellErrors` from an event handler or a save callback. It accepts an array or an updater like `(errors) => errors.filter((error) => error.rowId !== savedId)`. Pass `[]` to clear all errors. The grid leaves errors in place until your app updates them.
+
+- Use `initialState.cellErrors` for initial errors, or pass `state: { cellErrors }` and `onCellErrorsChange: setCellErrors` to control them with React state.
+- `table.getCellErrors()` returns the full list. `table.getCellErrorsByRowId()` returns a memoized map keyed by row ID, then column ID.
+- `cell.getError()` returns the first error for that cell or `null`. The grid marks the cell with `aria-invalid` and links its message through `aria-describedby`. Hover over the cell to read the message outside edit mode.
+
 ## Tech Stack
 
 - **Framework:** [Next.js](https://nextjs.org)

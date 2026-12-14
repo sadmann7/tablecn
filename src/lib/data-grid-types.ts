@@ -103,6 +103,10 @@ export interface CellPosition {
   columnId: string;
 }
 
+export interface CellError extends CellPosition {
+  message: string;
+}
+
 export interface CellPresence extends CellPosition {
   name: string;
   color: string;
@@ -209,6 +213,7 @@ export interface DataGridCellProps<TData extends RowData> {
   isSearchMatch: boolean;
   isActiveSearchMatch: boolean;
   presence: CellPresence | null;
+  errorMessage?: string;
   readOnly: boolean;
   pinned: ColumnPinningPosition;
   pinnedOffset: number;

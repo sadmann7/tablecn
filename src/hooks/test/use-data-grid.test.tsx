@@ -140,6 +140,31 @@ describe("useDataGrid", () => {
       expect(result.current.table.state.rowHeight).toBe("short");
     });
 
+    it("leaves controlled cell errors with the caller until the next render", () => {
+      const error = { rowId: "1", columnId: "name", message: "Name taken" };
+      const onCellErrorsChange = vi.fn();
+      const { result, rerender } = renderHook(
+        (cellErrors) =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            getRowId: (row) => row.id,
+            state: { cellErrors },
+            onCellErrorsChange,
+          }),
+        { initialProps: [error] },
+      );
+      const table = result.current.table;
+      act(() => table.setCellErrors([]));
+      expect(onCellErrorsChange).toHaveBeenCalledOnce();
+      expect(table.getCellErrors()).toEqual([error]);
+      rerender([]);
+      expect(table.getCellErrors()).toEqual([]);
+      expect(
+        table.getRow("1").getAllCellsByColumnId().name?.getError(),
+      ).toBeNull();
+    });
+
     it("should initialize with custom rowHeight", () => {
       const { result } = renderHook(
         () =>

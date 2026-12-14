@@ -134,6 +134,41 @@ for (const base of TABLE_BASES) {
   });
 }
 
+test("describes a pasted email error when focus returns to the cell", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/data-grid?rowCount=10k");
+  const email = gridCell(page, 1, "email");
+  await email.click();
+  await writeClipboard(page, "sam.example.com");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(gridCell(page, 1, "age")).toBeFocused();
+  await startScreenReader(page);
+  await clearSpokenPhraseLog(page);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(email).toBeFocused();
+  await expect(
+    page
+      .getByText("Enter a valid email address.", { exact: true })
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => readAllSpokenPhrases(page))
+    .toContain(
+      "gridcell, sam.example.com, Enter a valid email address., column index 4, invalid, not selected",
+    );
+
+  await writeClipboard(page, "sam@example.com");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(email).not.toHaveAttribute("aria-invalid");
+  await expect(email).not.toHaveAttribute("aria-describedby");
+});
+
 for (const base of GRID_BASES) {
   test.describe(`${base} data grid`, () => {
     test.beforeEach(async ({ page }) => {
@@ -693,12 +728,6 @@ for (const base of GRID_BASES) {
   });
 }
 
-function gridCell(page: Page, row: number, columnId: string) {
-  return page.locator(
-    `[data-slot=data-grid-body] [role=row][aria-rowindex='${row + 1}'] [data-slot=data-grid-cell][data-column-id='${columnId}']`,
-  );
-}
-
 function focusedCellPosition(page: Page) {
   return page.evaluate(() => {
     const cell = document.activeElement;
@@ -735,10 +764,6 @@ async function expectSpokenOnce(page: Page, message: string) {
   await clearSpokenPhraseLog(page);
 }
 
-function writeClipboard(page: Page, text: string) {
-  return page.evaluate((value) => navigator.clipboard.writeText(value), text);
-}
-
 async function expectHiddenFromTree(page: Page, text: string) {
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
@@ -756,18 +781,28 @@ function clearSpokenPhraseLog(page: Page) {
   );
 }
 
-function readAllSpokenPhrases(page: Page) {
-  return page.evaluate(() =>
-    (window as unknown as ScreenReaderWindow).screenReader.spokenPhraseLog(),
-  );
-}
-
 function readSpokenPhrases(page: Page) {
   return page.evaluate(async () => {
     const { screenReader } = window as unknown as ScreenReaderWindow;
     const phrases = await screenReader.spokenPhraseLog();
     return phrases.filter((phrase) => /^(polite|assertive): /.test(phrase));
   });
+}
+
+function gridCell(page: Page, row: number, columnId: string) {
+  return page.locator(
+    `[data-slot=data-grid-body] [role=row][aria-rowindex='${row + 1}'] [data-slot=data-grid-cell][data-column-id='${columnId}']`,
+  );
+}
+
+function writeClipboard(page: Page, text: string) {
+  return page.evaluate((value) => navigator.clipboard.writeText(value), text);
+}
+
+function readAllSpokenPhrases(page: Page) {
+  return page.evaluate(() =>
+    (window as unknown as ScreenReaderWindow).screenReader.spokenPhraseLog(),
+  );
 }
 
 async function expectNoAxeViolations(page: Page, testInfo: TestInfo) {
