@@ -193,6 +193,26 @@ describe.each(bases)(
       expect(onDetails).toHaveBeenCalledExactlyOnceWith(["1", "3"]);
     });
 
+    it("reads the selection again each time it opens", async () => {
+      const table = renderGrid(
+        {},
+        { contextMenuItems: (rowIds) => ({ label: `Row ${rowIds.join()}` }) },
+      );
+
+      for (const rowId of ["1", "3"]) {
+        act(() => table.setFocusedCell(rowId, "name"));
+        const menu = await openMenu(table);
+
+        expect(menu.textContent).toContain(`Row ${rowId}`);
+        expect(
+          screen
+            .getByRole("menuitem", { name: "Cut" })
+            .getAttribute("aria-disabled"),
+        ).not.toBe("true");
+        await act(async () => table.closeContextMenu());
+      }
+    });
+
     it("leaves no separator beside an empty group", async () => {
       const menu = await openMenu(
         renderGrid(

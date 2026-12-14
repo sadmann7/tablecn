@@ -68,6 +68,8 @@ function ContextMenuImpl<TData extends RowData>({
   contextMenuHiddenItems = [],
   contextMenu,
 }: ContextMenuProps<TData>) {
+  // The table keeps its identity, so the compiler would cache the selection reads.
+  "use no memo";
   const canEditCells = table.getCanEditSelectedCells();
   const focusedColumn = table.getFocusedCell()?.column;
   const canPasteHere = !!focusedColumn && getIsDataColumn(focusedColumn);

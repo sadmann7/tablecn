@@ -50,12 +50,12 @@ const { table, ...gridProps } = useDataGrid({
   contextMenuItems={(rowIds) => ({
     label: `${rowIds.length} selected`,
     start: (
-      <DropdownMenuItem onClick={() => openDetails(rowIds)}>
+      <DropdownMenuItem onSelect={() => openDetails(rowIds)}>
         Details
       </DropdownMenuItem>
     ),
     end: (
-      <DropdownMenuItem variant="destructive" onClick={() => remove(rowIds)}>
+      <DropdownMenuItem variant="destructive" onSelect={() => remove(rowIds)}>
         Remove
       </DropdownMenuItem>
     ),
@@ -63,6 +63,7 @@ const { table, ...gridProps } = useDataGrid({
 />
 ```
 
+- Use your base's `DropdownMenuItem`. Its handler is `onSelect` on Radix and UI SDK, and `onClick` on Base UI.
 - `label` is a heading at the top of the menu. `start` items go before the built-in ones and `end` items after them.
 - `contextMenuHiddenItems` hides built-in items: `"copy"`, `"cut"`, `"paste"`, `"clear"`, or `"deleteRows"`. Their keyboard shortcuts keep working.
 - `enableCut: false` in `useDataGrid` turns cutting off completely: the Ctrl/Cmd+X shortcut, the menu item, and `table.cutSelectedCells()`.
