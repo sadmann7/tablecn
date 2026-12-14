@@ -1,7 +1,15 @@
 "use client";
 
 import { createColumnHelper } from "@tanstack/react-table";
-import { Copy, Languages, Rows2, Rows3, Rows4, Trash2 } from "lucide-react";
+import {
+  Copy,
+  CopyPlus,
+  Languages,
+  Rows2,
+  Rows3,
+  Rows4,
+  Trash2,
+} from "lucide-react";
 import { parseAsStringEnum, useQueryState } from "nuqs";
 import * as React from "react";
 import { z } from "zod";
@@ -523,7 +531,7 @@ function DataGridDemoContent({
                   : `${rows.length} rows`,
               start: (
                 <DropdownMenuItem onSelect={() => duplicateRows(table, rows)}>
-                  <Copy />
+                  <CopyPlus />
                   Duplicate
                 </DropdownMenuItem>
               ),
