@@ -1,7 +1,15 @@
 "use client";
 
 import { createColumnHelper } from "@tanstack/react-table";
-import { Copy, Languages, Rows2, Rows3, Rows4, Trash2 } from "lucide-react";
+import {
+  Copy,
+  CopyPlus,
+  Languages,
+  Rows2,
+  Rows3,
+  Rows4,
+  Trash2,
+} from "lucide-react";
 import { parseAsStringEnum, useQueryState } from "nuqs";
 import * as React from "react";
 import { z } from "zod";
@@ -514,6 +522,21 @@ function DataGridDemoContent({
           height={height}
           aria-label="People"
           actionBar={<PeopleDataGridActionBar table={table} />}
+          contextMenuItems={(rowIds) => {
+            const rows = rowIds.map((rowId) => table.getRow(rowId));
+            return {
+              label:
+                rows.length === 1
+                  ? rows[0]?.original.name
+                  : `${rows.length} rows`,
+              start: (
+                <DropdownMenuItem onSelect={() => duplicateRows(table, rows)}>
+                  <CopyPlus />
+                  Duplicate
+                </DropdownMenuItem>
+              ),
+            };
+          }}
         />
       </div>
     </DirectionProvider>

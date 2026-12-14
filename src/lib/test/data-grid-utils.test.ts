@@ -593,6 +593,7 @@ describe("getTabTargetCell", () => {
 describe("getIsInPopover", () => {
   it.each([
     "dropdown-menu-content",
+    "dropdown-menu-sub-content",
     "popover-content",
     "select-content",
     "faceted-content",

@@ -243,6 +243,7 @@ interface TableState_DataGridClipboard {
 }
 
 interface TableOptions_DataGridClipboard {
+  enableCut?: boolean;
   enablePaste?: boolean;
   onClipboardNotice?: (notice: ClipboardNotice) => void;
   onCutCellGridChange?: OnChangeFn<(CellPosition | null)[][]>;
@@ -256,6 +257,7 @@ interface PasteCellsOptions {
 interface Table_DataGridClipboard {
   getSelectedCells: () => CellPosition[];
   getCanEditSelectedCells: () => boolean;
+  getCanCut: () => boolean;
   getCanPaste: () => boolean;
   getCutCellGrid: () => (CellPosition | null)[][];
   setCutCellGrid: (updater: Updater<(CellPosition | null)[][]>) => void;
@@ -1879,6 +1881,10 @@ const dataGridClipboardFeature: TableFeature = {
       table_getCanEditSelectedCells: {
         fn: () => getCanEditSelectedCells(instance),
       },
+      table_getCanCut: {
+        fn: () =>
+          instance.getCanEditCells() && instance.options.enableCut !== false,
+      },
       table_getCanPaste: {
         fn: () => instance.getCanEditCells() && !!instance.options.enablePaste,
       },
@@ -1919,7 +1925,7 @@ const dataGridClipboardFeature: TableFeature = {
 
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
-  if (isCut && !table.getCanEditSelectedCells()) return;
+  if (isCut && !(table.getCanCut() && table.getCanEditSelectedCells())) return;
 
   const serialized = serializeSelectedCells(table, isCut);
   if (!serialized) return;

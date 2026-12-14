@@ -240,6 +240,19 @@ export interface ContextMenuState {
   y: number;
 }
 
+export type ContextMenuBuiltInItem =
+  | "copy"
+  | "cut"
+  | "paste"
+  | "clear"
+  | "deleteRows";
+
+export interface ContextMenuCustomItems {
+  label?: React.ReactNode;
+  start?: React.ReactNode;
+  end?: React.ReactNode;
+}
+
 export interface PasteDialogState {
   open: boolean;
   rowsNeeded: number;

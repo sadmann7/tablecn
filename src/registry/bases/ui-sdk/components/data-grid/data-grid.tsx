@@ -37,7 +37,10 @@ import {
   DataGridPopupContainerContext,
 } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell-variants";
 import { DataGridColumnHeader } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-column-header";
-import { DataGridContextMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-context-menu";
+import {
+  DataGridContextMenu,
+  type DataGridContextMenuProps,
+} from "@/registry/bases/ui-sdk/components/data-grid/data-grid-context-menu";
 import { DataGridPasteDialog } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-paste-dialog";
 import {
   DataGridRow,
@@ -53,7 +56,11 @@ const SCROLL_JUMP_EXIT_ROWS_PER_COMMIT = 2;
 interface DataGridProps<TData extends RowData>
   extends
     ReturnType<typeof useDataGrid<TData>>,
-    Omit<React.ComponentProps<"div">, "dir"> {
+    Omit<React.ComponentProps<"div">, "dir">,
+    Pick<
+      DataGridContextMenuProps,
+      "contextMenuItems" | "contextMenuHiddenItems"
+    > {
   height?: number;
   stretchColumns?: boolean;
   actionBar?: React.ReactNode;
@@ -75,6 +82,8 @@ export function DataGrid<TData extends RowData>({
   height = 600,
   stretchColumns = false,
   actionBar,
+  contextMenuItems,
+  contextMenuHiddenItems,
   onRowAdd,
   className,
   "aria-label": ariaLabel,
@@ -97,7 +106,12 @@ export function DataGrid<TData extends RowData>({
         className={cn("relative flex w-full flex-col", className)}
       >
         {table.options.enableSearch && <DataGridSearch table={table} />}
-        <DataGridContextMenu table={table} dataGridRef={dataGridRef} />
+        <DataGridContextMenu
+          table={table}
+          dataGridRef={dataGridRef}
+          contextMenuItems={contextMenuItems}
+          contextMenuHiddenItems={contextMenuHiddenItems}
+        />
         <DataGridPasteDialog table={table} />
         <DataGridViewport
           table={table}
