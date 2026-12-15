@@ -1071,6 +1071,8 @@ function runWithReason<T>(
 }
 
 function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
+  const { addedRowsEntry } = store;
+  store.addedRowsEntry = null;
   if (store.commitTimer !== null) {
     clearTimeout(store.commitTimer);
     store.commitTimer = null;
@@ -1133,13 +1135,18 @@ function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
     removedRows: [],
   });
   if (recordedChanges.length > 0) {
-    pushHistory(table, store, {
-      changes: recordedChanges,
-      addedRows: [],
-      removedRows: [],
-      timestamp: Date.now(),
-      editingCellKey: getEditingCellKey(table, recordedChanges),
-    });
+    pushHistory(
+      table,
+      store,
+      {
+        changes: recordedChanges,
+        addedRows: [],
+        removedRows: [],
+        timestamp: Date.now(),
+        editingCellKey: getEditingCellKey(table, recordedChanges),
+      },
+      addedRowsEntry,
+    );
   }
 }
 
@@ -1245,10 +1252,11 @@ function pushHistory(
   table: DataGridInstance,
   store: CellUpdateStore,
   entry: HistoryEntry,
+  addedRowsEntry: HistoryEntry | null = null,
 ) {
   if (!getIsUndoRedoEnabled(table)) return;
   const last = store.undoStack.at(-1);
-  if (last && last === store.addedRowsEntry && getIsCellsOnly(entry)) {
+  if (last && last === addedRowsEntry && getIsCellsOnly(entry)) {
     mergeIntoAddedRowsEntry(table, last, entry);
     store.redoStack = [];
     setUndoRedoState(table, store);

@@ -1656,48 +1656,52 @@ describe("useDataGrid", () => {
       },
     );
 
-    it("keeps an edit queued during a paste as its own undo step", async () => {
-      let nextId = 4;
-      let isQueued = false;
-      const { result } = renderEditableGrid({
-        enablePaste: true,
-        createRow: () => ({
-          id: String(nextId++),
-          name: "",
-          trick: "",
-          score: 0,
-        }),
-        onDataChange: (data, { addedRows }) => {
-          result.current.setData(data);
-          if (addedRows.length === 0 || isQueued) return;
-          isQueued = true;
-          result.current.table.updateCells(
-            { rowId: "1", columnId: "trick", value: "queued" },
-            { batch: true, history: true },
-          );
-        },
-      });
-      mockClipboard.readText.mockResolvedValue("a\nb\nc");
+    it.each([{ isBatch: true }, { isBatch: false }])(
+      "keeps an edit made during a paste as its own undo step (batch $isBatch)",
+      async ({ isBatch }) => {
+        let nextId = 4;
+        let isEdited = false;
+        const { result } = renderEditableGrid({
+          enablePaste: true,
+          createRow: () => ({
+            id: String(nextId++),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+          onDataChange: (data, { addedRows, changes }) => {
+            result.current.setData(data);
+            const trigger = isBatch ? addedRows : changes;
+            if (isEdited || trigger.length === 0) return;
+            isEdited = true;
+            result.current.table.updateCells(
+              { rowId: "1", columnId: "trick", value: "edited" },
+              { batch: isBatch, history: true },
+            );
+          },
+        });
+        mockClipboard.readText.mockResolvedValue("a\nb\nc");
 
-      act(() => {
-        result.current.table.setFocusedCell("3", "name");
-      });
-      await act(async () => {
-        await result.current.table.pasteCells({ expandRows: true });
-      });
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
 
-      act(() => {
-        result.current.table.undo();
-      });
-      expect(result.current.data[0]?.trick).toBe("queued");
+        act(() => {
+          result.current.table.undo();
+        });
+        expect(result.current.data[0]?.trick).toBe("edited");
 
-      act(() => {
-        result.current.table.undo();
-        result.current.table.undo();
-      });
-      expect(result.current.data).toEqual(testData);
-      expect(result.current.table.getCanUndo()).toBe(false);
-    });
+        act(() => {
+          while (result.current.table.getCanUndo()) {
+            result.current.table.undo();
+          }
+        });
+        expect(result.current.data).toEqual(testData);
+      },
+    );
 
     it("keeps at most maxHistory steps", () => {
       const { result } = renderEditableGrid({ maxHistory: 1 });
