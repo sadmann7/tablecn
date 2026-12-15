@@ -578,20 +578,22 @@ function duplicateSkaters(
     .map((skater) => skater.order)
     .sort((a, b) => a - b);
   const now = new Date();
-  for (const row of rows) {
-    const nextOrder = orders.find((order) => order > row.original.order);
-    const copy: SkaterSchema = {
-      ...row.original,
-      id: generateId(),
-      order:
-        nextOrder === undefined
-          ? row.original.order + 1
-          : (row.original.order + nextOrder) / 2,
-      createdAt: now,
-      updatedAt: now,
-    };
-    table.addRows([copy], { afterRowId: row.id });
-  }
+  table.addRows(
+    rows.map((row): SkaterSchema => {
+      const nextOrder = orders.find((order) => order > row.original.order);
+      return {
+        ...row.original,
+        id: generateId(),
+        order:
+          nextOrder === undefined
+            ? row.original.order + 1
+            : (row.original.order + nextOrder) / 2,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }),
+    rows.map((row) => ({ afterRowId: row.id })),
+  );
 }
 
 // The server doesn't echo your own cell back, so your presence takes it from the grid.

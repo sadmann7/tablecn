@@ -10,9 +10,8 @@ export function duplicateRows(
   table: Table<DataGridFeatures, Person>,
   rows: Row<DataGridFeatures, Person>[],
 ) {
-  for (const row of rows) {
-    table.addRows([{ ...row.original, id: generateId() }], {
-      afterRowId: row.id,
-    });
-  }
+  table.addRows(
+    rows.map((row) => ({ ...row.original, id: generateId() })),
+    rows.map((row) => ({ afterRowId: row.id })),
+  );
 }
