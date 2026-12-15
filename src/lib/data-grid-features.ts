@@ -1289,33 +1289,6 @@ function pushHistory(
   setUndoRedoState(table, store);
 }
 
-function mergeIntoAddedRowsEntry(table: DataGridInstance, entry: HistoryEntry) {
-  const store = getCellUpdateStore(table);
-  const last = store.undoStack.at(-1);
-  if (!last || !getIsCellsOnly(last) || store.undoStack.at(-2) !== entry) {
-    return;
-  }
-  store.undoStack.pop();
-
-  const addedRowsById = new Map(
-    entry.addedRows.map((added) => [
-      table.getRowId(added.row, added.index),
-      { added, values: {} as RowValues },
-    ]),
-  );
-  for (const change of last.changes) {
-    const addedRow = addedRowsById.get(change.rowId);
-    if (addedRow) addedRow.values[change.columnId] = change.newValue;
-    else entry.changes.push(change);
-  }
-  for (const { added, values } of addedRowsById.values()) {
-    if (getHasKeys(values))
-      added.row = { ...(added.row as RowValues), ...values };
-  }
-  entry.timestamp = last.timestamp;
-  setUndoRedoState(table, store);
-}
-
 function getEditingCellKey(table: DataGridInstance, changes: CellChange[]) {
   const editingCell = table.atoms.editingCell.get();
   const [change] = changes;
@@ -2367,6 +2340,36 @@ async function pasteCells(
           : "Failed to paste. Please try again.",
     });
   }
+}
+
+function mergeIntoAddedRowsEntry(table: DataGridInstance, entry: HistoryEntry) {
+  const store = getCellUpdateStore(table);
+  const last = store.undoStack.at(-1);
+  if (!last || !getIsCellsOnly(last) || store.undoStack.at(-2) !== entry) {
+    return;
+  }
+  store.undoStack.pop();
+
+  const addedRowsById = new Map<
+    string,
+    { added: IndexedRow; values: RowValues }
+  >(
+    entry.addedRows.map((added) => [
+      table.getRowId(added.row, added.index),
+      { added, values: {} },
+    ]),
+  );
+  for (const change of last.changes) {
+    const addedRow = addedRowsById.get(change.rowId);
+    if (addedRow) addedRow.values[change.columnId] = change.newValue;
+    else entry.changes.push(change);
+  }
+  for (const { added, values } of addedRowsById.values()) {
+    if (getHasKeys(values))
+      added.row = { ...(added.row as RowValues), ...values };
+  }
+  entry.timestamp = last.timestamp;
+  setUndoRedoState(table, store);
 }
 
 function getPasteTarget(
