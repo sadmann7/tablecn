@@ -11,6 +11,12 @@ import {
   ActionBarGroup,
 } from "@/registry/bases/radix/ui/action-bar";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/registry/bases/radix/ui/dropdown-menu";
+import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/registry/bases/radix/ui/toggle-group";
@@ -107,6 +113,43 @@ describe("ActionBarTooltipItem", () => {
     });
 
     expect(screen.getByRole("tooltip").textContent).toBe("Export");
+  });
+
+  it("closes the tooltip when its menu opens", () => {
+    function renderWithMenu(isMenuOpen: boolean) {
+      return (
+        <TooltipProvider>
+          <button type="button">Before</button>
+          <ActionBar open>
+            <ActionBarGroup>
+              <DropdownMenu open={isMenuOpen} modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <ActionBarTooltipItem label="Status" icon={<span />} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem>Todo</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </ActionBarGroup>
+          </ActionBar>
+        </TooltipProvider>
+      );
+    }
+
+    const { rerender } = render(renderWithMenu(false));
+    const item = screen.getByRole("button", { name: "Status" });
+
+    act(() => {
+      fireEvent.focus(item, {
+        relatedTarget: screen.getByRole("button", { name: "Before" }),
+      });
+    });
+    expect(screen.getByRole("tooltip").textContent).toBe("Status");
+
+    rerender(renderWithMenu(true));
+
+    expect(screen.getByRole("menuitem", { name: "Todo" })).toBeTruthy();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });
 

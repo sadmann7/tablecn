@@ -499,7 +499,7 @@ export function DataGridMultiplayerDemo({
   return (
     <DirectionProvider dir={dir}>
       <div className="container flex flex-col gap-4 py-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <table.Subscribe
             selector={() => {
               const focusedCell = table.getFocusedCell();
@@ -521,7 +521,7 @@ export function DataGridMultiplayerDemo({
           <div
             role="toolbar"
             aria-orientation="horizontal"
-            className="ms-auto flex items-center gap-2"
+            className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
           >
             <DataGridShareMenu roomId={roomId} />
             <Toggle

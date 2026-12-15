@@ -748,6 +748,7 @@ interface CellUpdateStore {
   undoStack: HistoryEntry[];
   redoStack: HistoryEntry[];
   isHistorySealed: boolean;
+  addedRowsEntry: HistoryEntry | null;
   rowIndexes: WeakMap<readonly RowData[], Map<string, number>>;
   reason: DataChangeReason | null;
   isFrameScheduled: boolean;
@@ -943,6 +944,7 @@ function getCellUpdateStore(table: DataGridInstance) {
       undoStack: [],
       redoStack: [],
       isHistorySealed: false,
+      addedRowsEntry: null,
       isFrameScheduled: false,
       frameHandle: 0,
       commitTimer: null,
@@ -1069,6 +1071,8 @@ function runWithReason<T>(
 }
 
 function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
+  const { addedRowsEntry } = store;
+  store.addedRowsEntry = null;
   if (store.commitTimer !== null) {
     clearTimeout(store.commitTimer);
     store.commitTimer = null;
@@ -1131,13 +1135,18 @@ function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
     removedRows: [],
   });
   if (recordedChanges.length > 0) {
-    pushHistory(table, store, {
-      changes: recordedChanges,
-      addedRows: [],
-      removedRows: [],
-      timestamp: Date.now(),
-      editingCellKey: getEditingCellKey(table, recordedChanges),
-    });
+    pushHistory(
+      table,
+      store,
+      {
+        changes: recordedChanges,
+        addedRows: [],
+        removedRows: [],
+        timestamp: Date.now(),
+        editingCellKey: getEditingCellKey(table, recordedChanges),
+      },
+      addedRowsEntry,
+    );
   }
 }
 
@@ -1243,9 +1252,16 @@ function pushHistory(
   table: DataGridInstance,
   store: CellUpdateStore,
   entry: HistoryEntry,
+  addedRowsEntry: HistoryEntry | null = null,
 ) {
   if (!getIsUndoRedoEnabled(table)) return;
   const last = store.undoStack.at(-1);
+  if (last && last === addedRowsEntry && getIsCellsOnly(entry)) {
+    mergeIntoAddedRowsEntry(table, last, entry);
+    store.redoStack = [];
+    setUndoRedoState(table, store);
+    return;
+  }
   const byKey = new Map(
     last?.changes.map((change) => [
       getCellKey(change.rowId, change.columnId),
@@ -1287,6 +1303,33 @@ function pushHistory(
   store.isHistorySealed = false;
   store.redoStack = [];
   setUndoRedoState(table, store);
+}
+
+function mergeIntoAddedRowsEntry(
+  table: DataGridInstance,
+  entry: HistoryEntry,
+  cellsEntry: HistoryEntry,
+) {
+  const addedRowsById = new Map<
+    string,
+    { added: IndexedRow; values: RowValues }
+  >(
+    entry.addedRows.map((added) => [
+      table.getRowId(added.row, added.index),
+      { added, values: {} },
+    ]),
+  );
+  for (const change of cellsEntry.changes) {
+    const addedRow = addedRowsById.get(change.rowId);
+    if (addedRow) addedRow.values[change.columnId] = change.newValue;
+    else entry.changes.push(change);
+  }
+  for (const { added, values } of addedRowsById.values()) {
+    if (getHasKeys(values)) {
+      added.row = { ...(added.row as RowValues), ...values };
+    }
+  }
+  entry.timestamp = cellsEntry.timestamp;
 }
 
 function getEditingCellKey(table: DataGridInstance, changes: CellChange[]) {
@@ -2209,6 +2252,7 @@ async function pasteCells(
 
     const rowCount = table.getRowModel().rows.length;
     let addedRowCount = 0;
+    let addedRowsEntry: HistoryEntry | undefined;
     const rowsNeeded = target.rowIndex + target.values.length - rowCount;
 
     if (rowsNeeded > 0 && createRow) {
@@ -2222,7 +2266,12 @@ async function pasteCells(
           const row = await createRow({ reason: "paste" });
           if (row) newRows.push(row);
         }
+        const store = getCellUpdateStore(table);
+        const lastEntry = store.undoStack.at(-1);
         runWithReason(table, "paste", () => table.addRows(newRows));
+        if (store.undoStack.at(-1) !== lastEntry) {
+          addedRowsEntry = store.undoStack.at(-1);
+        }
         addedRowCount = newRows.length;
         await waitForRowCount(table, rowCount + addedRowCount);
       }
@@ -2285,9 +2334,15 @@ async function pasteCells(
           value: getEmptyValueForColumn(table, cell.columnId),
         }));
       table.resetCutCellGrid(true);
-      runWithReason(table, "paste", () =>
-        updateEditableCells(table, [...updates, ...clearedSourceUpdates]),
-      );
+      runWithReason(table, "paste", () => {
+        const store = getCellUpdateStore(table);
+        store.addedRowsEntry = addedRowsEntry ?? null;
+        try {
+          updateEditableCells(table, [...updates, ...clearedSourceUpdates]);
+        } finally {
+          store.addedRowsEntry = null;
+        }
+      });
 
       const startRowId = rows[target.rowIndex]?.id;
       const startColumnId = dataColumnIds[target.columnIndex];

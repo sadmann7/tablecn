@@ -46,13 +46,11 @@ export function DataGridPresenceAvatars({
     [users, currentUserId],
   );
 
-  if (userList.length === 0) return null;
-
   const visibleUsers = userList.slice(0, MAX_VISIBLE_USERS);
   const hiddenCount = userList.length - visibleUsers.length;
 
   return (
-    <div className="flex items-center">
+    <div className="flex h-8 min-w-7 items-center">
       {visibleUsers.map(([userId, user], index) => {
         const isCurrentUser = userId === currentUserId;
         const cellLabel = getCellLabel(user.activeCell);
