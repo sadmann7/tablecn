@@ -384,8 +384,7 @@ export function getRowCellSelectionKey(
   return key;
 }
 
-// Takes the row's display index because `cell.row` can still be the row object
-// from before a data update, which `cell.getIsSelected()` no longer finds.
+// `cell.row` can be a row from before the last data update.
 export function getIsCellSelectedAt<TData extends RowData>(
   cell: Cell<DataGridFeatures, TData>,
   rowIndex: number,
