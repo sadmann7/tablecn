@@ -5031,6 +5031,33 @@ describe("useDataGrid", () => {
       },
     );
 
+    it("should keep the column order after navigating and unpinning", () => {
+      const { result } = renderDataGrid();
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: ["score"], end: [] });
+      });
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+      act(() => {
+        result.current.table.navigate("left");
+      });
+      act(() => {
+        result.current.table.setColumnPinning({ start: [], end: [] });
+      });
+
+      const columnIds = ["name", "trick", "score"];
+      expect(
+        result.current.table.getVisibleLeafColumns().map((column) => column.id),
+      ).toEqual(columnIds);
+      expect(
+        result.current.table
+          .getHeaderGroups()[0]
+          ?.headers.map((header) => header.column.id),
+      ).toEqual(columnIds);
+    });
+
     it("should extend the selection across a pinned column boundary", () => {
       const { result } = renderDataGrid();
 

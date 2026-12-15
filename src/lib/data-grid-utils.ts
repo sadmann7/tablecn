@@ -444,12 +444,10 @@ export function getDisplayColumns<TData extends RowData>(
   table: Table<DataGridFeatures, TData>,
 ) {
   const columnIndexes = table.getCellSelectionColumnIndexes();
-  return table
-    .getVisibleLeafColumns()
-    .sort(
-      (a, b) =>
-        (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
-    );
+  return [...table.getVisibleLeafColumns()].sort(
+    (a, b) =>
+      (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
+  );
 }
 
 export function getColumnValueReader<TData extends RowData>(
