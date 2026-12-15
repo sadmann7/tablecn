@@ -3883,6 +3883,49 @@ describe("useDataGrid", () => {
       ]);
     });
 
+    it("should copy and paste in the on-screen order of pinned columns", async () => {
+      const onDataChange = vi.fn();
+      mockClipboard.readText.mockResolvedValue("A\tB\nC\tD");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            onDataChange,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: ["trick"], end: [] });
+      });
+      act(() => {
+        result.current.table.selectCellRange({
+          anchorRowId: "0",
+          anchorColumnId: "trick",
+          focusRowId: "1",
+          focusColumnId: "name",
+        });
+      });
+
+      await act(async () => {
+        await result.current.table.copySelectedCells();
+      });
+      expect(mockClipboard.writeText.mock.calls.at(-1)?.[0]).toBe(
+        "900\tTony Hawk\nKickflip\tRodney Mullen",
+      );
+
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+      expect(onDataChange.mock.calls[0]?.[0]).toEqual([
+        { ...testData[0], trick: "A", name: "B" },
+        { ...testData[1], trick: "C", name: "D" },
+        testData[2],
+      ]);
+    });
+
     it("should parse numbers correctly when pasting", async () => {
       const onDataChange = vi.fn();
       mockClipboard.readText.mockResolvedValue("42");

@@ -2028,13 +2028,10 @@ function serializeCellRange(
   includeCellGrid: boolean,
 ) {
   const columnIndexes = table.getCellSelectionColumnIndexes();
-  const columns = table.getVisibleLeafColumns().filter((column) => {
-    const columnIndex = columnIndexes[column.id];
+  const columns = getDataColumns(table).filter((column) => {
+    const columnIndex = columnIndexes[column.id] ?? -1;
     return (
-      getIsDataColumn(column) &&
-      columnIndex !== undefined &&
-      columnIndex >= bound.minColumnIndex &&
-      columnIndex <= bound.maxColumnIndex
+      columnIndex >= bound.minColumnIndex && columnIndex <= bound.maxColumnIndex
     );
   });
   const rows = table
@@ -2144,11 +2141,19 @@ function getSelectionColumnIds(table: DataGridInstance) {
   return columnIds;
 }
 
-function getDataColumnIds(table: DataGridInstance) {
+function getDataColumns(table: DataGridInstance) {
+  const columnIndexes = table.getCellSelectionColumnIndexes();
   return table
     .getVisibleLeafColumns()
     .filter(getIsDataColumn)
-    .map((column) => column.id);
+    .sort(
+      (a, b) =>
+        (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
+    );
+}
+
+function getDataColumnIds(table: DataGridInstance) {
+  return getDataColumns(table).map((column) => column.id);
 }
 
 function pluralizeCells(count: number) {
