@@ -462,6 +462,42 @@ describe("DataGrid rendering", () => {
     expect(rowRenderCounts.get("3")).toBe(countsBefore.get("3"));
   });
 
+  it("highlights the pasted block after pasting from a single cell", async () => {
+    vi.spyOn(navigator.clipboard, "readText").mockResolvedValue("A\tB\nC\tD");
+
+    function Harness() {
+      const [data, setData] = React.useState(testData);
+      const dataGrid = useDataGrid({
+        data,
+        columns: testColumns,
+        getRowId: (row) => row.id,
+        enablePaste: true,
+        onDataChange: setData,
+      });
+      tableRef.current = dataGrid.table;
+      return <DataGrid {...dataGrid} />;
+    }
+    const tableRef: {
+      current?: ReturnType<typeof useDataGrid<TestData>>["table"];
+    } = {};
+
+    const { container } = render(<Harness />);
+    act(() => {
+      tableRef.current?.setFocusedCell("1", "name");
+    });
+    await act(async () => {
+      await tableRef.current?.pasteCells();
+    });
+
+    const selectedCells = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        '[data-slot="data-grid-cell"][data-selected]',
+      ),
+      (cell) => `${cell.dataset.rowId}:${cell.dataset.columnId}`,
+    );
+    expect(selectedCells).toEqual(["1:name", "1:trick", "2:name", "2:trick"]);
+  });
+
   it("indexes the first error per cell and preserves unchanged rows", () => {
     const first = { rowId: "2", columnId: "trick", message: "Unknown trick" };
     const second = { ...first, message: "Try again" };

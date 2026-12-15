@@ -1,4 +1,5 @@
 import type {
+  Cell,
   CellSelectionBounds,
   CellSelectionState,
   Column,
@@ -381,6 +382,26 @@ export function getRowCellSelectionKey(
     key += `${bound.minColumnIndex}:${bound.maxColumnIndex},`;
   }
   return key;
+}
+
+// Takes the row's display index because `cell.row` can still be the row object
+// from before a data update, which `cell.getIsSelected()` no longer finds.
+export function getIsCellSelectedAt<TData extends RowData>(
+  cell: Cell<DataGridFeatures, TData>,
+  rowIndex: number,
+) {
+  const { table } = cell;
+  const columnIndex = table.getCellSelectionColumnIndexes()[cell.column.id];
+  if (columnIndex === undefined || !cell.getCanSelect()) return false;
+  return table
+    .getCellSelectionBounds()
+    .some(
+      (bound) =>
+        rowIndex >= bound.minRowIndex &&
+        rowIndex <= bound.maxRowIndex &&
+        columnIndex >= bound.minColumnIndex &&
+        columnIndex <= bound.maxColumnIndex,
+    );
 }
 
 export function getFocusedCellPosition(
