@@ -303,8 +303,16 @@ function DataGridViewport<TData extends RowData>({
     [rowSize],
   );
 
+  const isHydrated = React.useSyncExternalStore(
+    subscribeToNothing,
+    getIsHydrated,
+    getIsServer,
+  );
+
   const rowVirtualizer = useVirtualizer({
-    initialRect: { width: 0, height },
+    // The server can't measure the grid, so it and the hydration render size
+    // the row window from the height prop.
+    initialRect: isHydrated ? undefined : { width: 0, height },
     ...rowVirtualizerOptions,
     rangeExtractor: rowRangeExtractor,
     count: rows.length,
@@ -625,6 +633,18 @@ function DataGridViewport<TData extends RowData>({
       )}
     </div>
   );
+}
+
+function subscribeToNothing() {
+  return () => {};
+}
+
+function getIsHydrated() {
+  return true;
+}
+
+function getIsServer() {
+  return false;
 }
 
 function getColumnsWidth<TData extends RowData>(

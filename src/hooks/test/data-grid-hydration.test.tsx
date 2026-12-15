@@ -24,48 +24,6 @@ vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 
-interface Skater {
-  id: string;
-  name: string;
-  tricks: string[];
-}
-
-const tricks = ["kickflip", "heelflip", "ollie", "nollie", "manual", "grind"];
-
-const data: Skater[] = Array.from({ length: 100 }, (_, index) => ({
-  id: String(index),
-  name: `Skater ${index}`,
-  tricks,
-}));
-
-const columns: ColumnDef<DataGridFeatures, Skater>[] = [
-  { id: "name", accessorKey: "name", header: "Name" },
-  {
-    id: "tricks",
-    accessorKey: "tricks",
-    header: "Tricks",
-    size: 160,
-    meta: {
-      label: "Tricks",
-      variant: "multi-select",
-      options: tricks.map((trick) => ({ label: trick, value: trick })),
-    },
-  },
-];
-
-function Grid() {
-  const dataGrid = useDataGrid({
-    data,
-    columns,
-    getRowId: (row) => row.id,
-  });
-  return (
-    <TooltipProvider>
-      <DataGrid {...dataGrid} height={600} />
-    </TooltipProvider>
-  );
-}
-
 describe("DataGrid hydration", () => {
   let root: Root | undefined;
 
@@ -108,3 +66,45 @@ describe("DataGrid hydration", () => {
     expect(container.textContent).toContain("+");
   });
 });
+
+interface Skater {
+  id: string;
+  name: string;
+  tricks: string[];
+}
+
+const tricks = ["kickflip", "heelflip", "ollie", "nollie", "manual", "grind"];
+
+const data: Skater[] = Array.from({ length: 100 }, (_, index) => ({
+  id: String(index),
+  name: `Skater ${index}`,
+  tricks,
+}));
+
+const columns: ColumnDef<DataGridFeatures, Skater>[] = [
+  { id: "name", accessorKey: "name", header: "Name" },
+  {
+    id: "tricks",
+    accessorKey: "tricks",
+    header: "Tricks",
+    size: 160,
+    meta: {
+      label: "Tricks",
+      variant: "multi-select",
+      options: tricks.map((trick) => ({ label: trick, value: trick })),
+    },
+  },
+];
+
+function Grid() {
+  const dataGrid = useDataGrid({
+    data,
+    columns,
+    getRowId: (row) => row.id,
+  });
+  return (
+    <TooltipProvider>
+      <DataGrid {...dataGrid} height={600} />
+    </TooltipProvider>
+  );
+}

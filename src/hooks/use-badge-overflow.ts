@@ -171,18 +171,6 @@ export function useBadgeOverflow<T>({
   );
 }
 
-function subscribeToNothing() {
-  return () => {};
-}
-
-function getIsHydrated() {
-  return true;
-}
-
-function getIsServer() {
-  return false;
-}
-
 export function clearBadgeWidthCache(): void {
   badgeWidthCache.clear();
 }
@@ -239,4 +227,16 @@ function measureTextWidth(text: string): number {
   }
   measureContext.font = measureFont;
   return measureContext.measureText(text).width;
+}
+
+function subscribeToNothing() {
+  return () => {};
+}
+
+function getIsHydrated() {
+  return true;
+}
+
+function getIsServer() {
+  return false;
 }
