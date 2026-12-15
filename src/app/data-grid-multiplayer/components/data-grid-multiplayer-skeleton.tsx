@@ -21,7 +21,7 @@ export function DataGridMultiplayerSkeleton() {
     <DataGridSkeleton className="container flex flex-col gap-4 py-4">
       <div className="flex items-start justify-between gap-2">
         <Skeleton className="my-0.5 size-7 shrink-0 rounded-full" />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+        <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
           {TOOLBAR_ITEMS.map((item) => (
             <Skeleton
               key={item.id}

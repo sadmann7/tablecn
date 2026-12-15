@@ -521,7 +521,7 @@ export function DataGridMultiplayerDemo({
           <div
             role="toolbar"
             aria-orientation="horizontal"
-            className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2"
+            className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
           >
             <DataGridShareMenu roomId={roomId} />
             <Toggle
