@@ -31,6 +31,7 @@ import {
   getCellLayoutStyle,
   getColumnBorderVisibility,
   getFocusedCellPosition,
+  getIsCellSelectedAt,
   getIsDataColumn,
   getIsInGridPopup,
   getRowCellSelectionKey,
@@ -251,7 +252,8 @@ function DataGridRowContent<TData extends RowData>({
 
         const isCellFocused = focusedColumnId === columnId;
         const isCellEditing = editingColumnId === columnId;
-        const isCellSelected = cellSelectionKey !== "" && cell.getIsSelected();
+        const isCellSelected =
+          cellSelectionKey !== "" && getIsCellSelectedAt(cell, virtualRowIndex);
         const isUtilityCell = !getIsDataColumn(cell.column);
 
         const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
