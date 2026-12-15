@@ -108,6 +108,45 @@ describe("ActionBarTooltipItem", () => {
 
     expect(screen.getByRole("tooltip").textContent).toBe("Export");
   });
+
+  it("closes the tooltip when its menu opens", () => {
+    function renderWithMenu(isMenuOpen: boolean) {
+      return (
+        <TooltipProvider>
+          <button type="button">Before</button>
+          <ActionBar open>
+            <ActionBarGroup>
+              <ActionBarTooltipItem
+                label="Status"
+                icon={<span />}
+                aria-expanded={isMenuOpen}
+              />
+            </ActionBarGroup>
+          </ActionBar>
+        </TooltipProvider>
+      );
+    }
+
+    const { rerender } = render(renderWithMenu(false));
+    const item = screen.getByRole("button", { name: "Status" });
+
+    act(() => {
+      fireEvent.focus(item, {
+        relatedTarget: screen.getByRole("button", { name: "Before" }),
+      });
+    });
+    expect(screen.getByRole("tooltip").textContent).toBe("Status");
+
+    rerender(renderWithMenu(true));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    act(() => {
+      fireEvent.focus(item, {
+        relatedTarget: screen.getByRole("button", { name: "Before" }),
+      });
+    });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
 });
 
 describe("SkipNav", () => {

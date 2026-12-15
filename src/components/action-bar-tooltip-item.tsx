@@ -23,6 +23,10 @@ export function ActionBarTooltipItem({
 }: ActionBarTooltipItemProps) {
   const [open, setOpen] = React.useState(false);
   const isFocusReturnRef = React.useRef(false);
+  const isMenuOpen =
+    props["aria-expanded"] === true || props["aria-expanded"] === "true";
+
+  if (isMenuOpen && open) setOpen(false);
 
   const onFocus = React.useCallback((event: React.FocusEvent) => {
     if (event.relatedTarget) return;
@@ -32,10 +36,13 @@ export function ActionBarTooltipItem({
     });
   }, []);
 
-  const onOpenChange = React.useCallback((nextOpen: boolean) => {
-    if (nextOpen && isFocusReturnRef.current) return;
-    setOpen(nextOpen);
-  }, []);
+  const onOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen && (isFocusReturnRef.current || isMenuOpen)) return;
+      setOpen(nextOpen);
+    },
+    [isMenuOpen],
+  );
 
   return (
     <Tooltip open={open} onOpenChange={onOpenChange}>
