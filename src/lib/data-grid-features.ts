@@ -1289,6 +1289,33 @@ function pushHistory(
   setUndoRedoState(table, store);
 }
 
+function mergeIntoAddedRowsEntry(table: DataGridInstance, entry: HistoryEntry) {
+  const store = getCellUpdateStore(table);
+  const last = store.undoStack.at(-1);
+  if (!last || !getIsCellsOnly(last) || store.undoStack.at(-2) !== entry) {
+    return;
+  }
+  store.undoStack.pop();
+
+  const addedRowsById = new Map(
+    entry.addedRows.map((added) => [
+      table.getRowId(added.row, added.index),
+      { added, values: {} as RowValues },
+    ]),
+  );
+  for (const change of last.changes) {
+    const addedRow = addedRowsById.get(change.rowId);
+    if (addedRow) addedRow.values[change.columnId] = change.newValue;
+    else entry.changes.push(change);
+  }
+  for (const { added, values } of addedRowsById.values()) {
+    if (getHasKeys(values))
+      added.row = { ...(added.row as RowValues), ...values };
+  }
+  entry.timestamp = last.timestamp;
+  setUndoRedoState(table, store);
+}
+
 function getEditingCellKey(table: DataGridInstance, changes: CellChange[]) {
   const editingCell = table.atoms.editingCell.get();
   const [change] = changes;
@@ -2209,6 +2236,7 @@ async function pasteCells(
 
     const rowCount = table.getRowModel().rows.length;
     let addedRowCount = 0;
+    let addedRowsEntry: HistoryEntry | undefined;
     const rowsNeeded = target.rowIndex + target.values.length - rowCount;
 
     if (rowsNeeded > 0 && createRow) {
@@ -2222,7 +2250,12 @@ async function pasteCells(
           const row = await createRow({ reason: "paste" });
           if (row) newRows.push(row);
         }
+        const store = getCellUpdateStore(table);
+        const lastEntry = store.undoStack.at(-1);
         runWithReason(table, "paste", () => table.addRows(newRows));
+        if (store.undoStack.at(-1) !== lastEntry) {
+          addedRowsEntry = store.undoStack.at(-1);
+        }
         addedRowCount = newRows.length;
         await waitForRowCount(table, rowCount + addedRowCount);
       }
@@ -2288,6 +2321,7 @@ async function pasteCells(
       runWithReason(table, "paste", () =>
         updateEditableCells(table, [...updates, ...clearedSourceUpdates]),
       );
+      if (addedRowsEntry) mergeIntoAddedRowsEntry(table, addedRowsEntry);
 
       const startRowId = rows[target.rowIndex]?.id;
       const startColumnId = dataColumnIds[target.columnIndex];
