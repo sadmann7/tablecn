@@ -39,6 +39,26 @@ describe("DataGrid server render", () => {
     expect(html).toContain("Skater 0");
     expect(html.match(/>grind</g)?.length).toBeGreaterThan(0);
   });
+
+  it("renders a window of columns in a wide grid", () => {
+    const wideColumns: ColumnDef<DataGridFeatures, Skater>[] = Array.from(
+      { length: 100 },
+      (_, index) => ({
+        id: `column-${index}`,
+        accessorFn: (row) => `${row.name} ${index}`,
+        header: `Column ${index}`,
+        size: 150,
+      }),
+    );
+    const html = renderToString(<Grid height={600} columns={wideColumns} />);
+    const firstRow = html
+      .split('data-index="0"')[1]
+      ?.split('data-index="1"')[0];
+
+    expect(html).toContain("Column 0");
+    expect(firstRow).toContain("Skater 0 0");
+    expect(firstRow?.match(/role="gridcell"/g)?.length).toBeLessThan(30);
+  });
 });
 
 const data: Skater[] = Array.from({ length: 100 }, (_, index) => ({
@@ -47,7 +67,7 @@ const data: Skater[] = Array.from({ length: 100 }, (_, index) => ({
   tricks,
 }));
 
-const columns: ColumnDef<DataGridFeatures, Skater>[] = [
+const defaultColumns: ColumnDef<DataGridFeatures, Skater>[] = [
   { id: "name", accessorKey: "name", header: "Name" },
   {
     id: "tricks",
@@ -62,7 +82,13 @@ const columns: ColumnDef<DataGridFeatures, Skater>[] = [
   },
 ];
 
-function Grid({ height }: { height: number }) {
+function Grid({
+  height,
+  columns = defaultColumns,
+}: {
+  height: number;
+  columns?: ColumnDef<DataGridFeatures, Skater>[];
+}) {
   const dataGrid = useDataGrid({
     data,
     columns,

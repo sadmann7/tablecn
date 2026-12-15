@@ -65,6 +65,36 @@ describe("DataGrid hydration", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(container.textContent).toContain("+");
   });
+
+  it("hydrates server-rendered rows without a mismatch when the browser's root font is larger", async () => {
+    const html = renderToString(<Grid />);
+
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      fontSize: "20px",
+    } as CSSStyleDeclaration);
+    window.dispatchEvent(new Event("resize"));
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ width: 800, height: 600 }),
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(800);
+
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+
+    const onRecoverableError = vi.fn();
+    await act(async () => {
+      root = hydrateRoot(container, <Grid />, { onRecoverableError });
+    });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(
+      container.querySelector<HTMLElement>('[role="row"][data-index]')?.style
+        .height,
+    ).toBe("45px");
+    window.dispatchEvent(new Event("resize"));
+  });
 });
 
 interface Skater {

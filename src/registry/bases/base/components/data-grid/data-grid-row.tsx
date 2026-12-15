@@ -35,7 +35,6 @@ import {
   getIsDataColumn,
   getIsInGridPopup,
   getRowCellSelectionKey,
-  getRowHeightValue,
   getWindowedColumns,
 } from "@/lib/data-grid-utils";
 import { DataGridDataCell } from "@/registry/bases/base/components/data-grid/data-grid-data-cell";
@@ -49,6 +48,7 @@ interface DataGridRowContextValue {
   rowMapRef: React.RefObject<Map<number, HTMLDivElement>>;
   headerRowCount: number;
   isRowSelectionEnabled: boolean;
+  rowSize: number;
 }
 
 export const DataGridRowContext =
@@ -188,6 +188,7 @@ function DataGridRowContent<TData extends RowData>({
     rowMapRef,
     headerRowCount,
     isRowSelectionEnabled,
+    rowSize,
   } = useDataGridRowContext();
   const virtualRowIndex = virtualItem.index;
   const {
@@ -228,7 +229,7 @@ function DataGridRowContent<TData extends RowData>({
       ref={rowRef}
       className={cn("absolute flex w-full border-b", className)}
       style={{
-        height: `${getRowHeightValue(rowHeight)}px`,
+        height: `${rowSize}px`,
         ...(adjustLayout
           ? { top: `${virtualItem.start}px` }
           : { transform: `translateY(${virtualItem.start}px)` }),
