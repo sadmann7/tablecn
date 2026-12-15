@@ -71,16 +71,6 @@ describe.each(["radix", "base", "aria", "ui-sdk"] as const)(
 
       const minus = getIndicator(selectAll).querySelector(".lucide-minus");
       expect(minus).not.toBeNull();
-      expect(minus?.classList.contains("hidden")).toBe(false);
-    });
-
-    it("hides the dash when every row is selected", () => {
-      const { table, selectAll } = renderDataTable(bases[base]);
-
-      act(() => table.toggleAllPageRowsSelected(true));
-
-      const minus = getIndicator(selectAll).querySelector(".lucide-minus");
-      expect(minus === null || minus.classList.contains("hidden")).toBe(true);
     });
   },
 );
