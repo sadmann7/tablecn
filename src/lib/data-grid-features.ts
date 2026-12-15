@@ -2362,10 +2362,7 @@ function getPasteTarget(
   };
 }
 
-function getActiveRangeStart(
-  table: DataGridInstance,
-  dataColumnIds: string[],
-) {
+function getActiveRangeStart(table: DataGridInstance, dataColumnIds: string[]) {
   const activeRange = table.atoms.cellSelection.get().at(-1);
   if (!activeRange) return null;
 
