@@ -1618,39 +1618,43 @@ describe("useDataGrid", () => {
       expect(getIds()).toEqual(added);
     });
 
-    it("undoes a paste that adds rows in one step", async () => {
-      let nextId = 4;
-      const { result } = renderEditableGrid({
-        enablePaste: true,
-        createRow: () => ({
-          id: String(nextId++),
-          name: "",
-          trick: "",
-          score: 0,
-        }),
-      });
-      const pasted = [...testData.map((row) => row.name).slice(0, 2), "a"];
-      mockClipboard.readText.mockResolvedValue("a\nb\nc");
+    it.each([{ maxHistory: undefined }, { maxHistory: 1 }])(
+      "undoes a paste that adds rows in one step (maxHistory $maxHistory)",
+      async ({ maxHistory }) => {
+        let nextId = 4;
+        const { result } = renderEditableGrid({
+          maxHistory,
+          enablePaste: true,
+          createRow: () => ({
+            id: String(nextId++),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+        });
+        const pasted = [...testData.map((row) => row.name).slice(0, 2), "a"];
+        mockClipboard.readText.mockResolvedValue("a\nb\nc");
 
-      act(() => {
-        result.current.table.setFocusedCell("3", "name");
-      });
-      await act(async () => {
-        await result.current.table.pasteCells({ expandRows: true });
-      });
-      expect(getNames(result)).toEqual([...pasted, "b", "c"]);
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result)).toEqual([...pasted, "b", "c"]);
 
-      act(() => {
-        result.current.table.undo();
-      });
-      expect(result.current.data).toEqual(testData);
-      expect(result.current.table.getCanUndo()).toBe(false);
+        act(() => {
+          result.current.table.undo();
+        });
+        expect(result.current.data).toEqual(testData);
+        expect(result.current.table.getCanUndo()).toBe(false);
 
-      act(() => {
-        result.current.table.redo();
-      });
-      expect(getNames(result)).toEqual([...pasted, "b", "c"]);
-    });
+        act(() => {
+          result.current.table.redo();
+        });
+        expect(getNames(result)).toEqual([...pasted, "b", "c"]);
+      },
+    );
 
     it("keeps at most maxHistory steps", () => {
       const { result } = renderEditableGrid({ maxHistory: 1 });
