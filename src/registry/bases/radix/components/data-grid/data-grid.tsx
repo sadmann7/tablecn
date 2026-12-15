@@ -384,8 +384,9 @@ function DataGridViewport<TData extends RowData>({
     }
     dataGrid.scrollTo({ top: scroll.top, left: scroll.left });
     // Scrolling back within the same task fires no scroll event, so the
-    // virtualizers wouldn't learn the restored offset.
-    dataGrid.dispatchEvent(new Event("scroll"));
+    // virtualizers wouldn't learn the restored offset. A microtask keeps their
+    // synchronous rerender out of the commit.
+    queueMicrotask(() => dataGrid.dispatchEvent(new Event("scroll")));
   }, [dataGridRef]);
 
   const scrollOffset = rowVirtualizer.scrollOffset ?? 0;
