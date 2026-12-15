@@ -10,7 +10,7 @@ import {
   type SortingState,
   type Table,
 } from "@tanstack/react-table";
-import { Copy, Languages, Trash2, WifiOff } from "lucide-react";
+import { Copy, CopyPlus, Languages, Trash2, WifiOff } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -554,6 +554,21 @@ export function DataGridMultiplayerDemo({
           table={table}
           height={height}
           aria-label="Skaters"
+          contextMenuItems={(rowIds) => {
+            const rows = rowIds.map((rowId) => table.getRow(rowId));
+            return {
+              label:
+                rows.length === 1
+                  ? rows[0]?.original.name
+                  : `${rows.length} rows`,
+              start: (
+                <DropdownMenuItem onSelect={() => onDuplicate(rows)}>
+                  <CopyPlus />
+                  Duplicate
+                </DropdownMenuItem>
+              ),
+            };
+          }}
         />
         <SkatersDataGridActionBar
           table={table}
