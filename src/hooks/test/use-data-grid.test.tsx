@@ -1585,6 +1585,39 @@ describe("useDataGrid", () => {
       expect(getIds()).toEqual(["a", "b", "1", "2", "c", "3", "end"]);
     });
 
+    it("adds rows at their own anchors as one undo step", () => {
+      const { result } = renderEditableGrid();
+      const getIds = () => result.current.data.map((row) => row.id);
+      const newRow = (id: string) => ({ id, name: id, trick: "", score: 0 });
+      const added = ["4", "1", "a", "2", "b", "3", "c"];
+
+      act(() => {
+        expect(
+          result.current.table.addRows(
+            [newRow("c"), newRow("a"), newRow("4"), newRow("b")],
+            [
+              { afterRowId: "3" },
+              { afterRowId: "1" },
+              { beforeRowId: "1" },
+              { afterRowId: "2" },
+            ],
+          ),
+        ).toEqual(["c", "a", "4", "b"]);
+      });
+      expect(getIds()).toEqual(added);
+
+      act(() => {
+        result.current.table.undo();
+      });
+      expect(result.current.data).toEqual(testData);
+      expect(result.current.table.getCanUndo()).toBe(false);
+
+      act(() => {
+        result.current.table.redo();
+      });
+      expect(getIds()).toEqual(added);
+    });
+
     it("keeps at most maxHistory steps", () => {
       const { result } = renderEditableGrid({ maxHistory: 1 });
 

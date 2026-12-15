@@ -191,7 +191,10 @@ interface Table_DataGridData<TData extends RowData> {
     listener: () => void,
   ) => () => void;
   clearCells: (cells: CellPosition[]) => number;
-  addRows: (rows: TData[], options?: AddRowsOptions) => string[];
+  addRows: (
+    rows: TData[],
+    options?: AddRowsOptions | AddRowsOptions[],
+  ) => string[];
   deleteRows: (rowIds: string[]) => void;
   undo: () => number;
   redo: () => number;
@@ -806,7 +809,7 @@ const dataGridDataFeature: TableFeature = {
           ),
       },
       table_addRows: {
-        fn: (rows: RowData[], options?: AddRowsOptions) =>
+        fn: (rows: RowData[], options?: AddRowsOptions | AddRowsOptions[]) =>
           runWithReason(instance, "add-rows", () =>
             addRows(instance, rows, options),
           ),
@@ -1334,26 +1337,43 @@ function getEmptyValueForColumn(table: DataGridInstance, columnId: string) {
 function addRows(
   table: DataGridInstance,
   rows: readonly RowData[],
-  { afterRowId, beforeRowId }: AddRowsOptions = {},
+  options: AddRowsOptions | readonly AddRowsOptions[] = {},
 ) {
   const store = getCellUpdateStore(table);
   const data = getCurrentData(table, store);
 
-  let index = data.length;
-  const anchorRowId = afterRowId ?? beforeRowId;
-  if (anchorRowId !== undefined) {
+  const getAnchorIndex = (rowOptions: AddRowsOptions = {}) => {
+    const { afterRowId, beforeRowId } = rowOptions;
+    const anchorRowId = afterRowId ?? beforeRowId;
+    if (anchorRowId === undefined) return data.length;
     const anchorIndex = getDataIndex(table, data, anchorRowId);
-    if (anchorIndex !== -1) {
-      index = afterRowId === undefined ? anchorIndex : anchorIndex + 1;
-    }
+    if (anchorIndex === -1) return data.length;
+    return afterRowId === undefined ? anchorIndex : anchorIndex + 1;
+  };
+
+  const inserts = rows
+    .map((row, order) => ({
+      row,
+      order,
+      index: getAnchorIndex(
+        isAddRowsOptionsList(options) ? options[order] : options,
+      ),
+    }))
+    .sort((a, b) => a.index - b.index);
+  const indexes: number[] = [];
+  for (const [offset, insert] of inserts.entries()) {
+    insert.index += offset;
+    indexes[insert.order] = insert.index;
   }
 
-  return applyRowChanges(
-    table,
-    store,
-    rows.map((row, offset) => ({ row, index: index + offset })),
-    [],
-  ).map(({ row, index: rowIndex }) => table.getRowId(row, rowIndex));
+  applyRowChanges(table, store, inserts, []);
+  return rows.map((row, order) => table.getRowId(row, indexes[order] ?? 0));
+}
+
+function isAddRowsOptionsList(
+  options: AddRowsOptions | readonly AddRowsOptions[],
+): options is readonly AddRowsOptions[] {
+  return Array.isArray(options);
 }
 
 function applyRowChanges(

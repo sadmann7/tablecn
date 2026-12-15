@@ -33,15 +33,28 @@ interface TasksTableActionBarProps {
 
 export function TasksTableActionBar({ table }: TasksTableActionBarProps) {
   return (
-    <Subscribe source={table.atoms.rowSelection}>
-      {() => <TasksTableActionBarContent table={table} />}
+    <Subscribe
+      source={table.store}
+      selector={() => getVisibleSelectedRows(table).map((row) => row.id)}
+    >
+      {(selectedRowIds) => (
+        <TasksTableActionBarContent
+          table={table}
+          selectedRowIds={selectedRowIds}
+        />
+      )}
     </Subscribe>
   );
 }
 
-function TasksTableActionBarContent({ table }: TasksTableActionBarProps) {
-  const selectedRowIds = getVisibleSelectedRows(table).map((row) => row.id);
+interface TasksTableActionBarContentProps extends TasksTableActionBarProps {
+  selectedRowIds: string[];
+}
 
+function TasksTableActionBarContent({
+  table,
+  selectedRowIds,
+}: TasksTableActionBarContentProps) {
   const deselectRows = React.useCallback(
     (rowIds: string[]) => {
       table.setRowSelection((prev) => {
