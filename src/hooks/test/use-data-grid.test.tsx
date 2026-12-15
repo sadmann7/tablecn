@@ -1656,6 +1656,49 @@ describe("useDataGrid", () => {
       },
     );
 
+    it("keeps an edit queued during a paste as its own undo step", async () => {
+      let nextId = 4;
+      let isQueued = false;
+      const { result } = renderEditableGrid({
+        enablePaste: true,
+        createRow: () => ({
+          id: String(nextId++),
+          name: "",
+          trick: "",
+          score: 0,
+        }),
+        onDataChange: (data, { addedRows }) => {
+          result.current.setData(data);
+          if (addedRows.length === 0 || isQueued) return;
+          isQueued = true;
+          result.current.table.updateCells(
+            { rowId: "1", columnId: "trick", value: "queued" },
+            { batch: true, history: true },
+          );
+        },
+      });
+      mockClipboard.readText.mockResolvedValue("a\nb\nc");
+
+      act(() => {
+        result.current.table.setFocusedCell("3", "name");
+      });
+      await act(async () => {
+        await result.current.table.pasteCells({ expandRows: true });
+      });
+
+      act(() => {
+        result.current.table.undo();
+      });
+      expect(result.current.data[0]?.trick).toBe("queued");
+
+      act(() => {
+        result.current.table.undo();
+        result.current.table.undo();
+      });
+      expect(result.current.data).toEqual(testData);
+      expect(result.current.table.getCanUndo()).toBe(false);
+    });
+
     it("keeps at most maxHistory steps", () => {
       const { result } = renderEditableGrid({ maxHistory: 1 });
 

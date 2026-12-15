@@ -2326,15 +2326,15 @@ async function pasteCells(
           value: getEmptyValueForColumn(table, cell.columnId),
         }));
       table.resetCutCellGrid(true);
-      const store = getCellUpdateStore(table);
-      store.addedRowsEntry = addedRowsEntry ?? null;
-      try {
-        runWithReason(table, "paste", () =>
-          updateEditableCells(table, [...updates, ...clearedSourceUpdates]),
-        );
-      } finally {
-        store.addedRowsEntry = null;
-      }
+      runWithReason(table, "paste", () => {
+        const store = getCellUpdateStore(table);
+        store.addedRowsEntry = addedRowsEntry ?? null;
+        try {
+          updateEditableCells(table, [...updates, ...clearedSourceUpdates]);
+        } finally {
+          store.addedRowsEntry = null;
+        }
+      });
 
       const startRowId = rows[target.rowIndex]?.id;
       const startColumnId = dataColumnIds[target.columnIndex];
