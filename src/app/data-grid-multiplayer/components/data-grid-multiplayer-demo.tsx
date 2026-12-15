@@ -394,31 +394,13 @@ export function DataGridMultiplayerDemo({
     dir,
     state: { cellPresence, sorting },
     onSortingChange: setSorting,
+    onFocusedCellChange: (cell) =>
+      sendActiveCell(cell?.rowId ?? null, cell?.columnId ?? null),
     enableRowDeletion: true,
     enableSearch: true,
     enablePaste: true,
     manualSorting: true,
   });
-
-  React.useEffect(() => {
-    let prevCellKey: string | null = null;
-
-    function onCellSelectionChange() {
-      const focusedCell = table.getFocusedCell();
-      const rowId = focusedCell?.row.id ?? null;
-      const columnId = focusedCell?.column.id ?? null;
-      const cellKey = `${rowId}\u0000${columnId}`;
-      if (cellKey === prevCellKey) return;
-      prevCellKey = cellKey;
-      sendActiveCell(rowId, columnId);
-    }
-
-    onCellSelectionChange();
-    const subscription = table.atoms.cellSelection.subscribe(
-      onCellSelectionChange,
-    );
-    return () => subscription.unsubscribe();
-  }, [table, sendActiveCell]);
 
   const onStatusUpdate = React.useCallback(
     (value: string, selectedRows: SkaterRows) => {
