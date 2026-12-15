@@ -9,7 +9,7 @@ import {
 export function DataGridMultiplayerSkeleton() {
   return (
     <DataGridSkeleton className="container flex flex-col gap-4 py-4">
-      <DataGridSkeletonToolbar actionCount={6} />
+      <DataGridSkeletonToolbar actionCount={6} className="flex-wrap" />
       <DataGridSkeletonGrid />
     </DataGridSkeleton>
   );
