@@ -69,10 +69,18 @@ describe.each(["radix", "base", "aria", "ui-sdk"] as const)(
 
       act(() => table.getRow("0").toggleSelected(true));
 
-      const indicator = getCheckboxLabel(selectAll).querySelector(
-        "[data-slot=checkbox-indicator]",
-      );
-      expect(indicator?.querySelector(".lucide-minus")).not.toBeNull();
+      const minus = getIndicator(selectAll).querySelector(".lucide-minus");
+      expect(minus).not.toBeNull();
+      expect(minus?.classList.contains("hidden")).toBe(false);
+    });
+
+    it("hides the dash when every row is selected", () => {
+      const { table, selectAll } = renderDataTable(bases[base]);
+
+      act(() => table.toggleAllPageRowsSelected(true));
+
+      const minus = getIndicator(selectAll).querySelector(".lucide-minus");
+      expect(minus === null || minus.classList.contains("hidden")).toBe(true);
     });
   },
 );
@@ -181,4 +189,12 @@ function getCheckboxLabel(input: HTMLElement) {
   const label = input.closest("[data-slot=checkbox]");
   if (!label) throw new Error("Missing checkbox label");
   return label;
+}
+
+function getIndicator(input: HTMLElement) {
+  const indicator = getCheckboxLabel(input).querySelector(
+    "[data-slot=checkbox-indicator]",
+  );
+  if (!indicator) throw new Error("Missing checkbox indicator");
+  return indicator;
 }
