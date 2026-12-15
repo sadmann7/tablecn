@@ -440,6 +440,18 @@ export function getIsDataColumn<TData extends RowData>(
   return column?.columnDef.enableCellSelection !== false;
 }
 
+export function getDisplayColumns<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+) {
+  const columnIndexes = table.getCellSelectionColumnIndexes();
+  return table
+    .getVisibleLeafColumns()
+    .sort(
+      (a, b) =>
+        (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
+    );
+}
+
 export function getColumnValueReader<TData extends RowData>(
   column:
     | { accessorFn?: (original: TData, index: number) => unknown }

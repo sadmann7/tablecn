@@ -4981,6 +4981,75 @@ describe("useDataGrid", () => {
       });
     });
 
+    it.each([
+      {
+        direction: "left",
+        from: "name",
+        to: { rowId: "0", columnId: "score" },
+      },
+      {
+        direction: "right",
+        from: "score",
+        to: { rowId: "0", columnId: "name" },
+      },
+      {
+        direction: "home",
+        from: "trick",
+        to: { rowId: "0", columnId: "score" },
+      },
+      {
+        direction: "end",
+        from: "score",
+        to: { rowId: "0", columnId: "trick" },
+      },
+      {
+        direction: "tab",
+        from: "trick",
+        to: { rowId: "1", columnId: "score" },
+      },
+      {
+        direction: "shift+tab",
+        from: "name",
+        to: { rowId: "0", columnId: "score" },
+      },
+    ] as const)(
+      "should move $direction in the on-screen order of pinned columns",
+      ({ direction, from, to }) => {
+        const { result } = renderDataGrid();
+
+        act(() => {
+          result.current.table.setColumnPinning({ start: ["score"], end: [] });
+        });
+        act(() => {
+          result.current.table.setFocusedCell("0", from);
+        });
+        act(() => {
+          result.current.table.navigate(direction);
+        });
+
+        expect(getFocusedCell(result.current.table)).toEqual(to);
+      },
+    );
+
+    it("should extend the selection across a pinned column boundary", () => {
+      const { result } = renderDataGrid();
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: ["score"], end: [] });
+      });
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+      act(() => {
+        result.current.table.navigate("left", { extend: true });
+      });
+
+      expect(getSelectedCellKeys(result.current.table)).toHaveLength(2);
+      expect(
+        result.current.table.atoms.cellSelection.get().at(-1),
+      ).toMatchObject({ focusColumnId: "score" });
+    });
+
     it("should extend the selection without moving the focused cell", () => {
       const { result } = renderDataGrid();
 

@@ -51,6 +51,7 @@ import {
   getCellFocusTarget,
   getCellKey,
   getColumnLabel,
+  getDisplayColumns,
   getFocusedCellPosition,
   getHasCellRangeSelection,
   getIsDataColumn,
@@ -306,8 +307,9 @@ function useDataGrid<TData extends RowData>({
 
   const getColumnIds = React.useCallback(
     () =>
-      tableRef.current?.getVisibleLeafColumns().map((column) => column.id) ??
-      [],
+      (tableRef.current ? getDisplayColumns(tableRef.current) : []).map(
+        (column) => column.id,
+      ),
     [],
   );
 

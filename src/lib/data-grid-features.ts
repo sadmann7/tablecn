@@ -67,6 +67,7 @@ import {
 import {
   getCellKey,
   getColumnValueReader,
+  getDisplayColumns,
   getEmptyCellValue,
   getFocusedCellPosition,
   getHasCellRangeSelection,
@@ -1474,7 +1475,7 @@ function deleteRows(table: DataGridInstance, rowIds: string[]) {
   const focusedColumn = table.getFocusedCell()?.column;
   const focusedColumnId =
     focusedColumn && !getIsDataColumn(focusedColumn)
-      ? table.getVisibleLeafColumns().find(getIsDataColumn)?.id
+      ? getDataColumnIds(table)[0]
       : focusedColumn?.id;
 
   applyRowChanges(
@@ -1769,11 +1770,8 @@ function getNavigationTarget(
   const rowIndex = getRowDisplayIndex(table, from.rowId);
   if (rowIndex === -1) return null;
 
-  const columnIds = table.getVisibleLeafColumns().map((column) => column.id);
-  const dataColumnIds = table
-    .getVisibleLeafColumns()
-    .filter(getIsDataColumn)
-    .map((column) => column.id);
+  const columnIds = getDisplayColumns(table).map((column) => column.id);
+  const dataColumnIds = getDataColumnIds(table);
   const firstDataColumnId = dataColumnIds[0];
   const lastDataColumnId = dataColumnIds[dataColumnIds.length - 1];
   const lastRowIndex = rows.length - 1;
@@ -2162,14 +2160,7 @@ function getSelectionColumnIds(table: DataGridInstance) {
 }
 
 function getDataColumns(table: DataGridInstance) {
-  const columnIndexes = table.getCellSelectionColumnIndexes();
-  return table
-    .getVisibleLeafColumns()
-    .filter(getIsDataColumn)
-    .sort(
-      (a, b) =>
-        (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
-    );
+  return getDisplayColumns(table).filter(getIsDataColumn);
 }
 
 function getDataColumnIds(table: DataGridInstance) {
