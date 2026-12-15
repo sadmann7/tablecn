@@ -292,6 +292,7 @@ function DataGridViewport<TData extends RowData>({
   );
 
   const rowVirtualizer = useVirtualizer({
+    initialRect: { width: 0, height },
     ...rowVirtualizerOptions,
     rangeExtractor: rowRangeExtractor,
     count: rows.length,
