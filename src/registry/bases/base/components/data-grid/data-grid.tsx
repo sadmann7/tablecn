@@ -302,6 +302,20 @@ function DataGridViewport<TData extends RowData>({
     [rowSize],
   );
 
+  const preHydrationScrollRef = React.useRef<{
+    top: number;
+    left: number;
+  } | null>(null);
+
+  useIsoLayoutEffect(() => {
+    const dataGrid = dataGridRef.current;
+    if (!dataGrid) return;
+    preHydrationScrollRef.current = {
+      top: dataGrid.scrollTop,
+      left: dataGrid.scrollLeft,
+    };
+  }, [dataGridRef]);
+
   const rowVirtualizer = useVirtualizer({
     // The server can't measure the grid, so the server and hydration renders
     // size the row window from the height prop.
@@ -354,6 +368,25 @@ function DataGridViewport<TData extends RowData>({
     scrollPaddingEnd: endWidth + VIEWPORT_OFFSET,
     rangeExtractor: columnRangeExtractor,
   });
+
+  // The virtualizers scroll to their initial offset when they attach, which
+  // would undo a scroll made in the server-rendered grid before hydration.
+  useIsoLayoutEffect(() => {
+    const dataGrid = dataGridRef.current;
+    const scroll = preHydrationScrollRef.current;
+    preHydrationScrollRef.current = null;
+    if (!dataGrid || !scroll) return;
+    if (
+      dataGrid.scrollTop === scroll.top &&
+      dataGrid.scrollLeft === scroll.left
+    ) {
+      return;
+    }
+    dataGrid.scrollTo({ top: scroll.top, left: scroll.left });
+    // Scrolling back within the same task fires no scroll event, so the
+    // virtualizers wouldn't learn the restored offset.
+    dataGrid.dispatchEvent(new Event("scroll"));
+  }, [dataGridRef]);
 
   const scrollOffset = rowVirtualizer.scrollOffset ?? 0;
   const committedScrollRef = React.useRef({
