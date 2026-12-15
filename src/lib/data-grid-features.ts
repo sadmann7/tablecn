@@ -2048,13 +2048,10 @@ function serializeCellRange(
   includeCellGrid: boolean,
 ) {
   const columnIndexes = table.getCellSelectionColumnIndexes();
-  const columns = table.getVisibleLeafColumns().filter((column) => {
-    const columnIndex = columnIndexes[column.id];
+  const columns = getDataColumns(table).filter((column) => {
+    const columnIndex = columnIndexes[column.id] ?? -1;
     return (
-      getIsDataColumn(column) &&
-      columnIndex !== undefined &&
-      columnIndex >= bound.minColumnIndex &&
-      columnIndex <= bound.maxColumnIndex
+      columnIndex >= bound.minColumnIndex && columnIndex <= bound.maxColumnIndex
     );
   });
   const rows = table
@@ -2164,11 +2161,19 @@ function getSelectionColumnIds(table: DataGridInstance) {
   return columnIds;
 }
 
-function getDataColumnIds(table: DataGridInstance) {
+function getDataColumns(table: DataGridInstance) {
+  const columnIndexes = table.getCellSelectionColumnIndexes();
   return table
     .getVisibleLeafColumns()
     .filter(getIsDataColumn)
-    .map((column) => column.id);
+    .sort(
+      (a, b) =>
+        (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
+    );
+}
+
+function getDataColumnIds(table: DataGridInstance) {
+  return getDataColumns(table).map((column) => column.id);
 }
 
 function pluralizeCells(count: number) {
@@ -2337,9 +2342,11 @@ function getPasteTarget(
   dataColumnIds: string[],
 ) {
   const rows = table.getRowModel().rows;
+  const start = getActiveRangeStart(table, dataColumnIds);
   const target = {
-    rowIndex: getRowDisplayIndex(table, focusedCell.rowId),
-    columnIndex: dataColumnIds.indexOf(focusedCell.columnId),
+    rowIndex: start?.rowIndex ?? getRowDisplayIndex(table, focusedCell.rowId),
+    columnIndex:
+      start?.columnIndex ?? dataColumnIds.indexOf(focusedCell.columnId),
     values: clipboardRows,
     filledCellKeys: null as Set<string> | null,
   };
@@ -2377,6 +2384,29 @@ function getPasteTarget(
       Array.from({ length: maxColumn - minColumn + 1 }, () => singleValue),
     ),
     filledCellKeys,
+  };
+}
+
+function getActiveRangeStart(table: DataGridInstance, dataColumnIds: string[]) {
+  const activeRange = table.atoms.cellSelection.get().at(-1);
+  if (!activeRange) return null;
+
+  const anchorRowIndex = getRowDisplayIndex(table, activeRange.anchorRowId);
+  const focusRowIndex = getRowDisplayIndex(table, activeRange.focusRowId);
+  const anchorColumnIndex = dataColumnIds.indexOf(activeRange.anchorColumnId);
+  const focusColumnIndex = dataColumnIds.indexOf(activeRange.focusColumnId);
+  if (
+    anchorRowIndex === -1 ||
+    focusRowIndex === -1 ||
+    anchorColumnIndex === -1 ||
+    focusColumnIndex === -1
+  ) {
+    return null;
+  }
+
+  return {
+    rowIndex: Math.min(anchorRowIndex, focusRowIndex),
+    columnIndex: Math.min(anchorColumnIndex, focusColumnIndex),
   };
 }
 
