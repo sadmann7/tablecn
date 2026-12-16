@@ -881,8 +881,11 @@ export function getRootFontScale(): number {
   return rootFontScale;
 }
 
-export function getRowHeightValue(rowHeight: RowHeightValue): number {
-  return Math.round(ROW_HEIGHTS[rowHeight] * getRootFontScale());
+export function getRowHeightValue(
+  rowHeight: RowHeightValue,
+  fontScale = getRootFontScale(),
+): number {
+  return Math.round(ROW_HEIGHTS[rowHeight] * fontScale);
 }
 
 export function getLineCount(rowHeight: RowHeightValue): number {

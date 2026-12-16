@@ -29,6 +29,7 @@ import {
   getColumnPinningStyle,
   getHeaderSizeVar,
   getRowDisplayIndex,
+  getRowHeightValue,
   getWindowedColumns,
 } from "@/lib/data-grid-utils";
 import { DataGridEditorLayerContext } from "@/registry/bases/base/components/data-grid/data-grid-cell-variants";
@@ -47,6 +48,7 @@ import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
 const VIEWPORT_OFFSET = 1;
 const COLUMN_OVERSCAN = 2;
+const SERVER_VIEWPORT_WIDTH = 1920;
 const SCROLL_JUMP_EXIT_ROWS_PER_COMMIT = 2;
 
 interface DataGridProps<TData extends RowData>
@@ -182,8 +184,17 @@ function DataGridViewport<TData extends RowData>({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }: DataGridViewportProps<TData>) {
+  const isHydrated = React.useSyncExternalStore(
+    subscribeToNothing,
+    getIsHydrated,
+    getIsServer,
+  );
   const rows = table.getRowModel().rows;
-  const rowSize = table.getRowSize();
+  // The server can't read the root font size, so the server and hydration
+  // renders size rows at the default scale.
+  const rowSize = isHydrated
+    ? table.getRowSize()
+    : getRowHeightValue(table.getRowHeight(), 1);
   const readOnly = table.getIsReadOnly();
   const leafColumns = table.getAllLeafColumns();
   const visibleColumnCount = table.getVisibleLeafColumns().length;
@@ -291,7 +302,24 @@ function DataGridViewport<TData extends RowData>({
     [rowSize],
   );
 
+  const preHydrationScrollRef = React.useRef<{
+    top: number;
+    left: number;
+  } | null>(null);
+
+  useIsoLayoutEffect(() => {
+    const dataGrid = dataGridRef.current;
+    if (!dataGrid) return;
+    preHydrationScrollRef.current = {
+      top: dataGrid.scrollTop,
+      left: dataGrid.scrollLeft,
+    };
+  }, [dataGridRef]);
+
   const rowVirtualizer = useVirtualizer({
+    // The server can't measure the grid, so the server and hydration renders
+    // size the row window from the height prop.
+    initialRect: isHydrated ? undefined : { width: 0, height },
     ...rowVirtualizerOptions,
     rangeExtractor: rowRangeExtractor,
     count: rows.length,
@@ -325,6 +353,9 @@ function DataGridViewport<TData extends RowData>({
 
   const columnVirtualizer = useVirtualizer({
     horizontal: true,
+    initialRect: isHydrated
+      ? undefined
+      : { width: SERVER_VIEWPORT_WIDTH, height },
     enabled: isColumnVirtualizationEnabled,
     isRtl: dir === "rtl",
     count: centerColumns.length,
@@ -337,6 +368,26 @@ function DataGridViewport<TData extends RowData>({
     scrollPaddingEnd: endWidth + VIEWPORT_OFFSET,
     rangeExtractor: columnRangeExtractor,
   });
+
+  // The virtualizers scroll to their initial offset when they attach, which
+  // would undo a scroll made in the server-rendered grid before hydration.
+  useIsoLayoutEffect(() => {
+    const dataGrid = dataGridRef.current;
+    const scroll = preHydrationScrollRef.current;
+    preHydrationScrollRef.current = null;
+    if (!dataGrid || !scroll) return;
+    if (
+      dataGrid.scrollTop === scroll.top &&
+      dataGrid.scrollLeft === scroll.left
+    ) {
+      return;
+    }
+    dataGrid.scrollTo({ top: scroll.top, left: scroll.left });
+    // Scrolling back within the same task fires no scroll event, so the
+    // virtualizers wouldn't learn the restored offset. A microtask keeps their
+    // synchronous rerender out of the commit.
+    queueMicrotask(() => dataGrid.dispatchEvent(new Event("scroll")));
+  }, [dataGridRef]);
 
   const scrollOffset = rowVirtualizer.scrollOffset ?? 0;
   const committedScrollRef = React.useRef({
@@ -445,6 +496,7 @@ function DataGridViewport<TData extends RowData>({
       rowMapRef,
       headerRowCount,
       isRowSelectionEnabled,
+      rowSize,
     }),
     [
       stretchColumns,
@@ -453,6 +505,7 @@ function DataGridViewport<TData extends RowData>({
       rowMapRef,
       headerRowCount,
       isRowSelectionEnabled,
+      rowSize,
     ],
   );
 
@@ -612,6 +665,18 @@ function DataGridViewport<TData extends RowData>({
       )}
     </div>
   );
+}
+
+function subscribeToNothing() {
+  return () => {};
+}
+
+function getIsHydrated() {
+  return true;
+}
+
+function getIsServer() {
+  return false;
 }
 
 function getColumnsWidth<TData extends RowData>(
