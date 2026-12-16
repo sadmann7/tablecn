@@ -767,6 +767,99 @@ describe("useDataGrid", () => {
         trick: "New Trick",
       });
     });
+
+    it("should flag pasted numbers it can't read until the cell changes", async () => {
+      const onDataChange = vi.fn();
+      const appError = { rowId: "0", columnId: "name", message: "Required." };
+      mockClipboard.readText.mockResolvedValue("1,234.50\n1.234");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            onDataChange,
+            initialState: { cellErrors: [appError] },
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "score");
+      });
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      expect(onDataChange).toHaveBeenCalledTimes(1);
+      expect(onDataChange.mock.calls[0]?.[1]?.changes).toEqual([
+        {
+          rowId: "0",
+          columnId: "score",
+          previousValue: 95,
+          newValue: 1234.5,
+        },
+      ]);
+      expect(result.current.table.getCellErrors()).toEqual([
+        { rowId: "1", columnId: "score", message: "Couldn't read “1.234”." },
+        appError,
+      ]);
+
+      act(() => {
+        result.current.table.updateCells({
+          rowId: "1",
+          columnId: "score",
+          value: 1234,
+        });
+      });
+
+      await waitFor(() => {
+        expect(result.current.table.getCellErrors()).toEqual([appError]);
+      });
+    });
+
+    it("should read numbers the grid copied as written", async () => {
+      const onDataChange = vi.fn();
+      const data = testData.map((row, index) =>
+        index === 0 ? { ...row, score: 1.125 } : row,
+      );
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data,
+            columns: testColumns,
+            onDataChange,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "score");
+      });
+      await act(async () => {
+        await result.current.table.copySelectedCells();
+      });
+      mockClipboard.readText.mockResolvedValue(
+        mockClipboard.writeText.mock.calls.at(-1)?.[0],
+      );
+      act(() => {
+        result.current.table.setFocusedCell("1", "score");
+      });
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      expect(onDataChange.mock.calls[0]?.[1]?.changes).toEqual([
+        {
+          rowId: "1",
+          columnId: "score",
+          previousValue: 98,
+          newValue: 1.125,
+        },
+      ]);
+      expect(result.current.table.getCellErrors()).toEqual([]);
+    });
   });
 
   describe("cell selection", () => {

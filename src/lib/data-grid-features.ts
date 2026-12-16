@@ -926,6 +926,8 @@ function subscribeCell(
 }
 
 const cellUpdateStores = new WeakMap<object, CellUpdateStore>();
+const pasteCellErrors = new WeakSet<CellError>();
+let gridClipboardText: string | null = null;
 
 function getCellUpdateStore(table: DataGridInstance) {
   let store = cellUpdateStores.get(table);
@@ -1247,6 +1249,24 @@ function reportDataChange(
     reason: store.reason ?? "update-cells",
     ...details,
   });
+  clearPasteCellErrors(
+    table,
+    new Set(
+      details.changes.map((change) =>
+        getCellKey(change.rowId, change.columnId),
+      ),
+    ),
+  );
+}
+
+function clearPasteCellErrors(table: DataGridInstance, cellKeys: Set<string>) {
+  const getIsCleared = (error: CellError) =>
+    pasteCellErrors.has(error) &&
+    cellKeys.has(getCellKey(error.rowId, error.columnId));
+  if (cellKeys.size === 0 || !table.getCellErrors().some(getIsCleared)) return;
+  table.setCellErrors((errors) =>
+    errors.filter((error) => !getIsCleared(error)),
+  );
 }
 
 function pushHistory(
@@ -2018,6 +2038,7 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
 
   try {
     await navigator.clipboard.writeText(serialized.text);
+    gridClipboardText = serialized.text;
     if (isCut) table.setCutCellGrid(cutCellGrid);
     else if (table.atoms.cutCellGrid.get().length > 0)
       table.resetCutCellGrid(true);
@@ -2210,6 +2231,26 @@ function getDataColumnIds(table: DataGridInstance) {
   return getDataColumns(table).map((column) => column.id);
 }
 
+function getPasteErrorMessage(text: string) {
+  const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  return `Couldn't read “${shown}”.`;
+}
+
+function flagPasteCellErrors(
+  table: DataGridInstance,
+  cellErrors: CellError[],
+  writtenCellKeys: Set<string>,
+) {
+  const flaggedKeys = new Set(
+    cellErrors.map((error) => getCellKey(error.rowId, error.columnId)),
+  );
+  for (const error of cellErrors) pasteCellErrors.add(error);
+  clearPasteCellErrors(table, new Set([...flaggedKeys, ...writtenCellKeys]));
+  if (cellErrors.length > 0) {
+    table.setCellErrors((errors) => [...cellErrors, ...errors]);
+  }
+}
+
 function pluralizeCells(count: number) {
   return `${count} cell${count !== 1 ? "s" : ""}`;
 }
@@ -2270,7 +2311,9 @@ async function pasteCells(
 
     const rows = table.getRowModel().rows;
     const cutCellGrid = table.atoms.cutCellGrid.get();
+    const isGridText = clipboardText === gridClipboardText;
     const updates: CellUpdate[] = [];
+    const cellErrors: CellError[] = [];
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
@@ -2297,11 +2340,19 @@ async function pasteCells(
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
-        const parsed = column?.getCanEdit()
-          ? parsePastedCellValue(text, column.columnDef.meta)
+        const canEdit = !!column?.getCanEdit();
+        const parsed = canEdit
+          ? parsePastedCellValue(text, column?.columnDef.meta, isGridText)
           : null;
         if (!parsed) {
           skippedCount++;
+          if (canEdit) {
+            cellErrors.push({
+              rowId,
+              columnId,
+              message: getPasteErrorMessage(text),
+            });
+          }
           continue;
         }
 
@@ -2368,6 +2419,8 @@ async function pasteCells(
         message: `${pluralizeCells(skippedCount)} skipped pasting for invalid data`,
       });
     }
+
+    flagPasteCellErrors(table, cellErrors, writtenCellKeys);
 
     if (pasteDialog.open) table.resetPasteDialog(true);
   } catch (error) {

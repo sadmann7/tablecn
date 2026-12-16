@@ -83,6 +83,81 @@ describe("parsePastedCellValue", () => {
     expect(parsePastedCellValue("abc", { variant: "number" })).toBeNull();
   });
 
+  it.each([
+    ["0", 0],
+    ["-42", -42],
+    ["0.25", 0.25],
+    ["1234.50", 1234.5],
+    ["  7  ", 7],
+    ["0042", 42],
+    [".5", 0.5],
+    ["0.125", 0.125],
+    ["1234,567", 1234.567],
+    ["45,67", 45.67],
+    ["1,234.50", 1234.5],
+    ["1.234,50", 1234.5],
+    ["1\u202f234,50", 1234.5],
+    ["1 234 567,89", 1234567.89],
+    ["1'234.5", 1234.5],
+    ["1,234,567", 1234567],
+    ["1.234.567", 1234567],
+    ["$1,234.50", 1234.5],
+    ["-$12", -12],
+    ["$-12", -12],
+    ["12 €", 12],
+    ["\u22123", -3],
+    ["(12.50)", -12.5],
+    ["($1,234.50)", -1234.5],
+    ["10%", 0.1],
+    ["12.5%", 0.125],
+    ["1.1%", 0.011],
+    ["1.5e3", 1500],
+    ["-1.5E-3", -0.0015],
+    ["(1e3)", -1000],
+    ["9007199254740991", 9007199254740991],
+  ])("reads %j as %d", (text, value) => {
+    expect(parsePastedCellValue(text, { variant: "number" })).toEqual({
+      value,
+    });
+  });
+
+  it.each([
+    "1.234",
+    "1,234",
+    "-1.234",
+    "1,234%",
+    "12kg",
+    "3/4",
+    "1e",
+    "123-",
+    "5.",
+    "--1",
+    "$12$",
+    "(-12)",
+    "€",
+    "-",
+    "12,34.5",
+    "1,2,3",
+    "1,234.5.6",
+    "1e999",
+    "9007199254740993",
+    "0.12345678901234567891",
+  ])("skips %j", (text) => {
+    expect(parsePastedCellValue(text, { variant: "number" })).toBeNull();
+  });
+
+  it("reads text the grid copied as written", () => {
+    expect(parsePastedCellValue("1.125", { variant: "number" }, true)).toEqual({
+      value: 1.125,
+    });
+    expect(parsePastedCellValue("1e+21", { variant: "number" }, true)).toEqual({
+      value: 1e21,
+    });
+    expect(
+      parsePastedCellValue("1,234.50", { variant: "number" }, true),
+    ).toEqual({ value: 1234.5 });
+  });
+
   it("parses checkbox words", () => {
     expect(parsePastedCellValue("Yes", { variant: "boolean" })).toEqual({
       value: true,

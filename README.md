@@ -25,10 +25,11 @@ function onSaveRejected(errors: CellError[]) {
 }
 ```
 
-Call `table.setCellErrors` from an event handler or a save callback. It accepts an array or an updater like `(errors) => errors.filter((error) => error.rowId !== savedId)`. Pass `[]` to clear all errors. The grid leaves errors in place until your app updates them.
+Call `table.setCellErrors` from an event handler or a save callback. It accepts an array or an updater like `(errors) => errors.filter((error) => error.rowId !== savedId)`. Pass `[]` to clear all errors. The grid leaves errors in place until your app updates them. The one exception is pasted text the grid can't read: it skips that cell, adds an error, and removes that error once the cell's value changes.
 
 - Use `initialState.cellErrors` for initial errors, or pass `state: { cellErrors }` and `onCellErrorsChange: setCellErrors` to control them with React state.
 - `table.getCellErrors()` returns the full list. `table.getCellErrorsByRowId()` returns a memoized map keyed by row ID, then column ID.
+- A `number` column reads pasted thousands separators, currency signs, percentages, and accounting negatives like `(12.50)`. It skips text it would have to guess at, such as `1.234` or `1,234`, which mean different numbers in different locales, plus values that aren't finite or would lose precision. Set `meta.parseValue` on a column that knows its source format.
 - `cell.getError()` returns the first error for that cell or `null`. The grid marks the cell with `aria-invalid` and links its message through `aria-describedby`. Hover over the cell to read the message outside edit mode.
 
 ### Customize the data grid context menu
