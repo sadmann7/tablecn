@@ -880,6 +880,48 @@ describe("DataGrid rendering", () => {
     expect(document.activeElement).toBe(getCellWrapper(container, "1", "name"));
   });
 
+  it("calls onFocusedCellChange when focus moves to another cell", () => {
+    const onFocusedCellChange = vi.fn();
+    const { container, table } = renderDataGrid(testColumns, {
+      onFocusedCellChange,
+    });
+    const press = (key: string, modifiers: KeyboardEventInit = {}) =>
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+            ...modifiers,
+          }),
+        );
+      });
+
+    act(() => {
+      table.setFocusedCell("1", "name");
+      getCellWrapper(container, "1", "name")?.focus();
+    });
+    expect(onFocusedCellChange).toHaveBeenLastCalledWith({
+      rowId: "1",
+      columnId: "name",
+    });
+
+    press("ArrowDown");
+    expect(onFocusedCellChange).toHaveBeenLastCalledWith({
+      rowId: "2",
+      columnId: "name",
+    });
+
+    const callCount = onFocusedCellChange.mock.calls.length;
+    press("ArrowRight", { shiftKey: true });
+    expect(table.getCellSelectionBounds()).toHaveLength(1);
+    expect(onFocusedCellChange).toHaveBeenCalledTimes(callCount);
+
+    act(() => table.resetCellSelection(true));
+    expect(onFocusedCellChange).toHaveBeenLastCalledWith(null);
+    expect(onFocusedCellChange).toHaveBeenCalledTimes(callCount + 1);
+  });
+
   it("moves from the focused grid back to a cell focused through initial state", () => {
     const { table } = renderDataGrid(testColumns, {
       initialState: {
@@ -1613,11 +1655,13 @@ function renderDataGrid(
   columns = testColumns,
   {
     onEscapeKeyDown,
+    onFocusedCellChange,
     data = testData,
     initialState,
     gridProps,
   }: {
     onEscapeKeyDown?: (event: KeyboardEvent) => void;
+    onFocusedCellChange?: UseDataGridProps<TestData>["onFocusedCellChange"];
     data?: TestData[];
     initialState?: UseDataGridProps<TestData>["initialState"];
     gridProps?: Pick<
@@ -1636,6 +1680,7 @@ function renderDataGrid(
       getRowId: (row) => row.id,
       enableSearch: true,
       onEscapeKeyDown,
+      onFocusedCellChange,
       initialState,
     });
     hookRenderCount++;
