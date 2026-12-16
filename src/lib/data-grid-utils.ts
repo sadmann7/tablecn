@@ -829,7 +829,7 @@ export function getPastedDecimalMark(texts: string[]): DecimalMark | null {
     const mark = digits
       ? getDecimalMarkEvidence(normalizeGroups(digits))
       : null;
-    if (!mark || parseNumberText(text, { pasted: mark }) === null) continue;
+    if (!mark || parseNumberText(text, { locale: null }) === null) continue;
     if (found && found !== mark) return null;
     found = mark;
   }
