@@ -142,6 +142,7 @@ describe("parsePastedCellValue", () => {
     "1e999",
     "9007199254740993",
     "0.12345678901234567891",
+    "1e-400",
   ])("skips %j", (text) => {
     expect(parsePastedCellValue(text, { variant: "number" })).toBeNull();
   });
@@ -153,9 +154,6 @@ describe("parsePastedCellValue", () => {
     expect(parsePastedCellValue("1e+21", { variant: "number" }, true)).toEqual({
       value: 1e21,
     });
-    expect(
-      parsePastedCellValue("1,234.50", { variant: "number" }, true),
-    ).toEqual({ value: 1234.5 });
   });
 
   it("parses checkbox words", () => {

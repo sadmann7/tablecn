@@ -25,7 +25,7 @@ function onSaveRejected(errors: CellError[]) {
 }
 ```
 
-Call `table.setCellErrors` from an event handler or a save callback. It accepts an array or an updater like `(errors) => errors.filter((error) => error.rowId !== savedId)`. Pass `[]` to clear all errors. The grid leaves errors in place until your app updates them. The one exception is pasted text the grid can't read: it skips that cell, adds an error, and removes that error once the cell's value changes.
+Call `table.setCellErrors` from an event handler or a save callback. It accepts an array or an updater like `(errors) => errors.filter((error) => error.rowId !== savedId)`. Pass `[]` to clear all errors. The grid leaves errors in place until your app updates them. The one exception is pasted text the grid can't read: it skips that cell, adds an error, and removes that error once an edit, paste, or `updateCells` call changes that cell.
 
 - Use `initialState.cellErrors` for initial errors, or pass `state: { cellErrors }` and `onCellErrorsChange: setCellErrors` to control them with React state.
 - `table.getCellErrors()` returns the full list. `table.getCellErrorsByRowId()` returns a memoized map keyed by row ID, then column ID.

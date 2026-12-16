@@ -2004,7 +2004,7 @@ const dataGridClipboardFeature: TableFeature = {
   },
 };
 
-let gridClipboardText: string | null = null;
+let gridClipboard: { text: string; numberTexts: Set<string> } | null = null;
 
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
@@ -2040,7 +2040,10 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
 
   try {
     await navigator.clipboard.writeText(serialized.text);
-    gridClipboardText = serialized.text;
+    gridClipboard = {
+      text: serialized.text,
+      numberTexts: getSelectedNumberTexts(table),
+    };
     if (isCut) table.setCutCellGrid(cutCellGrid);
     else if (table.atoms.cutCellGrid.get().length > 0)
       table.resetCutCellGrid(true);
@@ -2057,6 +2060,19 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
           : `Failed to ${isCut ? "cut" : "copy"} to clipboard`,
     });
   }
+}
+
+function getSelectedNumberTexts(table: DataGridInstance) {
+  const texts = new Set<string>();
+  for (const { rowId, columnId } of getSelectedCells(table)) {
+    const meta = table.getColumn(columnId)?.columnDef.meta;
+    if (meta?.variant !== "number" || meta.formatValue) continue;
+    const value = table.getRow(rowId, true)?.getValue(columnId);
+    if (typeof value === "number" && Number.isFinite(value)) {
+      texts.add(String(value));
+    }
+  }
+  return texts;
 }
 
 function serializeSelectedCells(
@@ -2293,7 +2309,8 @@ async function pasteCells(
 
     const rows = table.getRowModel().rows;
     const cutCellGrid = table.atoms.cutCellGrid.get();
-    const isGridText = clipboardText === gridClipboardText;
+    const gridNumberTexts =
+      clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
     const updates: CellUpdate[] = [];
     const cellErrors: CellError[] = [];
     const writtenCellKeys = new Set<string>();
@@ -2324,7 +2341,11 @@ async function pasteCells(
         const column = table.getAllFlatColumnsById()[columnId];
         const canEdit = !!column?.getCanEdit();
         const parsed = canEdit
-          ? parsePastedCellValue(text, column?.columnDef.meta, isGridText)
+          ? parsePastedCellValue(
+              text,
+              column?.columnDef.meta,
+              !!gridNumberTexts?.has(text),
+            )
           : null;
         if (!parsed) {
           skippedCount++;

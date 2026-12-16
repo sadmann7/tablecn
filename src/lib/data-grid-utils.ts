@@ -199,7 +199,7 @@ export function serializeCellValue(
 export function parsePastedCellValue(
   text: string,
   meta: DataGridColumnMeta | undefined,
-  isGridText = false,
+  isGridNumber = false,
 ): { value: unknown } | null {
   if (meta?.parseValue) {
     const value = meta.parseValue(text);
@@ -210,10 +210,7 @@ export function parsePastedCellValue(
   switch (meta?.variant) {
     case "number": {
       if (!text.trim()) return { value: null };
-      const gridNumber = isGridText ? Number(text) : Number.NaN;
-      const num = Number.isFinite(gridNumber)
-        ? gridNumber
-        : parseNumberText(text);
+      const num = isGridNumber ? Number(text) : parseNumberText(text);
       return num === null ? null : { value: num };
     }
     case "boolean": {
@@ -862,7 +859,7 @@ function finishNumber(
       .replace(/0+$/, "");
     if (exact !== significant) return null;
   }
-  if (value === 0) return 0;
+  if (value === 0) return significant ? null : 0;
   return isNegative ? -Math.abs(value) : value;
 }
 

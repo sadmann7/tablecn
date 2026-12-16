@@ -860,6 +860,54 @@ describe("useDataGrid", () => {
       ]);
       expect(result.current.table.getCellErrors()).toEqual([]);
     });
+
+    it("should check copied text that isn't a raw number", async () => {
+      const onDataChange = vi.fn();
+      const columns: ColumnDef<DataGridFeatures, TestData>[] = [
+        { id: "name", accessorKey: "name" },
+        { id: "trick", accessorKey: "trick" },
+        {
+          id: "score",
+          accessorKey: "score",
+          meta: {
+            variant: "number",
+            formatValue: (value) =>
+              typeof value === "number" ? value.toLocaleString("de-DE") : "",
+          },
+        },
+      ];
+      const data = testData.map((row, index) =>
+        index === 0 ? { ...row, trick: "1.125", score: 1234 } : row,
+      );
+
+      const { result } = renderHook(
+        () => useDataGrid({ data, columns, onDataChange }),
+        { wrapper: createWrapper() },
+      );
+
+      for (const columnId of ["trick", "score"]) {
+        act(() => {
+          result.current.table.setFocusedCell("0", columnId);
+        });
+        await act(async () => {
+          await result.current.table.copySelectedCells();
+        });
+        mockClipboard.readText.mockResolvedValue(
+          mockClipboard.writeText.mock.calls.at(-1)?.[0],
+        );
+        act(() => {
+          result.current.table.setFocusedCell("1", "score");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+      }
+
+      expect(onDataChange).not.toHaveBeenCalled();
+      expect(result.current.table.getCellErrors()).toEqual([
+        { rowId: "1", columnId: "score", message: "Couldn't read “1.234”." },
+      ]);
+    });
   });
 
   describe("cell selection", () => {
