@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
@@ -19,6 +19,8 @@ const originalTimeZone = process.env.TZ;
 let unmount: (() => void) | undefined;
 
 describe("DataGrid locale hydration", () => {
+  beforeAll(() => loadGrid(), 30_000);
+
   afterEach(() => {
     unmount?.();
     unmount = undefined;
