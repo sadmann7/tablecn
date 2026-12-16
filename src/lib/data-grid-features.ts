@@ -216,6 +216,7 @@ interface TableState_DataGridNavigation {
 
 interface TableOptions_DataGridNavigation {
   dir?: Direction;
+  locale?: Intl.LocalesArgument;
   onCellScroll?: (cell: CellPosition) => void;
   onCellFocus?: (cell: CellPosition) => void;
   onFocusedHeaderColumnIdChange?: OnChangeFn<string | null>;
