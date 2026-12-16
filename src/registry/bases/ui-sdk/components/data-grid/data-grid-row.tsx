@@ -49,6 +49,7 @@ interface DataGridRowContextValue {
   headerRowCount: number;
   isRowSelectionEnabled: boolean;
   rowSize: number;
+  locale: string;
 }
 
 export const DataGridRowContext =
@@ -189,6 +190,7 @@ function DataGridRowContent<TData extends RowData>({
     headerRowCount,
     isRowSelectionEnabled,
     rowSize,
+    locale,
   } = useDataGridRowContext();
   const virtualRowIndex = virtualItem.index;
   const {
@@ -315,6 +317,7 @@ function DataGridRowContent<TData extends RowData>({
             showStartBorder={showStartBorder}
             showEndBorder={showEndBorder}
             isScrolling={isScrolling}
+            locale={locale}
           />
         );
       })}
