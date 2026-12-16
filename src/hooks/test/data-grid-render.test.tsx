@@ -462,6 +462,166 @@ describe("DataGrid rendering", () => {
     expect(rowRenderCounts.get("3")).toBe(countsBefore.get("3"));
   });
 
+  it("highlights the pasted block after pasting from a single cell", async () => {
+    vi.spyOn(navigator.clipboard, "readText").mockResolvedValue("A\tB\nC\tD");
+
+    function Harness() {
+      const [data, setData] = React.useState(testData);
+      const dataGrid = useDataGrid({
+        data,
+        columns: testColumns,
+        getRowId: (row) => row.id,
+        enablePaste: true,
+        onDataChange: setData,
+      });
+      tableRef.current = dataGrid.table;
+      return <DataGrid {...dataGrid} />;
+    }
+    const tableRef: {
+      current?: ReturnType<typeof useDataGrid<TestData>>["table"];
+    } = {};
+
+    const { container } = render(<Harness />);
+    act(() => {
+      tableRef.current?.setFocusedCell("1", "name");
+    });
+    await act(async () => {
+      await tableRef.current?.pasteCells();
+    });
+
+    const selectedCells = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        '[data-slot="data-grid-cell"][data-selected]',
+      ),
+      (cell) => `${cell.dataset.rowId}:${cell.dataset.columnId}`,
+    );
+    expect(selectedCells).toEqual(["1:name", "1:trick", "2:name", "2:trick"]);
+  });
+
+  it("indexes the first error per cell and preserves unchanged rows", () => {
+    const first = { rowId: "2", columnId: "trick", message: "Unknown trick" };
+    const second = { ...first, message: "Try again" };
+    const other = { rowId: "1", columnId: "name", message: "Name taken" };
+    const { table } = renderDataGrid(testColumns, {
+      initialState: { cellErrors: [first, second, other] },
+    });
+    const cell = table.getRow("2").getAllCellsByColumnId().trick;
+    const errors = table.getCellErrorsByRowId();
+    expect(table.getCellErrorsByRowId()).toBe(errors);
+    expect(cell?.getError()).toEqual(first);
+    expect(table.getCellErrors()).toEqual([first, second, other]);
+
+    act(() => table.setCellErrors((previous) => previous.slice(1)));
+    expect(cell?.getError()).toEqual(second);
+    expect(table.getCellErrorsByRowId().get("1")).toBe(errors.get("1"));
+    expect(table.getCellErrorsByRowId().get("2")).not.toBe(errors.get("2"));
+
+    act(() => table.setCellErrors([]));
+    expect(cell?.getError()).toBeNull();
+    expect(table.getCellErrorsByRowId().size).toBe(0);
+  });
+
+  it("describes invalid cells without changing their names or hiding presence", () => {
+    const { container, table } = renderDataGrid();
+    const error = { rowId: "2", columnId: "trick", message: "Unknown trick" };
+    const cell = getCellWrapper(container, "2", "trick");
+    expect(table.getCellErrors()).toEqual([]);
+    act(() => {
+      table.setCellPresence([{ ...error, name: "Rodney", color: "blue" }]);
+      table.setCellErrors([error, { ...error, rowId: "1" }]);
+    });
+
+    expect(
+      screen.getByRole("gridcell", {
+        name: "Kickflip",
+        description: error.message,
+      }),
+    ).toBe(cell);
+    expect(cell?.getAttribute("aria-invalid")).toBe("true");
+    expect(cell?.hasAttribute("data-invalid")).toBe(true);
+    expect(cell?.title).toBe(error.message);
+    expect(cell?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(cell?.style.getPropertyValue("--tw-ring-color")).toBe("blue");
+    expect(cell?.getAttribute("aria-describedby")).not.toBe(
+      getCellWrapper(container, "1", "trick")?.getAttribute("aria-describedby"),
+    );
+    expect(
+      getCellWrapper(container, "2", "name")?.hasAttribute("aria-invalid"),
+    ).toBe(false);
+
+    act(() => table.setCellErrors([{ ...error, message: "Try again" }]));
+    expect(
+      screen.getByRole("gridcell", {
+        name: "Kickflip",
+        description: "Try again",
+      }),
+    ).toBe(cell);
+    act(() => table.getRow("2").getAllCellsByColumnId().trick?.startEditing());
+    expect(cell?.hasAttribute("title")).toBe(false);
+    expect(cell?.querySelector("svg")).toBeNull();
+    expect(cell?.getAttribute("aria-invalid")).toBe("true");
+
+    act(() => {
+      table.stopEditing();
+      table.setCellErrors([]);
+    });
+    expect(cell?.hasAttribute("aria-invalid")).toBe(false);
+    expect(cell?.hasAttribute("aria-describedby")).toBe(false);
+    expect(cell?.hasAttribute("data-invalid")).toBe(false);
+    expect(cell?.textContent).toBe("Kickflip");
+  });
+
+  it("keeps errors separate from content written directly to the DOM", () => {
+    const error = { rowId: "1", columnId: "name", message: "Name taken" };
+    const { table, container } = renderDataGrid(
+      [
+        {
+          id: "name",
+          accessorKey: "name",
+          meta: {
+            writeCell(element, value) {
+              element.textContent = typeof value === "string" ? value : "";
+            },
+          },
+        },
+      ],
+      { initialState: { cellErrors: [error] } },
+    );
+    const cell = () => getCellWrapper(container, "1", "name");
+    const description = () =>
+      document.getElementById(cell()?.getAttribute("aria-describedby") ?? "");
+    expect(description()?.textContent).toBe(error.message);
+    act(() =>
+      table.updateCells([{ rowId: "1", columnId: "name", value: "Tony" }]),
+    );
+    expect(cell()?.textContent).toContain("Tony");
+    expect(description()?.textContent).toBe(error.message);
+    act(() => table.setCellErrors([]));
+    expect(cell()?.textContent).toBe("Tony");
+  });
+
+  it("refreshes custom renderers that read the cell error", () => {
+    const { table, container } = renderDataGrid([
+      {
+        id: "name",
+        accessorKey: "name",
+        cell: ({ cell }) => (
+          <strong>{cell.getError() ? "Invalid" : "Valid"}</strong>
+        ),
+      },
+    ]);
+    const content = () =>
+      getCellWrapper(container, "1", "name")?.querySelector("strong")
+        ?.textContent;
+    expect(content()).toBe("Valid");
+    act(() =>
+      table.setCellErrors([
+        { rowId: "1", columnId: "name", message: "Name taken" },
+      ]),
+    );
+    expect(content()).toBe("Invalid");
+  });
+
   it("outlines cells collaborators are on and only re-renders their rows", () => {
     const rowRenderCounts = new Map<string, number>();
     const { container, table } = renderDataGrid([
@@ -718,6 +878,48 @@ describe("DataGrid rendering", () => {
     press(grid, "ArrowDown");
     expect(table.getFocusedCell()?.id).toBe("1_name");
     expect(document.activeElement).toBe(getCellWrapper(container, "1", "name"));
+  });
+
+  it("calls onFocusedCellChange when focus moves to another cell", () => {
+    const onFocusedCellChange = vi.fn();
+    const { container, table } = renderDataGrid(testColumns, {
+      onFocusedCellChange,
+    });
+    const press = (key: string, modifiers: KeyboardEventInit = {}) =>
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+            ...modifiers,
+          }),
+        );
+      });
+
+    act(() => {
+      table.setFocusedCell("1", "name");
+      getCellWrapper(container, "1", "name")?.focus();
+    });
+    expect(onFocusedCellChange).toHaveBeenLastCalledWith({
+      rowId: "1",
+      columnId: "name",
+    });
+
+    press("ArrowDown");
+    expect(onFocusedCellChange).toHaveBeenLastCalledWith({
+      rowId: "2",
+      columnId: "name",
+    });
+
+    const callCount = onFocusedCellChange.mock.calls.length;
+    press("ArrowRight", { shiftKey: true });
+    expect(table.getCellSelectionBounds()).toHaveLength(1);
+    expect(onFocusedCellChange).toHaveBeenCalledTimes(callCount);
+
+    act(() => table.resetCellSelection(true));
+    expect(onFocusedCellChange).toHaveBeenLastCalledWith(null);
+    expect(onFocusedCellChange).toHaveBeenCalledTimes(callCount + 1);
   });
 
   it("moves from the focused grid back to a cell focused through initial state", () => {
@@ -1453,11 +1655,13 @@ function renderDataGrid(
   columns = testColumns,
   {
     onEscapeKeyDown,
+    onFocusedCellChange,
     data = testData,
     initialState,
     gridProps,
   }: {
     onEscapeKeyDown?: (event: KeyboardEvent) => void;
+    onFocusedCellChange?: UseDataGridProps<TestData>["onFocusedCellChange"];
     data?: TestData[];
     initialState?: UseDataGridProps<TestData>["initialState"];
     gridProps?: Pick<
@@ -1476,6 +1680,7 @@ function renderDataGrid(
       getRowId: (row) => row.id,
       enableSearch: true,
       onEscapeKeyDown,
+      onFocusedCellChange,
       initialState,
     });
     hookRenderCount++;

@@ -8,6 +8,67 @@ Data table and data grid components built with shadcn/ui, featuring sorting, fil
 
 See the [documentation](https://diceui.com/docs/components/base/data-table) to get started.
 
+### Mark invalid data grid cells
+
+Validate rows in your app after a paste, an import, or a save. Pass each issue as a `CellError` with a stable `rowId`, a `columnId`, and a `message`. The [data grid demo](https://tablecn.com/data-grid) checks edited and pasted email addresses.
+
+```tsx
+const { table, ...gridProps } = useDataGrid({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  onDataChange: setData,
+})
+
+function onSaveRejected(errors: CellError[]) {
+  table.setCellErrors(errors)
+}
+```
+
+Call `table.setCellErrors` from an event handler or a save callback. It accepts an array or an updater like `(errors) => errors.filter((error) => error.rowId !== savedId)`. Pass `[]` to clear all errors. The grid leaves errors in place until your app updates them.
+
+- Use `initialState.cellErrors` for initial errors, or pass `state: { cellErrors }` and `onCellErrorsChange: setCellErrors` to control them with React state.
+- `table.getCellErrors()` returns the full list. `table.getCellErrorsByRowId()` returns a memoized map keyed by row ID, then column ID.
+- `cell.getError()` returns the first error for that cell or `null`. The grid marks the cell with `aria-invalid` and links its message through `aria-describedby`. Hover over the cell to read the message outside edit mode.
+
+### Customize the data grid context menu
+
+Pass `contextMenuItems` to add your own items. It gets the IDs of the rows in the selection, in grid order. Return any of `label`, `start`, and `end`, or `undefined` to leave the menu as it is.
+
+```tsx
+const { table, ...gridProps } = useDataGrid({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  enableCut: false,
+})
+
+<DataGrid
+  {...gridProps}
+  table={table}
+  contextMenuHiddenItems={["clear"]}
+  contextMenuItems={(rowIds) => ({
+    label: `${rowIds.length} selected`,
+    start: (
+      <DropdownMenuItem onSelect={() => openDetails(rowIds)}>
+        Details
+      </DropdownMenuItem>
+    ),
+    end: (
+      <DropdownMenuItem variant="destructive" onSelect={() => remove(rowIds)}>
+        Remove
+      </DropdownMenuItem>
+    ),
+  })}
+/>
+```
+
+- Use your base's `DropdownMenuItem`. Its handler is `onSelect` on Radix and UI SDK, and `onClick` on Base UI.
+- `label` is a heading at the top of the menu. `start` items go before the built-in ones and `end` items after them.
+- `contextMenuHiddenItems` hides built-in items: `"copy"`, `"cut"`, `"paste"`, `"clear"`, or `"deleteRows"`. Their keyboard shortcuts keep working.
+- `enableCut: false` in `useDataGrid` turns cutting off completely: the Ctrl/Cmd+X shortcut, the menu item, and `table.cutSelectedCells()`.
+- Paste shows when `enablePaste` is on.
+
 ## Tech Stack
 
 - **Framework:** [Next.js](https://nextjs.org)

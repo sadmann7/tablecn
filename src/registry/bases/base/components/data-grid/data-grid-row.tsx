@@ -20,6 +20,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type {
+  CellError,
   CellPresence,
   ColumnWindow,
   RowHeightValue,
@@ -30,10 +31,10 @@ import {
   getCellLayoutStyle,
   getColumnBorderVisibility,
   getFocusedCellPosition,
+  getIsCellSelectedAt,
   getIsDataColumn,
   getIsInGridPopup,
   getRowCellSelectionKey,
-  getRowHeightValue,
   getWindowedColumns,
 } from "@/lib/data-grid-utils";
 import { DataGridDataCell } from "@/registry/bases/base/components/data-grid/data-grid-data-cell";
@@ -47,6 +48,7 @@ interface DataGridRowContextValue {
   rowMapRef: React.RefObject<Map<number, HTMLDivElement>>;
   headerRowCount: number;
   isRowSelectionEnabled: boolean;
+  rowSize: number;
 }
 
 export const DataGridRowContext =
@@ -110,6 +112,7 @@ interface RowState<TData extends RowData> {
   cellSelectionKey: string;
   searchMatchColumns: Set<string> | null;
   activeSearchColumnId: string | null;
+  errorColumns: Map<string, CellError> | null;
   presenceColumns: Map<string, CellPresence> | null;
   isRowSelected: boolean;
 }
@@ -150,6 +153,7 @@ function selectRowState<TData extends RowData>(
     searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
     activeSearchColumnId:
       activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
+    errorColumns: table.getCellErrorsByRowId().get(rowId) ?? null,
     presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
     isRowSelected,
   };
@@ -184,6 +188,7 @@ function DataGridRowContent<TData extends RowData>({
     rowMapRef,
     headerRowCount,
     isRowSelectionEnabled,
+    rowSize,
   } = useDataGridRowContext();
   const virtualRowIndex = virtualItem.index;
   const {
@@ -194,6 +199,7 @@ function DataGridRowContent<TData extends RowData>({
     cellSelectionKey,
     searchMatchColumns,
     activeSearchColumnId,
+    errorColumns,
     presenceColumns,
     isRowSelected,
   } = rowState;
@@ -223,7 +229,7 @@ function DataGridRowContent<TData extends RowData>({
       ref={rowRef}
       className={cn("absolute flex w-full border-b", className)}
       style={{
-        height: `${getRowHeightValue(rowHeight)}px`,
+        height: `${rowSize}px`,
         ...(adjustLayout
           ? { top: `${virtualItem.start}px` }
           : { transform: `translateY(${virtualItem.start}px)` }),
@@ -247,7 +253,8 @@ function DataGridRowContent<TData extends RowData>({
 
         const isCellFocused = focusedColumnId === columnId;
         const isCellEditing = editingColumnId === columnId;
-        const isCellSelected = cellSelectionKey !== "" && cell.getIsSelected();
+        const isCellSelected =
+          cellSelectionKey !== "" && getIsCellSelectedAt(cell, virtualRowIndex);
         const isUtilityCell = !getIsDataColumn(cell.column);
 
         const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
@@ -299,6 +306,7 @@ function DataGridRowContent<TData extends RowData>({
             isSelected={isCellSelected}
             isSearchMatch={isSearchMatch}
             isActiveSearchMatch={isActiveSearchMatch}
+            errorMessage={errorColumns?.get(columnId)?.message}
             presence={presenceColumns?.get(columnId) ?? null}
             readOnly={readOnlyColumnIds.has(columnId)}
             pinned={pinned}

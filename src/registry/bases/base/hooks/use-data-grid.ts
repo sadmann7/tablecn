@@ -51,6 +51,7 @@ import {
   getCellFocusTarget,
   getCellKey,
   getColumnLabel,
+  getDisplayColumns,
   getFocusedCellPosition,
   getHasCellRangeSelection,
   getIsDataColumn,
@@ -102,6 +103,7 @@ interface UseDataGridProps<TData extends RowData> extends Omit<
   overscan?: number;
   autoFocus?: boolean | Partial<CellPosition>;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onFocusedCellChange?: (cell: CellPosition | null) => void;
   messages?: Partial<DataGridMessages>;
 }
 
@@ -111,6 +113,7 @@ function useDataGrid<TData extends RowData>({
   overscan = OVERSCAN,
   dir: dirProp,
   onEscapeKeyDown,
+  onFocusedCellChange,
   messages,
   ...props
 }: UseDataGridProps<TData>) {
@@ -143,6 +146,7 @@ function useDataGrid<TData extends RowData>({
     didDrag: boolean;
   } | null>(null);
   const onEscapeKeyDownRef = useValueAsRef(onEscapeKeyDown);
+  const onFocusedCellChangeRef = useValueAsRef(onFocusedCellChange);
   const messagesRef = useValueAsRef({
     ...defaultDataGridMessages,
     ...messages,
@@ -306,8 +310,9 @@ function useDataGrid<TData extends RowData>({
 
   const getColumnIds = React.useCallback(
     () =>
-      tableRef.current?.getVisibleLeafColumns().map((column) => column.id) ??
-      [],
+      (tableRef.current ? getDisplayColumns(tableRef.current) : []).map(
+        (column) => column.id,
+      ),
     [],
   );
 
@@ -1201,6 +1206,7 @@ function useDataGrid<TData extends RowData>({
         !shiftKey &&
         key === "x" &&
         canCopyCells &&
+        currentTable.getCanCut() &&
         currentTable.getCanEditSelectedCells()
       ) {
         event.preventDefault();
@@ -1606,9 +1612,14 @@ function useDataGrid<TData extends RowData>({
   React.useEffect(() => {
     let prevFocusKey: string | null = null;
     let prevEdgeKey: string | null = null;
+    const initialFocusedCell = getFocusedCellPosition(
+      table.atoms.cellSelection.get(),
+    );
+    let reportedFocusKey = initialFocusedCell
+      ? getCellKey(initialFocusedCell.rowId, initialFocusedCell.columnId)
+      : null;
     lastFocusedCellRef.current =
-      getFocusedCellPosition(table.atoms.cellSelection.get()) ??
-      lastFocusedCellRef.current;
+      initialFocusedCell ?? lastFocusedCellRef.current;
 
     const subscription = table.atoms.cellSelection.subscribe(() => {
       const ranges = table.atoms.cellSelection.get();
@@ -1625,6 +1636,11 @@ function useDataGrid<TData extends RowData>({
       const isEdgeChanged = edgeKey !== prevEdgeKey;
       prevFocusKey = focusKey;
       prevEdgeKey = edgeKey;
+
+      if (focusKey !== reportedFocusKey) {
+        reportedFocusKey = focusKey;
+        onFocusedCellChangeRef.current?.(focusedCell);
+      }
 
       if (isFocusChanged && focusedCell) {
         const shouldScroll = !table.atoms.cellDragAnchor.get();
@@ -1686,7 +1702,7 @@ function useDataGrid<TData extends RowData>({
       editingSubscription.unsubscribe();
       searchOpenSubscription.unsubscribe();
     };
-  }, [table, revealCell, focusCellElement]);
+  }, [table, revealCell, focusCellElement, onFocusedCellChangeRef]);
 
   const { pasteDialog: pasteDialogAtom, cellSelection: cellSelectionAtom } =
     table.atoms;

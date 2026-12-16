@@ -10,7 +10,7 @@ import {
   type SortingState,
   type Table,
 } from "@tanstack/react-table";
-import { Copy, Languages, Trash2, WifiOff } from "lucide-react";
+import { Copy, CopyPlus, Languages, Trash2, WifiOff } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -394,31 +394,13 @@ export function DataGridMultiplayerDemo({
     dir,
     state: { cellPresence, sorting },
     onSortingChange: setSorting,
+    onFocusedCellChange: (cell) =>
+      sendActiveCell(cell?.rowId ?? null, cell?.columnId ?? null),
     enableRowDeletion: true,
     enableSearch: true,
     enablePaste: true,
     manualSorting: true,
   });
-
-  React.useEffect(() => {
-    let prevCellKey: string | null = null;
-
-    function onCellSelectionChange() {
-      const focusedCell = table.getFocusedCell();
-      const rowId = focusedCell?.row.id ?? null;
-      const columnId = focusedCell?.column.id ?? null;
-      const cellKey = `${rowId}\u0000${columnId}`;
-      if (cellKey === prevCellKey) return;
-      prevCellKey = cellKey;
-      sendActiveCell(rowId, columnId);
-    }
-
-    onCellSelectionChange();
-    const subscription = table.atoms.cellSelection.subscribe(
-      onCellSelectionChange,
-    );
-    return () => subscription.unsubscribe();
-  }, [table, sendActiveCell]);
 
   const onStatusUpdate = React.useCallback(
     (value: string, selectedRows: SkaterRows) => {
@@ -499,7 +481,7 @@ export function DataGridMultiplayerDemo({
   return (
     <DirectionProvider dir={dir}>
       <div className="container flex flex-col gap-4 py-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <table.Subscribe
             selector={() => {
               const focusedCell = table.getFocusedCell();
@@ -521,7 +503,7 @@ export function DataGridMultiplayerDemo({
           <div
             role="toolbar"
             aria-orientation="horizontal"
-            className="ms-auto flex items-center gap-2"
+            className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
           >
             <DataGridShareMenu roomId={roomId} />
             <Toggle
@@ -554,6 +536,21 @@ export function DataGridMultiplayerDemo({
           table={table}
           height={height}
           aria-label="Skaters"
+          contextMenuItems={(rowIds) => {
+            const rows = rowIds.map((rowId) => table.getRow(rowId));
+            return {
+              label:
+                rows.length === 1
+                  ? rows[0]?.original.name
+                  : `${rows.length} rows`,
+              start: (
+                <DropdownMenuItem onSelect={() => onDuplicate(rows)}>
+                  <CopyPlus />
+                  Duplicate
+                </DropdownMenuItem>
+              ),
+            };
+          }}
         />
         <SkatersDataGridActionBar
           table={table}
@@ -578,20 +575,22 @@ function duplicateSkaters(
     .map((skater) => skater.order)
     .sort((a, b) => a - b);
   const now = new Date();
-  for (const row of rows) {
-    const nextOrder = orders.find((order) => order > row.original.order);
-    const copy: SkaterSchema = {
-      ...row.original,
-      id: generateId(),
-      order:
-        nextOrder === undefined
-          ? row.original.order + 1
-          : (row.original.order + nextOrder) / 2,
-      createdAt: now,
-      updatedAt: now,
-    };
-    table.addRows([copy], { afterRowId: row.id });
-  }
+  table.addRows(
+    rows.map((row): SkaterSchema => {
+      const nextOrder = orders.find((order) => order > row.original.order);
+      return {
+        ...row.original,
+        id: generateId(),
+        order:
+          nextOrder === undefined
+            ? row.original.order + 1
+            : (row.original.order + nextOrder) / 2,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }),
+    rows.map((row) => ({ afterRowId: row.id })),
+  );
 }
 
 // The server doesn't echo your own cell back, so your presence takes it from the grid.

@@ -12,6 +12,9 @@ import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/us
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
 import { getDataTableSelectColumn as getBaseSelectColumn } from "@/registry/bases/base/components/data-table/data-table-select-column";
 import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
+import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
+import { getDataTableSelectColumn as getRadixSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
+import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
@@ -21,6 +24,9 @@ vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/base/ui/direction", () => ({
+  useDirection: () => "ltr",
+}));
+vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
 vi.mock("@/registry/bases/ui-sdk/ui/direction", () => ({
@@ -56,6 +62,20 @@ describe.each(["base", "ui-sdk"] as const)(
   },
 );
 
+describe.each(["radix", "base", "aria", "ui-sdk"] as const)(
+  "DataTableSelectHeader icon (%s)",
+  (base) => {
+    it("draws a dash instead of a check when some rows are selected", () => {
+      const { table, selectAll } = renderDataTable(bases[base]);
+
+      act(() => table.getRow("0").toggleSelected(true));
+
+      const minus = getIndicator(selectAll).querySelector(".lucide-minus");
+      expect(minus).not.toBeNull();
+    });
+  },
+);
+
 // React Aria renders a native input, so state lives in its properties and on the wrapping label.
 describe("DataTableSelectHeader (aria)", () => {
   it("is checked and not indeterminate when every row is selected", () => {
@@ -85,6 +105,11 @@ describe("DataTableSelectHeader (aria)", () => {
 });
 
 const bases = {
+  radix: {
+    DataTable: RadixDataTable,
+    useDataTable: useRadixDataTable,
+    getDataTableSelectColumn: getRadixSelectColumn,
+  },
   base: {
     DataTable: BaseDataTable,
     useDataTable: useBaseDataTable,
@@ -157,4 +182,12 @@ function getCheckboxLabel(input: HTMLElement) {
   const label = input.closest("[data-slot=checkbox]");
   if (!label) throw new Error("Missing checkbox label");
   return label;
+}
+
+function getIndicator(input: HTMLElement) {
+  const indicator = getCheckboxLabel(input).querySelector(
+    "[data-slot=checkbox-indicator]",
+  );
+  if (!indicator) throw new Error("Missing checkbox indicator");
+  return indicator;
 }

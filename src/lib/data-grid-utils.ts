@@ -1,4 +1,5 @@
 import type {
+  Cell,
   CellSelectionBounds,
   CellSelectionState,
   Column,
@@ -383,6 +384,25 @@ export function getRowCellSelectionKey(
   return key;
 }
 
+// `cell.row` can be a row from before the last data update.
+export function getIsCellSelectedAt<TData extends RowData>(
+  cell: Cell<DataGridFeatures, TData>,
+  rowIndex: number,
+) {
+  const { table } = cell;
+  const columnIndex = table.getCellSelectionColumnIndexes()[cell.column.id];
+  if (columnIndex === undefined || !cell.getCanSelect()) return false;
+  return table
+    .getCellSelectionBounds()
+    .some(
+      (bound) =>
+        rowIndex >= bound.minRowIndex &&
+        rowIndex <= bound.maxRowIndex &&
+        columnIndex >= bound.minColumnIndex &&
+        columnIndex <= bound.maxColumnIndex,
+    );
+}
+
 export function getFocusedCellPosition(
   ranges: CellSelectionState,
 ): CellPosition | null {
@@ -438,6 +458,16 @@ export function getIsDataColumn<TData extends RowData>(
   column: Column<DataGridFeatures, TData> | undefined,
 ) {
   return column?.columnDef.enableCellSelection !== false;
+}
+
+export function getDisplayColumns<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+) {
+  const columnIndexes = table.getCellSelectionColumnIndexes();
+  return [...table.getVisibleLeafColumns()].sort(
+    (a, b) =>
+      (columnIndexes[a.id] ?? Infinity) - (columnIndexes[b.id] ?? Infinity),
+  );
 }
 
 export function getColumnValueReader<TData extends RowData>(
@@ -611,6 +641,8 @@ export function getColumnPinningStyle<TData extends RowData>(
 
 export const CELL_TINTS = {
   tinted: "bg-(--cell-tint,var(--background))",
+  invalid:
+    "[--cell-tint:color-mix(in_srgb,var(--color-destructive)_8%,var(--background))]",
   selected:
     "[--cell-tint:color-mix(in_srgb,var(--color-primary)_10%,var(--background))]",
   activeSearchMatch: "[--cell-tint:var(--color-orange-200)]",
@@ -849,8 +881,11 @@ export function getRootFontScale(): number {
   return rootFontScale;
 }
 
-export function getRowHeightValue(rowHeight: RowHeightValue): number {
-  return Math.round(ROW_HEIGHTS[rowHeight] * getRootFontScale());
+export function getRowHeightValue(
+  rowHeight: RowHeightValue,
+  fontScale = getRootFontScale(),
+): number {
+  return Math.round(ROW_HEIGHTS[rowHeight] * fontScale);
 }
 
 export function getLineCount(rowHeight: RowHeightValue): number {
@@ -954,6 +989,7 @@ export function getIsInPopover(element: unknown): boolean {
     element.closest("[data-grid-cell-editor]") !== null ||
     element.closest("[data-grid-popover]") !== null ||
     element.closest("[data-slot='dropdown-menu-content']") !== null ||
+    element.closest("[data-slot='dropdown-menu-sub-content']") !== null ||
     element.closest("[data-slot='popover-content']") !== null ||
     element.closest("[data-slot='select-content']") !== null ||
     element.closest("[data-slot='faceted-content']") !== null

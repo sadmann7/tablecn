@@ -140,6 +140,31 @@ describe("useDataGrid", () => {
       expect(result.current.table.state.rowHeight).toBe("short");
     });
 
+    it("leaves controlled cell errors with the caller until the next render", () => {
+      const error = { rowId: "1", columnId: "name", message: "Name taken" };
+      const onCellErrorsChange = vi.fn();
+      const { result, rerender } = renderHook(
+        (cellErrors) =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            getRowId: (row) => row.id,
+            state: { cellErrors },
+            onCellErrorsChange,
+          }),
+        { initialProps: [error] },
+      );
+      const table = result.current.table;
+      act(() => table.setCellErrors([]));
+      expect(onCellErrorsChange).toHaveBeenCalledOnce();
+      expect(table.getCellErrors()).toEqual([error]);
+      rerender([]);
+      expect(table.getCellErrors()).toEqual([]);
+      expect(
+        table.getRow("1").getAllCellsByColumnId().name?.getError(),
+      ).toBeNull();
+    });
+
     it("should initialize with custom rowHeight", () => {
       const { result } = renderHook(
         () =>
@@ -1559,6 +1584,124 @@ describe("useDataGrid", () => {
 
       expect(getIds()).toEqual(["a", "b", "1", "2", "c", "3", "end"]);
     });
+
+    it("adds rows at their own anchors as one undo step", () => {
+      const { result } = renderEditableGrid();
+      const getIds = () => result.current.data.map((row) => row.id);
+      const newRow = (id: string) => ({ id, name: id, trick: "", score: 0 });
+      const added = ["4", "1", "a", "2", "b", "3", "c"];
+
+      act(() => {
+        expect(
+          result.current.table.addRows(
+            [newRow("c"), newRow("a"), newRow("4"), newRow("b")],
+            [
+              { afterRowId: "3" },
+              { afterRowId: "1" },
+              { beforeRowId: "1" },
+              { afterRowId: "2" },
+            ],
+          ),
+        ).toEqual(["c", "a", "4", "b"]);
+      });
+      expect(getIds()).toEqual(added);
+
+      act(() => {
+        result.current.table.undo();
+      });
+      expect(result.current.data).toEqual(testData);
+      expect(result.current.table.getCanUndo()).toBe(false);
+
+      act(() => {
+        result.current.table.redo();
+      });
+      expect(getIds()).toEqual(added);
+    });
+
+    it.each([{ maxHistory: undefined }, { maxHistory: 1 }])(
+      "undoes a paste that adds rows in one step (maxHistory $maxHistory)",
+      async ({ maxHistory }) => {
+        let nextId = 4;
+        const { result } = renderEditableGrid({
+          maxHistory,
+          enablePaste: true,
+          createRow: () => ({
+            id: String(nextId++),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+        });
+        const pasted = [...testData.map((row) => row.name).slice(0, 2), "a"];
+        mockClipboard.readText.mockResolvedValue("a\nb\nc");
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result)).toEqual([...pasted, "b", "c"]);
+
+        act(() => {
+          result.current.table.undo();
+        });
+        expect(result.current.data).toEqual(testData);
+        expect(result.current.table.getCanUndo()).toBe(false);
+
+        act(() => {
+          result.current.table.redo();
+        });
+        expect(getNames(result)).toEqual([...pasted, "b", "c"]);
+      },
+    );
+
+    it.each([{ isBatch: true }, { isBatch: false }])(
+      "keeps an edit made during a paste as its own undo step (batch $isBatch)",
+      async ({ isBatch }) => {
+        let nextId = 4;
+        let isEdited = false;
+        const { result } = renderEditableGrid({
+          enablePaste: true,
+          createRow: () => ({
+            id: String(nextId++),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+          onDataChange: (data, { addedRows, changes }) => {
+            result.current.setData(data);
+            const trigger = isBatch ? addedRows : changes;
+            if (isEdited || trigger.length === 0) return;
+            isEdited = true;
+            result.current.table.updateCells(
+              { rowId: "1", columnId: "trick", value: "edited" },
+              { batch: isBatch, history: true },
+            );
+          },
+        });
+        mockClipboard.readText.mockResolvedValue("a\nb\nc");
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+
+        act(() => {
+          result.current.table.undo();
+        });
+        expect(result.current.data[0]?.trick).toBe("edited");
+
+        act(() => {
+          while (result.current.table.getCanUndo()) {
+            result.current.table.undo();
+          }
+        });
+        expect(result.current.data).toEqual(testData);
+      },
+    );
 
     it("keeps at most maxHistory steps", () => {
       const { result } = renderEditableGrid({ maxHistory: 1 });
@@ -3800,6 +3943,107 @@ describe("useDataGrid", () => {
   });
 
   describe("advanced paste operations", () => {
+    it.each([
+      {
+        direction: "upward",
+        range: {
+          anchorRowId: "1",
+          anchorColumnId: "name",
+          focusRowId: "0",
+          focusColumnId: "trick",
+        },
+      },
+      {
+        direction: "leftward",
+        range: {
+          anchorRowId: "0",
+          anchorColumnId: "trick",
+          focusRowId: "1",
+          focusColumnId: "name",
+        },
+      },
+      {
+        direction: "upward and leftward",
+        range: {
+          anchorRowId: "1",
+          anchorColumnId: "trick",
+          focusRowId: "0",
+          focusColumnId: "name",
+        },
+      },
+    ])("should paste into a range selected $direction", async ({ range }) => {
+      const onDataChange = vi.fn();
+      mockClipboard.readText.mockResolvedValue("A\tB\nC\tD");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            onDataChange,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.selectCellRange(range);
+      });
+
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      const nextData = onDataChange.mock.calls[0]?.[0];
+      expect(nextData).toEqual([
+        { ...testData[0], name: "A", trick: "B" },
+        { ...testData[1], name: "C", trick: "D" },
+        testData[2],
+      ]);
+    });
+
+    it("should copy and paste in the on-screen order of pinned columns", async () => {
+      const onDataChange = vi.fn();
+      mockClipboard.readText.mockResolvedValue("A\tB\nC\tD");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({
+            data: testData,
+            columns: testColumns,
+            onDataChange,
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: ["trick"], end: [] });
+      });
+      act(() => {
+        result.current.table.selectCellRange({
+          anchorRowId: "0",
+          anchorColumnId: "trick",
+          focusRowId: "1",
+          focusColumnId: "name",
+        });
+      });
+
+      await act(async () => {
+        await result.current.table.copySelectedCells();
+      });
+      expect(mockClipboard.writeText.mock.calls.at(-1)?.[0]).toBe(
+        "900\tTony Hawk\nKickflip\tRodney Mullen",
+      );
+
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+      expect(onDataChange.mock.calls[0]?.[0]).toEqual([
+        { ...testData[0], trick: "A", name: "B" },
+        { ...testData[1], trick: "C", name: "D" },
+        testData[2],
+      ]);
+    });
+
     it("should parse numbers correctly when pasting", async () => {
       const onDataChange = vi.fn();
       mockClipboard.readText.mockResolvedValue("42");
@@ -4820,6 +5064,102 @@ describe("useDataGrid", () => {
         rowId: "2",
         columnId: "score",
       });
+    });
+
+    it.each([
+      {
+        direction: "left",
+        from: "name",
+        to: { rowId: "0", columnId: "score" },
+      },
+      {
+        direction: "right",
+        from: "score",
+        to: { rowId: "0", columnId: "name" },
+      },
+      {
+        direction: "home",
+        from: "trick",
+        to: { rowId: "0", columnId: "score" },
+      },
+      {
+        direction: "end",
+        from: "score",
+        to: { rowId: "0", columnId: "trick" },
+      },
+      {
+        direction: "tab",
+        from: "trick",
+        to: { rowId: "1", columnId: "score" },
+      },
+      {
+        direction: "shift+tab",
+        from: "name",
+        to: { rowId: "0", columnId: "score" },
+      },
+    ] as const)(
+      "should move $direction in the on-screen order of pinned columns",
+      ({ direction, from, to }) => {
+        const { result } = renderDataGrid();
+
+        act(() => {
+          result.current.table.setColumnPinning({ start: ["score"], end: [] });
+        });
+        act(() => {
+          result.current.table.setFocusedCell("0", from);
+        });
+        act(() => {
+          result.current.table.navigate(direction);
+        });
+
+        expect(getFocusedCell(result.current.table)).toEqual(to);
+      },
+    );
+
+    it("should keep the column order after navigating and unpinning", () => {
+      const { result } = renderDataGrid();
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: ["score"], end: [] });
+      });
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+      act(() => {
+        result.current.table.navigate("left");
+      });
+      act(() => {
+        result.current.table.setColumnPinning({ start: [], end: [] });
+      });
+
+      const columnIds = ["name", "trick", "score"];
+      expect(
+        result.current.table.getVisibleLeafColumns().map((column) => column.id),
+      ).toEqual(columnIds);
+      expect(
+        result.current.table
+          .getHeaderGroups()[0]
+          ?.headers.map((header) => header.column.id),
+      ).toEqual(columnIds);
+    });
+
+    it("should extend the selection across a pinned column boundary", () => {
+      const { result } = renderDataGrid();
+
+      act(() => {
+        result.current.table.setColumnPinning({ start: ["score"], end: [] });
+      });
+      act(() => {
+        result.current.table.setFocusedCell("0", "name");
+      });
+      act(() => {
+        result.current.table.navigate("left", { extend: true });
+      });
+
+      expect(getSelectedCellKeys(result.current.table)).toHaveLength(2);
+      expect(
+        result.current.table.atoms.cellSelection.get().at(-1),
+      ).toMatchObject({ focusColumnId: "score" });
     });
 
     it("should extend the selection without moving the focused cell", () => {
