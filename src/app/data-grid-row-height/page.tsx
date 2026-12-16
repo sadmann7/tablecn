@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
+import { notFound } from "next/navigation";
 import * as React from "react";
 
 import { RowHeightSpike, type SpikeMode } from "./components/row-height-spike";
