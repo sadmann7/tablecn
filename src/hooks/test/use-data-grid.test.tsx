@@ -771,7 +771,7 @@ describe("useDataGrid", () => {
     it("should flag pasted numbers it can't read until the cell changes", async () => {
       const onDataChange = vi.fn();
       const appError = { rowId: "0", columnId: "name", message: "Required." };
-      mockClipboard.readText.mockResolvedValue("1,234.50\n1.234");
+      mockClipboard.readText.mockResolvedValue("1,234.50\n12kg");
 
       const { result } = renderHook(
         () =>
@@ -801,7 +801,7 @@ describe("useDataGrid", () => {
         },
       ]);
       expect(result.current.table.getCellErrors()).toEqual([
-        { rowId: "1", columnId: "score", message: "Couldn't read “1.234”." },
+        { rowId: "1", columnId: "score", message: "Couldn't read “12kg”." },
         appError,
       ]);
 
@@ -819,6 +819,7 @@ describe("useDataGrid", () => {
     });
 
     it("should read numbers the grid copied as written", async () => {
+      mockLocale("de-DE");
       const onDataChange = vi.fn();
       const data = testData.map((row, index) =>
         index === 0 ? { ...row, score: 1.125 } : row,
@@ -871,13 +872,12 @@ describe("useDataGrid", () => {
           accessorKey: "score",
           meta: {
             variant: "number",
-            formatValue: (value) =>
-              typeof value === "number" ? value.toLocaleString("de-DE") : "",
+            formatValue: (value) => `${stringifyUnknown(value)} pts`,
           },
         },
       ];
       const data = testData.map((row, index) =>
-        index === 0 ? { ...row, trick: "1.125", score: 1234 } : row,
+        index === 0 ? { ...row, trick: "0x1A", score: 1234 } : row,
       );
 
       const { result } = renderHook(
@@ -905,8 +905,59 @@ describe("useDataGrid", () => {
 
       expect(onDataChange).not.toHaveBeenCalled();
       expect(result.current.table.getCellErrors()).toEqual([
-        { rowId: "1", columnId: "score", message: "Couldn't read “1.234”." },
+        { rowId: "1", columnId: "score", message: "Couldn't read “1234 pts”." },
       ]);
+    });
+
+    it("should read a currency column's whole amounts", async () => {
+      mockLocale("de-DE");
+      const onDataChange = vi.fn();
+      mockClipboard.readText.mockResolvedValue("$2,000\n$85,123\n-$1,250");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({ data: testData, columns: testColumns, onDataChange }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "score");
+      });
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      expect(
+        onDataChange.mock.calls[0]?.[1]?.changes.map(
+          (change: { newValue: unknown }) => change.newValue,
+        ),
+      ).toEqual([2000, 85123, -1250]);
+      expect(result.current.table.getCellErrors()).toEqual([]);
+    });
+
+    it("should read a pasted column in the format its other values use", async () => {
+      mockLocale("en-US");
+      const onDataChange = vi.fn();
+      mockClipboard.readText.mockResolvedValue("1.234\n12,5");
+
+      const { result } = renderHook(
+        () =>
+          useDataGrid({ data: testData, columns: testColumns, onDataChange }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.table.setFocusedCell("0", "score");
+      });
+      await act(async () => {
+        await result.current.table.pasteCells();
+      });
+
+      expect(
+        onDataChange.mock.calls[0]?.[1]?.changes.map(
+          (change: { newValue: unknown }) => change.newValue,
+        ),
+      ).toEqual([1234, 12.5]);
     });
   });
 
@@ -7419,4 +7470,15 @@ function getSelectedCellKeys(
   return (table?.getSelectedCells() ?? []).map(({ rowId, columnId }) =>
     getCellKey(rowId, columnId),
   );
+}
+
+const RealNumberFormat = Intl.NumberFormat;
+
+function mockLocale(locale: string) {
+  vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+    _locales?: Intl.LocalesArgument,
+    options?: Intl.NumberFormatOptions,
+  ) {
+    return new RealNumberFormat(locale, options);
+  });
 }

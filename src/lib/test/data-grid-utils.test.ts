@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getBooleanCellValue,
@@ -13,6 +13,7 @@ import {
   getNumberCellValue,
   getOptionCellValue,
   getOptionsCellValue,
+  getPastedDecimalMark,
   getTabTargetCell,
   getWindowedColumns,
   insertTextAtSelection,
@@ -68,6 +69,7 @@ describe("cell value narrowing", () => {
 });
 
 describe("parsePastedCellValue", () => {
+  const number = { variant: "number" } as const;
   const options = [
     { label: "Goofy", value: "goofy" },
     { label: "Regular", value: "regular" },
@@ -122,10 +124,6 @@ describe("parsePastedCellValue", () => {
   });
 
   it.each([
-    "1.234",
-    "1,234",
-    "-1.234",
-    "1,234%",
     "12kg",
     "3/4",
     "1e",
@@ -148,11 +146,70 @@ describe("parsePastedCellValue", () => {
   });
 
   it("reads text the grid copied as written", () => {
-    expect(parsePastedCellValue("1.125", { variant: "number" }, true)).toEqual({
+    mockLocale("de-DE");
+    const options = { isGridNumber: true };
+    expect(parsePastedCellValue("1.125", number, options)).toEqual({
       value: 1.125,
     });
-    expect(parsePastedCellValue("1e+21", { variant: "number" }, true)).toEqual({
+    expect(parsePastedCellValue("1e+21", number, options)).toEqual({
       value: 1e21,
+    });
+  });
+
+  describe("a lone separator before three digits", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("follows the other values in the pasted column first", () => {
+      mockLocale("en-US");
+      expect(getPastedDecimalMark(["1.234", "12,5"])).toBe(",");
+      expect(getPastedDecimalMark(["1,234", "1.234,56"])).toBe(",");
+      expect(getPastedDecimalMark(["1,234", "1,234.50"])).toBe(".");
+      expect(getPastedDecimalMark(["1.234", "1.234.567"])).toBe(",");
+      expect(getPastedDecimalMark(["$1,234", "(0.125)"])).toBe(".");
+      expect(getPastedDecimalMark(["1.234", "1,234", "abc"])).toBeNull();
+      expect(getPastedDecimalMark(["1,5", "1.5"])).toBeNull();
+      expect(
+        parsePastedCellValue("1.234", number, { decimalMark: "," }),
+      ).toEqual({ value: 1234 });
+      expect(
+        parsePastedCellValue("$1.234", number, { decimalMark: "," }),
+      ).toEqual({ value: 1234 });
+    });
+
+    it("reads $, £, ¥, ₹ and ₩ amounts with a comma for thousands", () => {
+      mockLocale("de-DE");
+      for (const [text, value] of [
+        ["$2,000", 2000],
+        ["-$2,000", -2000],
+        ["($1,250)", -1250],
+        ["£1.234", 1.234],
+        ["¥1,234", 1234],
+        ["₹1,234", 1234],
+        ["₩1,234", 1234],
+      ] as const) {
+        expect(parsePastedCellValue(text, number)).toEqual({ value });
+      }
+    });
+
+    it("falls back to the browser locale", () => {
+      mockLocale("de-DE");
+      expect(parsePastedCellValue("1.234", number)).toEqual({ value: 1234 });
+      expect(parsePastedCellValue("1,234 €", number)).toEqual({
+        value: 1.234,
+      });
+      mockLocale("en-US");
+      expect(parsePastedCellValue("1.234", number)).toEqual({ value: 1.234 });
+      expect(parsePastedCellValue("1,234%", number)).toEqual({
+        value: 12.34,
+      });
+    });
+
+    it("skips what the locale can't settle", () => {
+      mockLocale("ar-EG");
+      expect(parsePastedCellValue("1.234", number)).toBeNull();
+      expect(parsePastedCellValue("1.5", number)).toEqual({ value: 1.5 });
     });
   });
 
@@ -903,3 +960,14 @@ describe("lockScrollAxis", () => {
     expect(scroll(40, 4, 32)).toEqual([80, 84]);
   });
 });
+
+const RealNumberFormat = Intl.NumberFormat;
+
+function mockLocale(locale: string) {
+  vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+    _locales?: Intl.LocalesArgument,
+    options?: Intl.NumberFormatOptions,
+  ) {
+    return new RealNumberFormat(locale, options);
+  });
+}

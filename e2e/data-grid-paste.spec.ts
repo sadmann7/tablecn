@@ -3,8 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 const SPREADSHEET_ROWS = [
   ["$85,123.00", "TRUE"],
   ["(1,250.40)", "FALSE"],
-  ["1.234", "TRUE"],
-  ["1e999", "FALSE"],
+  ["$2,000", "TRUE"],
+  ["12 kg", "FALSE"],
+  ["1e999", "TRUE"],
 ];
 
 test("pastes spreadsheet numbers whole and flags the ones it can't read", async ({
@@ -19,8 +20,8 @@ test("pastes spreadsheet numbers whole and flags the ones it can't read", async 
     await page.keyboard.press("ArrowRight");
   }
   await expect(gridCell(page, 1, "salary")).toBeFocused();
-  const [thirdSalary = "", fourthSalary = ""] = await Promise.all(
-    [3, 4].map((row) => gridCell(page, row, "salary").innerText()),
+  const [fourthSalary = "", fifthSalary = ""] = await Promise.all(
+    [4, 5].map((row) => gridCell(page, row, "salary").innerText()),
   );
 
   await writeSpreadsheetClipboard(page, SPREADSHEET_ROWS);
@@ -28,34 +29,35 @@ test("pastes spreadsheet numbers whole and flags the ones it can't read", async 
 
   await expect(
     page.locator("[data-sonner-toast]").filter({ hasText: "pasted" }),
-  ).toHaveText("6 cells pasted, 2 skipped");
+  ).toHaveText("8 cells pasted, 2 skipped");
   await expect(gridCell(page, 1, "salary")).toHaveText("$85,123");
   await expect(gridCell(page, 2, "salary")).toHaveText("-$1,250");
-  await expect(gridCell(page, 3, "salary")).toContainText(thirdSalary);
+  await expect(gridCell(page, 3, "salary")).toHaveText("$2,000");
   await expect(gridCell(page, 4, "salary")).toContainText(fourthSalary);
-  for (const row of [1, 2]) {
+  await expect(gridCell(page, 5, "salary")).toContainText(fifthSalary);
+  for (const row of [1, 2, 3]) {
     await expect(gridCell(page, row, "salary")).not.toHaveAttribute(
       "aria-invalid",
     );
   }
-  for (const row of [3, 4]) {
+  for (const row of [4, 5]) {
     await expect(gridCell(page, row, "salary")).toHaveAttribute(
       "aria-invalid",
       "true",
     );
   }
 
-  await gridCell(page, 3, "salary").click();
+  await gridCell(page, 4, "salary").click();
   await expect(
     page
-      .getByText("Couldn't read “1.234”.", { exact: true })
+      .getByText("Couldn't read “12 kg”.", { exact: true })
       .filter({ visible: true }),
   ).toBeVisible();
 
   await page.keyboard.type("1234");
   await page.keyboard.press("Enter");
-  await expect(gridCell(page, 3, "salary")).toHaveText("$1,234");
-  await expect(gridCell(page, 3, "salary")).not.toHaveAttribute("aria-invalid");
+  await expect(gridCell(page, 4, "salary")).toHaveText("$1,234");
+  await expect(gridCell(page, 4, "salary")).not.toHaveAttribute("aria-invalid");
 });
 
 function gridCell(page: Page, row: number, columnId: string) {

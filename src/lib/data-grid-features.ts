@@ -75,6 +75,7 @@ import {
   getHasCustomCellContent,
   getIsDataColumn,
   getLineCount,
+  getPastedDecimalMark,
   getRowDisplayIndex,
   getRowHeightValue,
   getTabTargetCell,
@@ -2313,6 +2314,21 @@ async function pasteCells(
       clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
     const updates: CellUpdate[] = [];
     const cellErrors: CellError[] = [];
+    const decimalMarks = new Map<
+      number,
+      ReturnType<typeof getPastedDecimalMark>
+    >();
+    const getColumnDecimalMark = (pasteColumnIndex: number) => {
+      if (!decimalMarks.has(pasteColumnIndex)) {
+        decimalMarks.set(
+          pasteColumnIndex,
+          getPastedDecimalMark(
+            target.values.map((row) => row[pasteColumnIndex] ?? ""),
+          ),
+        );
+      }
+      return decimalMarks.get(pasteColumnIndex) ?? null;
+    };
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
@@ -2341,11 +2357,13 @@ async function pasteCells(
         const column = table.getAllFlatColumnsById()[columnId];
         const canEdit = !!column?.getCanEdit();
         const parsed = canEdit
-          ? parsePastedCellValue(
-              text,
-              column?.columnDef.meta,
-              !!gridNumberTexts?.has(text),
-            )
+          ? parsePastedCellValue(text, column?.columnDef.meta, {
+              isGridNumber: !!gridNumberTexts?.has(text),
+              decimalMark:
+                column?.columnDef.meta?.variant === "number"
+                  ? getColumnDecimalMark(pasteColumnIndex)
+                  : null,
+            })
           : null;
         if (!parsed) {
           skippedCount++;
