@@ -926,8 +926,6 @@ function subscribeCell(
 }
 
 const cellUpdateStores = new WeakMap<object, CellUpdateStore>();
-const pasteCellErrors = new WeakSet<CellError>();
-let gridClipboardText: string | null = null;
 
 function getCellUpdateStore(table: DataGridInstance) {
   let store = cellUpdateStores.get(table);
@@ -1258,6 +1256,8 @@ function reportDataChange(
     ),
   );
 }
+
+const pasteCellErrors = new WeakSet<CellError>();
 
 function clearPasteCellErrors(table: DataGridInstance, cellKeys: Set<string>) {
   const getIsCleared = (error: CellError) =>
@@ -2004,6 +2004,8 @@ const dataGridClipboardFeature: TableFeature = {
   },
 };
 
+let gridClipboardText: string | null = null;
+
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
   if (isCut && !(table.getCanCut() && table.getCanEditSelectedCells())) return;
@@ -2231,26 +2233,6 @@ function getDataColumnIds(table: DataGridInstance) {
   return getDataColumns(table).map((column) => column.id);
 }
 
-function getPasteErrorMessage(text: string) {
-  const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
-  return `Couldn't read “${shown}”.`;
-}
-
-function flagPasteCellErrors(
-  table: DataGridInstance,
-  cellErrors: CellError[],
-  writtenCellKeys: Set<string>,
-) {
-  const flaggedKeys = new Set(
-    cellErrors.map((error) => getCellKey(error.rowId, error.columnId)),
-  );
-  for (const error of cellErrors) pasteCellErrors.add(error);
-  clearPasteCellErrors(table, new Set([...flaggedKeys, ...writtenCellKeys]));
-  if (cellErrors.length > 0) {
-    table.setCellErrors((errors) => [...cellErrors, ...errors]);
-  }
-}
-
 function pluralizeCells(count: number) {
   return `${count} cell${count !== 1 ? "s" : ""}`;
 }
@@ -2431,6 +2413,26 @@ async function pasteCells(
           ? error.message
           : "Failed to paste. Please try again.",
     });
+  }
+}
+
+function getPasteErrorMessage(text: string) {
+  const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  return `Couldn't read “${shown}”.`;
+}
+
+function flagPasteCellErrors(
+  table: DataGridInstance,
+  cellErrors: CellError[],
+  writtenCellKeys: Set<string>,
+) {
+  const flaggedKeys = new Set(
+    cellErrors.map((error) => getCellKey(error.rowId, error.columnId)),
+  );
+  for (const error of cellErrors) pasteCellErrors.add(error);
+  clearPasteCellErrors(table, new Set([...flaggedKeys, ...writtenCellKeys]));
+  if (cellErrors.length > 0) {
+    table.setCellErrors((errors) => [...cellErrors, ...errors]);
   }
 }
 

@@ -14,11 +14,12 @@ test("pastes spreadsheet numbers whole and flags the ones it can't read", async 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/data-grid?rowCount=10k");
   await gridCell(page, 1, "name").click();
-  while ((await focusedColumnId(page)) !== "salary") {
+  for (let step = 0; step < 20; step++) {
+    if ((await focusedColumnId(page)) === "salary") break;
     await page.keyboard.press("ArrowRight");
   }
   await expect(gridCell(page, 1, "salary")).toBeFocused();
-  const skippedSalaries = await Promise.all(
+  const [thirdSalary = "", fourthSalary = ""] = await Promise.all(
     [3, 4].map((row) => gridCell(page, row, "salary").innerText()),
   );
 
@@ -30,8 +31,8 @@ test("pastes spreadsheet numbers whole and flags the ones it can't read", async 
   ).toHaveText("6 cells pasted, 2 skipped");
   await expect(gridCell(page, 1, "salary")).toHaveText("$85,123");
   await expect(gridCell(page, 2, "salary")).toHaveText("-$1,250");
-  await expect(gridCell(page, 3, "salary")).toContainText(skippedSalaries[0]!);
-  await expect(gridCell(page, 4, "salary")).toContainText(skippedSalaries[1]!);
+  await expect(gridCell(page, 3, "salary")).toContainText(thirdSalary);
+  await expect(gridCell(page, 4, "salary")).toContainText(fourthSalary);
   for (const row of [1, 2]) {
     await expect(gridCell(page, row, "salary")).not.toHaveAttribute(
       "aria-invalid",

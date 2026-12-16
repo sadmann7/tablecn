@@ -271,85 +271,6 @@ export function parsePastedCellValue(
   }
 }
 
-function parseNumberText(text: string): number | null {
-  let rest = text.trim();
-  const isParenthesized = rest.startsWith("(") && rest.endsWith(")");
-  if (isParenthesized) rest = rest.slice(1, -1).trim();
-
-  const exponentMatch = EXPONENT_TEXT_REGEX.exec(rest);
-  if (exponentMatch) {
-    const [, sign, integer = "", fraction = ""] = exponentMatch;
-    if (!integer && !fraction) return null;
-    if (isParenthesized && sign) return null;
-    return finishNumber(
-      Number(rest.replace("\u2212", "-")),
-      integer + fraction,
-      isParenthesized,
-    );
-  }
-
-  const match = NUMBER_TEXT_REGEX.exec(rest);
-  if (!match) return null;
-  const [, leadingSign, leadingCurrency, innerSign, digits = "", percent] =
-    match;
-  const trailingCurrency = match[6];
-  const sign = leadingSign ?? innerSign;
-  if (leadingSign && innerSign) return null;
-  if (leadingCurrency && trailingCurrency) return null;
-  if (isParenthesized && sign) return null;
-
-  const grouped = digits.replace(/[\s'\u2019]/g, " ");
-  const decimalMark = getDecimalMark(grouped);
-  if (decimalMark === null) return null;
-  const [integer = "", fraction = "", extra] = decimalMark
-    ? grouped.split(decimalMark)
-    : [grouped];
-  if (extra !== undefined || !/^\d*$/.test(fraction)) return null;
-  if (integer && !GROUPED_INTEGER_REGEX.test(integer)) return null;
-
-  const integerDigits = integer.replace(/\D/g, "");
-  const value = Number(
-    `${integerDigits || "0"}.${fraction || "0"}${percent ? "e-2" : ""}`,
-  );
-  const isNegative = isParenthesized || sign === "-" || sign === "\u2212";
-  return finishNumber(value, integerDigits + fraction, isNegative);
-}
-
-function getDecimalMark(digits: string): "." | "," | "" | null {
-  const lastDot = digits.lastIndexOf(".");
-  const lastComma = digits.lastIndexOf(",");
-  if (lastDot === -1 && lastComma === -1) return "";
-  if (lastDot !== -1 && lastComma !== -1) {
-    return lastDot > lastComma ? "." : ",";
-  }
-  const mark = lastDot === -1 ? "," : ".";
-  if (digits.indexOf(mark) !== digits.lastIndexOf(mark)) return "";
-  // A lone mark before three digits is a decimal point in some locales and a
-  // thousands separator in others.
-  if (AMBIGUOUS_NUMBER_REGEX.test(digits)) return null;
-  return mark;
-}
-
-function finishNumber(
-  value: number,
-  digits: string,
-  isNegative: boolean,
-): number | null {
-  if (!Number.isFinite(value)) return null;
-  const significant = digits.replace(/^0+/, "").replace(/0+$/, "");
-  if (significant.length > MAX_PRECISION_DIGITS) return null;
-  if (significant.length > MAX_EXACT_DIGITS) {
-    const [mantissa = ""] = value.toPrecision(significant.length).split("e");
-    const exact = mantissa
-      .replace(/\D/g, "")
-      .replace(/^0+/, "")
-      .replace(/0+$/, "");
-    if (exact !== significant) return null;
-  }
-  if (value === 0) return 0;
-  return isNegative ? -Math.abs(value) : value;
-}
-
 export function parseTsv(
   text: string,
   fallbackColumnCount: number,
@@ -879,6 +800,85 @@ export function getTabTargetCell({
       return { rowIndex: nextRowIndex, columnId: nextColumnId };
     }
   }
+}
+
+function parseNumberText(text: string): number | null {
+  let rest = text.trim();
+  const isParenthesized = rest.startsWith("(") && rest.endsWith(")");
+  if (isParenthesized) rest = rest.slice(1, -1).trim();
+
+  const exponentMatch = EXPONENT_TEXT_REGEX.exec(rest);
+  if (exponentMatch) {
+    const [, sign, integer = "", fraction = ""] = exponentMatch;
+    if (!integer && !fraction) return null;
+    if (isParenthesized && sign) return null;
+    return finishNumber(
+      Number(rest.replace("\u2212", "-")),
+      integer + fraction,
+      isParenthesized,
+    );
+  }
+
+  const match = NUMBER_TEXT_REGEX.exec(rest);
+  if (!match) return null;
+  const [, leadingSign, leadingCurrency, innerSign, digits = "", percent] =
+    match;
+  const trailingCurrency = match[6];
+  const sign = leadingSign ?? innerSign;
+  if (leadingSign && innerSign) return null;
+  if (leadingCurrency && trailingCurrency) return null;
+  if (isParenthesized && sign) return null;
+
+  const grouped = digits.replace(/[\s'\u2019]/g, " ");
+  const decimalMark = getDecimalMark(grouped);
+  if (decimalMark === null) return null;
+  const [integer = "", fraction = "", extra] = decimalMark
+    ? grouped.split(decimalMark)
+    : [grouped];
+  if (extra !== undefined || !/^\d*$/.test(fraction)) return null;
+  if (integer && !GROUPED_INTEGER_REGEX.test(integer)) return null;
+
+  const integerDigits = integer.replace(/\D/g, "");
+  const value = Number(
+    `${integerDigits || "0"}.${fraction || "0"}${percent ? "e-2" : ""}`,
+  );
+  const isNegative = isParenthesized || sign === "-" || sign === "\u2212";
+  return finishNumber(value, integerDigits + fraction, isNegative);
+}
+
+function finishNumber(
+  value: number,
+  digits: string,
+  isNegative: boolean,
+): number | null {
+  if (!Number.isFinite(value)) return null;
+  const significant = digits.replace(/^0+/, "").replace(/0+$/, "");
+  if (significant.length > MAX_PRECISION_DIGITS) return null;
+  if (significant.length > MAX_EXACT_DIGITS) {
+    const [mantissa = ""] = value.toPrecision(significant.length).split("e");
+    const exact = mantissa
+      .replace(/\D/g, "")
+      .replace(/^0+/, "")
+      .replace(/0+$/, "");
+    if (exact !== significant) return null;
+  }
+  if (value === 0) return 0;
+  return isNegative ? -Math.abs(value) : value;
+}
+
+function getDecimalMark(digits: string): "." | "," | "" | null {
+  const lastDot = digits.lastIndexOf(".");
+  const lastComma = digits.lastIndexOf(",");
+  if (lastDot === -1 && lastComma === -1) return "";
+  if (lastDot !== -1 && lastComma !== -1) {
+    return lastDot > lastComma ? "." : ",";
+  }
+  const mark = lastDot === -1 ? "," : ".";
+  if (digits.indexOf(mark) !== digits.lastIndexOf(mark)) return "";
+  // A lone mark before three digits is a decimal point in some locales and a
+  // thousands separator in others.
+  if (AMBIGUOUS_NUMBER_REGEX.test(digits)) return null;
+  return mark;
 }
 
 function matchSelectOption(
