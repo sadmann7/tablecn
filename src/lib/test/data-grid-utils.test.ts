@@ -69,6 +69,10 @@ describe("cell value narrowing", () => {
 });
 
 describe("parsePastedCellValue", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const number = { variant: "number" } as const;
   const options = [
     { label: "Goofy", value: "goofy" },
@@ -157,10 +161,6 @@ describe("parsePastedCellValue", () => {
   });
 
   describe("a lone separator before three digits", () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it("follows the other values in the pasted column first", () => {
       mockLocale("en-US");
       expect(getPastedDecimalMark(["1.234", "12,5"])).toBe(",");
@@ -170,6 +170,7 @@ describe("parsePastedCellValue", () => {
       expect(getPastedDecimalMark(["$1,234", "(0.125)"])).toBe(".");
       expect(getPastedDecimalMark(["1.234", "1,234", "abc"])).toBeNull();
       expect(getPastedDecimalMark(["1,5", "1.5"])).toBeNull();
+      expect(getPastedDecimalMark(["1.234", "1.2.3", "12.03.2024"])).toBeNull();
       expect(
         parsePastedCellValue("1.234", number, { decimalMark: "," }),
       ).toEqual({ value: 1234 });
@@ -178,19 +179,23 @@ describe("parsePastedCellValue", () => {
       ).toEqual({ value: 1234 });
     });
 
-    it("reads $, £, ¥, ₹ and ₩ amounts with a comma for thousands", () => {
+    it("reads a comma after a leading $, £, ¥, ₹ or ₩ as thousands", () => {
       mockLocale("de-DE");
       for (const [text, value] of [
         ["$2,000", 2000],
         ["-$2,000", -2000],
         ["($1,250)", -1250],
-        ["£1.234", 1.234],
+        ["£1,234", 1234],
         ["¥1,234", 1234],
         ["₹1,234", 1234],
         ["₩1,234", 1234],
       ] as const) {
         expect(parsePastedCellValue(text, number)).toEqual({ value });
       }
+      mockLocale("es-CL");
+      expect(parsePastedCellValue("$2.000", number)).toEqual({ value: 2000 });
+      mockLocale("fr-CA");
+      expect(parsePastedCellValue("1,500 $", number)).toEqual({ value: 1.5 });
     });
 
     it("falls back to the browser locale", () => {
@@ -204,6 +209,16 @@ describe("parsePastedCellValue", () => {
       expect(parsePastedCellValue("1,234%", number)).toEqual({
         value: 12.34,
       });
+    });
+
+    it("uses a locale passed in instead of looking it up", () => {
+      mockLocale("en-US");
+      expect(
+        parsePastedCellValue("1.234", number, { localeDecimalMark: "," }),
+      ).toEqual({ value: 1234 });
+      expect(
+        parsePastedCellValue("1.234", number, { localeDecimalMark: null }),
+      ).toBeNull();
     });
 
     it("skips what the locale can't settle", () => {

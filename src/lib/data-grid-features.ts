@@ -75,6 +75,7 @@ import {
   getHasCustomCellContent,
   getIsDataColumn,
   getLineCount,
+  getLocaleDecimalMark,
   getPastedDecimalMark,
   getRowDisplayIndex,
   getRowHeightValue,
@@ -2314,6 +2315,13 @@ async function pasteCells(
       clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
     const updates: CellUpdate[] = [];
     const cellErrors: CellError[] = [];
+    let localeDecimalMark: ReturnType<typeof getLocaleDecimalMark> | undefined;
+    const getPasteLocaleDecimalMark = () => {
+      if (localeDecimalMark === undefined) {
+        localeDecimalMark = getLocaleDecimalMark();
+      }
+      return localeDecimalMark;
+    };
     const decimalMarks = new Map<
       number,
       ReturnType<typeof getPastedDecimalMark>
@@ -2359,10 +2367,10 @@ async function pasteCells(
         const parsed = canEdit
           ? parsePastedCellValue(text, column?.columnDef.meta, {
               isGridNumber: !!gridNumberTexts?.has(text),
-              decimalMark:
-                column?.columnDef.meta?.variant === "number"
-                  ? getColumnDecimalMark(pasteColumnIndex)
-                  : null,
+              ...(column?.columnDef.meta?.variant === "number" && {
+                decimalMark: getColumnDecimalMark(pasteColumnIndex),
+                localeDecimalMark: getPasteLocaleDecimalMark(),
+              }),
             })
           : null;
         if (!parsed) {

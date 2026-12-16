@@ -55,13 +55,7 @@ const AMBIGUOUS_NUMBER_REGEX = /^[1-9]\d{0,2}[.,]\d{3}$/;
 
 type DecimalMark = "." | ",";
 
-const CURRENCY_DECIMAL_MARKS = new Map<string, DecimalMark>([
-  ["$", "."],
-  ["£", "."],
-  ["¥", "."],
-  ["₹", "."],
-  ["₩", "."],
-]);
+const COMMA_THOUSANDS_CURRENCIES = new Set(["$", "£", "¥", "₹", "₩"]);
 const MAX_EXACT_DIGITS = 15;
 const MAX_PRECISION_DIGITS = 100;
 
@@ -209,6 +203,7 @@ export function serializeCellValue(
 interface ParsePastedCellValueOptions {
   isGridNumber?: boolean;
   decimalMark?: DecimalMark | null;
+  localeDecimalMark?: DecimalMark | null;
 }
 
 export function parsePastedCellValue(
@@ -217,6 +212,7 @@ export function parsePastedCellValue(
   {
     isGridNumber = false,
     decimalMark = null,
+    localeDecimalMark,
   }: ParsePastedCellValueOptions = {},
 ): { value: unknown } | null {
   if (meta?.parseValue) {
@@ -230,7 +226,10 @@ export function parsePastedCellValue(
       if (!text.trim()) return { value: null };
       const num = isGridNumber
         ? Number(text)
-        : parseNumberText(text, decimalMark);
+        : parseNumberText(text, {
+            pasted: decimalMark,
+            locale: localeDecimalMark,
+          });
       return num === null ? null : { value: num };
     }
     case "boolean": {
@@ -830,16 +829,26 @@ export function getPastedDecimalMark(texts: string[]): DecimalMark | null {
     const mark = digits
       ? getDecimalMarkEvidence(normalizeGroups(digits))
       : null;
-    if (!mark) continue;
+    if (!mark || parseNumberText(text, { pasted: mark }) === null) continue;
     if (found && found !== mark) return null;
     found = mark;
   }
   return found;
 }
 
+export function getLocaleDecimalMark(): DecimalMark | null {
+  const decimal = new Intl.NumberFormat()
+    .formatToParts(1.5)
+    .find((part) => part.type === "decimal")?.value;
+  return decimal === "." || decimal === "," ? decimal : null;
+}
+
 function parseNumberText(
   text: string,
-  pastedDecimalMark: DecimalMark | null,
+  decimalMarks: {
+    pasted?: DecimalMark | null;
+    locale?: DecimalMark | null;
+  },
 ): number | null {
   let rest = text.trim();
   const isParenthesized = rest.startsWith("(") && rest.endsWith(")");
@@ -872,9 +881,14 @@ function parseNumberText(
     getDecimalMark(grouped) ??
     resolveDecimalMark(
       grouped,
-      pastedDecimalMark ??
-        CURRENCY_DECIMAL_MARKS.get(leadingCurrency ?? trailingCurrency ?? "") ??
-        getLocaleDecimalMark(),
+      decimalMarks.pasted ??
+        (COMMA_THOUSANDS_CURRENCIES.has(leadingCurrency ?? "") &&
+        grouped.includes(",")
+          ? "."
+          : null) ??
+        (decimalMarks.locale === undefined
+          ? getLocaleDecimalMark()
+          : decimalMarks.locale),
     );
   if (decimalMark === null) return null;
   const [integer = "", fraction = "", extra] = decimalMark
@@ -911,15 +925,19 @@ function finishNumber(
   return isNegative ? -Math.abs(value) : value;
 }
 
-function normalizeGroups(digits: string) {
-  return digits.replace(/[\s'\u2019]/g, " ");
-}
-
 function getDecimalMark(digits: string): DecimalMark | "" | null {
   if (!digits.includes(".") && !digits.includes(",")) return "";
   const mark = getDecimalMarkEvidence(digits);
   if (!mark) return null;
   return digits.includes(mark) ? mark : "";
+}
+
+function resolveDecimalMark(
+  digits: string,
+  decimalMark: DecimalMark | null,
+): DecimalMark | "" | null {
+  if (!decimalMark) return null;
+  return digits.includes(decimalMark) ? decimalMark : "";
 }
 
 function getDecimalMarkEvidence(digits: string): DecimalMark | null {
@@ -938,19 +956,8 @@ function getDecimalMarkEvidence(digits: string): DecimalMark | null {
   return AMBIGUOUS_NUMBER_REGEX.test(digits) ? null : mark;
 }
 
-function resolveDecimalMark(
-  digits: string,
-  decimalMark: DecimalMark | null,
-): DecimalMark | "" | null {
-  if (!decimalMark) return null;
-  return digits.includes(decimalMark) ? decimalMark : "";
-}
-
-function getLocaleDecimalMark(): DecimalMark | null {
-  const decimal = new Intl.NumberFormat()
-    .formatToParts(1.5)
-    .find((part) => part.type === "decimal")?.value;
-  return decimal === "." || decimal === "," ? decimal : null;
+function normalizeGroups(digits: string) {
+  return digits.replace(/[\s'\u2019]/g, " ");
 }
 
 function matchSelectOption(

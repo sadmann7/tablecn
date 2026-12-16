@@ -29,7 +29,7 @@ Call `table.setCellErrors` from an event handler or a save callback. It accepts 
 
 - Use `initialState.cellErrors` for initial errors, or pass `state: { cellErrors }` and `onCellErrorsChange: setCellErrors` to control them with React state.
 - `table.getCellErrors()` returns the full list. `table.getCellErrorsByRowId()` returns a memoized map keyed by row ID, then column ID.
-- A `number` column reads pasted thousands separators, currency signs, percentages, and accounting negatives like `(12.50)`. A lone `.` or `,` before three digits, as in `1.234` or `$2,000`, means different numbers in different locales. The grid reads it from the other values pasted into the same column first, then from a `$`, `£`, `¥`, `₹`, or `₩` sign, which use `,` for thousands, then from the browser's locale. It skips values that stay ambiguous, aren't finite, or would lose precision. Set `meta.parseValue` on a column that knows its source format.
+- A `number` column reads pasted thousands separators, currency signs, percentages, and accounting negatives like `(12.50)`. A lone `.` or `,` before three digits, as in `1.234` or `$2,000`, means different numbers in different locales. The grid reads it from the other values pasted into the same column first, then from a leading `$`, `£`, `¥`, `₹`, or `₩` sign, where a comma marks thousands, then from the browser's locale. It skips values that stay ambiguous, aren't finite, or would lose precision. Set `meta.parseValue` on a column that knows its source format.
 - `cell.getError()` returns the first error for that cell or `null`. The grid marks the cell with `aria-invalid` and links its message through `aria-describedby`. Hover over the cell to read the message outside edit mode.
 
 ### Customize the data grid context menu
