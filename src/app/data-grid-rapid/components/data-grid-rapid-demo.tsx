@@ -346,8 +346,8 @@ function DataGridRapidContent({
             onValueChange={setTickShare}
           />
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <MarketBreadthPills {...breadth} />
             <output
               aria-label="Frame stats"
@@ -363,10 +363,12 @@ function DataGridRapidContent({
           </div>
           <Separator
             orientation="vertical"
-            className="mx-2 data-vertical:h-5 data-vertical:self-center"
+            className="mx-2 data-vertical:h-5 data-vertical:self-center max-sm:hidden"
           />
-          <DataGridSortMenu table={table} align="end" />
-          <DataGridViewMenu table={table} align="end" />
+          <div className="flex items-center gap-2">
+            <DataGridSortMenu table={table} align="end" />
+            <DataGridViewMenu table={table} align="end" />
+          </div>
         </div>
       </div>
       <DataGrid
@@ -719,7 +721,7 @@ interface StatProps {
 
 function Stat({ label, value, unit }: StatProps) {
   return (
-    <span>
+    <span className="whitespace-nowrap">
       {label ? `${label} ` : null}
       <span className="font-medium text-foreground">{value}</span> {unit}
     </span>
