@@ -777,10 +777,6 @@
           "type": "registry:lib"
         },
         {
-          "path": "src/lib/format.ts",
-          "type": "registry:lib"
-        },
-        {
           "path": "src/lib/data-grid-types.ts",
           "type": "registry:lib"
         },

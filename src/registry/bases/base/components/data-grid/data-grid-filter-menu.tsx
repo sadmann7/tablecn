@@ -23,7 +23,6 @@ import {
   getOperatorsForVariant,
 } from "@/lib/data-grid-filters";
 import { getCalendarLocale } from "@/lib/data-grid-utils";
-import { useCellFormat } from "@/registry/bases/base/components/data-grid/data-grid-cell";
 import { Badge } from "@/registry/bases/base/ui/badge";
 import { Button } from "@/registry/bases/base/ui/button";
 import { Calendar } from "@/registry/bases/base/ui/calendar";
@@ -657,7 +656,6 @@ function DataGridFilterInput<TData extends RowData>({
   const [showValueSelector, setShowValueSelector] = React.useState(false);
   const [localValue, setLocalValue] = React.useState(value);
   const [localEndValue, setLocalEndValue] = React.useState(endValue);
-  const cellFormat = useCellFormat(column.table);
 
   const debouncedOnChange = useDebouncedCallback(
     (newValue: string | number | string[] | undefined) => {
@@ -737,7 +735,7 @@ function DataGridFilterInput<TData extends RowData>({
   }
 
   if (variant === "date") {
-    const calendarLocale = getCalendarLocale(cellFormat.locale);
+    const calendarLocale = getCalendarLocale(column.table.options.locale);
     const inputListboxId = `${inputId}-listbox`;
 
     if (isBetween) {
