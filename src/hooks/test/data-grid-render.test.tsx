@@ -20,6 +20,7 @@ import {
   useDataGrid,
   type UseDataGridProps,
 } from "@/registry/bases/radix/hooks/use-data-grid";
+import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
 
 vi.mock("sonner", () => ({
   toast: {
@@ -273,6 +274,59 @@ describe("DataGrid rendering", () => {
     );
     expect(getCellWrapper(container, "1", "summary")?.textContent).toBe(
       "Trick: Ollie",
+    );
+  });
+
+  it("re-formats mounted number and date cells when the locale changes", () => {
+    interface Payment {
+      id: string;
+      amount: number;
+      paidOn: string;
+    }
+    const columns: ColumnDef<DataGridFeatures, Payment>[] = [
+      {
+        id: "amount",
+        accessorKey: "amount",
+        header: "Amount",
+        meta: { label: "Amount", variant: "number" },
+      },
+      {
+        id: "paidOn",
+        accessorKey: "paidOn",
+        header: "Paid on",
+        meta: { label: "Paid on", variant: "date" },
+      },
+    ];
+    const data: Payment[] = [{ id: "1", amount: 1234.5, paidOn: "2024-01-15" }];
+    function Harness({ locale }: { locale: string }) {
+      const dataGrid = useDataGrid({
+        data,
+        columns,
+        getRowId: (row) => row.id,
+        locale,
+      });
+      return (
+        <TooltipProvider>
+          <DataGrid {...dataGrid} />
+        </TooltipProvider>
+      );
+    }
+
+    const { container, rerender } = render(<Harness locale="en-US" />);
+    expect(getCellWrapper(container, "1", "amount")?.textContent).toBe(
+      "1,234.5",
+    );
+    expect(getCellWrapper(container, "1", "paidOn")?.textContent).toBe(
+      "1/15/2024",
+    );
+
+    rerender(<Harness locale="de-DE" />);
+
+    expect(getCellWrapper(container, "1", "amount")?.textContent).toBe(
+      "1.234,5",
+    );
+    expect(getCellWrapper(container, "1", "paidOn")?.textContent).toBe(
+      "15.1.2024",
     );
   });
 

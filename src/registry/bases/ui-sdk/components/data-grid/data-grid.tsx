@@ -500,6 +500,7 @@ function DataGridViewport<TData extends RowData>({
     table.options.enableRowSelection !== false &&
     leafColumns.some((column) => column.id === "select");
 
+  const locale = String(table.options.locale ?? "");
   const rowContext = React.useMemo(
     () => ({
       stretchColumns,
@@ -509,6 +510,7 @@ function DataGridViewport<TData extends RowData>({
       headerRowCount,
       isRowSelectionEnabled,
       rowSize,
+      locale,
     }),
     [
       stretchColumns,
@@ -518,6 +520,7 @@ function DataGridViewport<TData extends RowData>({
       headerRowCount,
       isRowSelectionEnabled,
       rowSize,
+      locale,
     ],
   );
 

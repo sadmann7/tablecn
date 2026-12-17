@@ -64,6 +64,7 @@ import {
 } from "@/lib/data-grid-utils";
 import {
   DataGridCell,
+  useCellFormat,
   useCellValue,
 } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell";
 import { Badge } from "@/registry/bases/ui-sdk/ui/badge";
@@ -264,6 +265,7 @@ export function NumberCell<TData extends RowData>(
   const max = numberMeta?.max;
   const step = numberMeta?.step;
   const format = numberMeta?.format;
+  const { locale } = useCellFormat(cell.table);
   const displayNumber = getNumberCellValue(value);
   const inputMode =
     min !== undefined && min >= 0
@@ -392,7 +394,7 @@ export function NumberCell<TData extends RowData>(
         >
           {displayNumber === null
             ? ""
-            : formatNumberForDisplay(displayNumber, format)}
+            : formatNumberForDisplay(displayNumber, format, locale)}
         </span>
       )}
     </DataGridCell>
@@ -985,7 +987,9 @@ export function DateCell<TData extends RowData>(
   props: DataGridCellProps<TData>,
 ) {
   const { cell, isEditing, readOnly } = props;
-  const value = getDateCellValue(useCellValue(cell));
+  const cellValue = useCellValue(cell);
+  const value = getDateCellValue(cellValue);
+  const cellFormat = useCellFormat(cell.table);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const date = parseLocalDate(value);
   const isInvalidDate = value !== "" && !date;
@@ -1029,7 +1033,7 @@ export function DateCell<TData extends RowData>(
         data-invalid={isInvalidDate ? "" : undefined}
         className="data-invalid:text-destructive"
       >
-        {formatDateForDisplay(value)}
+        {formatDateForDisplay(cellValue, cellFormat)}
       </span>
     </DataGridCell>
   );

@@ -123,24 +123,32 @@ export function getNumberCellValue(value: unknown): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-let defaultNumberFormat: Intl.NumberFormat | null = null;
-const numberFormatCache = new WeakMap<
-  Intl.NumberFormatOptions,
-  Intl.NumberFormat
+export interface CellFormat {
+  locale?: Intl.LocalesArgument;
+  timeZone?: string;
+}
+
+const DEFAULT_NUMBER_FORMAT_OPTIONS: Intl.NumberFormatOptions = {};
+const numberFormatCache = new Map<
+  string,
+  WeakMap<Intl.NumberFormatOptions, Intl.NumberFormat>
 >();
 
 export function formatNumberForDisplay(
   value: number,
-  options?: Intl.NumberFormatOptions,
+  options: Intl.NumberFormatOptions = DEFAULT_NUMBER_FORMAT_OPTIONS,
+  locale?: Intl.LocalesArgument,
 ): string {
-  if (!options) {
-    defaultNumberFormat ??= new Intl.NumberFormat();
-    return defaultNumberFormat.format(value);
+  const localeKey = String(locale ?? "");
+  let formatters = numberFormatCache.get(localeKey);
+  if (!formatters) {
+    formatters = new WeakMap();
+    numberFormatCache.set(localeKey, formatters);
   }
-  let formatter = numberFormatCache.get(options);
+  let formatter = formatters.get(options);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(undefined, options);
-    numberFormatCache.set(options, formatter);
+    formatter = new Intl.NumberFormat(locale, options);
+    formatters.set(options, formatter);
   }
   return formatter.format(value);
 }
@@ -1337,10 +1345,20 @@ export function formatDateToString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function formatDateForDisplay(dateStr: unknown): string {
-  const date = parseLocalDate(dateStr);
-  if (!date) return typeof dateStr === "string" ? dateStr : "";
-  return date.toLocaleDateString();
+export function formatDateForDisplay(
+  value: unknown,
+  { locale, timeZone }: CellFormat = {},
+): string {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return "";
+    return getDateFormat(locale, timeZone).format(value);
+  }
+  const date = parseLocalDate(value);
+  if (!date) return typeof value === "string" ? value : "";
+  // A date string names a calendar day, so it is formatted in UTC to stay on that day in any timezone.
+  const day = new Date(0);
+  day.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  return getDateFormat(locale, "UTC").format(day);
 }
 
 export function formatFileSize(bytes: number): string {
@@ -1391,6 +1409,21 @@ export function execInsertText(text: string) {
     typeof document.execCommand === "function" &&
     document.execCommand("insertText", false, text)
   );
+}
+
+const dateFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+function getDateFormat(
+  locale: Intl.LocalesArgument,
+  timeZone: string | undefined,
+) {
+  const key = `${String(locale ?? "")}|${timeZone ?? ""}`;
+  let formatter = dateFormatCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { timeZone });
+    dateFormatCache.set(key, formatter);
+  }
+  return formatter;
 }
 
 function escapeAttributeValue(value: string) {
