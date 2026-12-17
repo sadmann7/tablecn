@@ -363,7 +363,7 @@ function DataGridRapidContent({
           </div>
           <Separator
             orientation="vertical"
-            className="mx-2 data-vertical:h-5 data-vertical:self-center max-sm:hidden"
+            className="mx-2 max-sm:hidden data-vertical:h-5 data-vertical:self-center"
           />
           <div className="flex items-center gap-2">
             <DataGridSortMenu table={table} align="end" />
