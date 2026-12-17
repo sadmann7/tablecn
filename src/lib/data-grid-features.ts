@@ -75,6 +75,8 @@ import {
   getHasCustomCellContent,
   getIsDataColumn,
   getLineCount,
+  getLocaleDecimalMark,
+  getPastedDecimalMark,
   getRowDisplayIndex,
   getRowHeightValue,
   getTabTargetCell,
@@ -1248,6 +1250,26 @@ function reportDataChange(
     reason: store.reason ?? "update-cells",
     ...details,
   });
+  clearPasteCellErrors(
+    table,
+    new Set(
+      details.changes.map((change) =>
+        getCellKey(change.rowId, change.columnId),
+      ),
+    ),
+  );
+}
+
+const pasteCellErrors = new WeakSet<CellError>();
+
+function clearPasteCellErrors(table: DataGridInstance, cellKeys: Set<string>) {
+  const getIsCleared = (error: CellError) =>
+    pasteCellErrors.has(error) &&
+    cellKeys.has(getCellKey(error.rowId, error.columnId));
+  if (cellKeys.size === 0 || !table.getCellErrors().some(getIsCleared)) return;
+  table.setCellErrors((errors) =>
+    errors.filter((error) => !getIsCleared(error)),
+  );
 }
 
 function pushHistory(
@@ -1985,6 +2007,8 @@ const dataGridClipboardFeature: TableFeature = {
   },
 };
 
+let gridClipboard: { text: string; numberTexts: Set<string> } | null = null;
+
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
   if (isCut && !(table.getCanCut() && table.getCanEditSelectedCells())) return;
@@ -2019,6 +2043,10 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
 
   try {
     await navigator.clipboard.writeText(serialized.text);
+    gridClipboard = {
+      text: serialized.text,
+      numberTexts: getSelectedNumberTexts(table),
+    };
     if (isCut) table.setCutCellGrid(cutCellGrid);
     else if (table.atoms.cutCellGrid.get().length > 0)
       table.resetCutCellGrid(true);
@@ -2035,6 +2063,19 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
           : `Failed to ${isCut ? "cut" : "copy"} to clipboard`,
     });
   }
+}
+
+function getSelectedNumberTexts(table: DataGridInstance) {
+  const texts = new Set<string>();
+  for (const { rowId, columnId } of getSelectedCells(table)) {
+    const meta = table.getColumn(columnId)?.columnDef.meta;
+    if (meta?.variant !== "number" || meta.formatValue) continue;
+    const value = table.getRow(rowId, true)?.getValue(columnId);
+    if (typeof value === "number" && Number.isFinite(value)) {
+      texts.add(String(value));
+    }
+  }
+  return texts;
 }
 
 function serializeSelectedCells(
@@ -2271,7 +2312,32 @@ async function pasteCells(
 
     const rows = table.getRowModel().rows;
     const cutCellGrid = table.atoms.cutCellGrid.get();
+    const gridNumberTexts =
+      clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
     const updates: CellUpdate[] = [];
+    const cellErrors: CellError[] = [];
+    let localeDecimalMark: ReturnType<typeof getLocaleDecimalMark> | undefined;
+    const getPasteLocaleDecimalMark = () => {
+      if (localeDecimalMark === undefined) {
+        localeDecimalMark = getLocaleDecimalMark();
+      }
+      return localeDecimalMark;
+    };
+    const decimalMarks = new Map<
+      number,
+      ReturnType<typeof getPastedDecimalMark>
+    >();
+    const getColumnDecimalMark = (pasteColumnIndex: number) => {
+      if (!decimalMarks.has(pasteColumnIndex)) {
+        decimalMarks.set(
+          pasteColumnIndex,
+          getPastedDecimalMark(
+            target.values.map((row) => row[pasteColumnIndex] ?? ""),
+          ),
+        );
+      }
+      return decimalMarks.get(pasteColumnIndex) ?? null;
+    };
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
@@ -2298,11 +2364,25 @@ async function pasteCells(
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
-        const parsed = column?.getCanEdit()
-          ? parsePastedCellValue(text, column.columnDef.meta)
+        const canEdit = !!column?.getCanEdit();
+        const parsed = canEdit
+          ? parsePastedCellValue(text, column?.columnDef.meta, {
+              isGridNumber: !!gridNumberTexts?.has(text),
+              ...(column?.columnDef.meta?.variant === "number" && {
+                decimalMark: getColumnDecimalMark(pasteColumnIndex),
+                localeDecimalMark: getPasteLocaleDecimalMark(),
+              }),
+            })
           : null;
         if (!parsed) {
           skippedCount++;
+          if (canEdit) {
+            cellErrors.push({
+              rowId,
+              columnId,
+              message: getPasteErrorMessage(text),
+            });
+          }
           continue;
         }
 
@@ -2370,6 +2450,8 @@ async function pasteCells(
       });
     }
 
+    flagPasteCellErrors(table, cellErrors, writtenCellKeys);
+
     if (pasteDialog.open) table.resetPasteDialog(true);
   } catch (error) {
     notify?.({
@@ -2379,6 +2461,26 @@ async function pasteCells(
           ? error.message
           : "Failed to paste. Please try again.",
     });
+  }
+}
+
+function getPasteErrorMessage(text: string) {
+  const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  return `Couldn't read “${shown}”.`;
+}
+
+function flagPasteCellErrors(
+  table: DataGridInstance,
+  cellErrors: CellError[],
+  writtenCellKeys: Set<string>,
+) {
+  const flaggedKeys = new Set(
+    cellErrors.map((error) => getCellKey(error.rowId, error.columnId)),
+  );
+  for (const error of cellErrors) pasteCellErrors.add(error);
+  clearPasteCellErrors(table, new Set([...flaggedKeys, ...writtenCellKeys]));
+  if (cellErrors.length > 0) {
+    table.setCellErrors((errors) => [...cellErrors, ...errors]);
   }
 }
 
