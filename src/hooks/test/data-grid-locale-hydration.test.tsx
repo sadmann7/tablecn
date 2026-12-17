@@ -156,6 +156,7 @@ function emulateBrowser(locale: string, timeZone: string) {
   process.env.TZ = timeZone;
   vi.stubGlobal("Intl", {
     ...Intl,
+    Locale: Intl.Locale,
     NumberFormat: function NumberFormat(
       locales?: Intl.LocalesArgument,
       options?: Intl.NumberFormatOptions,

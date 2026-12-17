@@ -24,6 +24,7 @@ import {
   getFilterValueForOperator,
   getOperatorsForVariant,
 } from "@/lib/data-grid-filters";
+import { getCalendarLocale } from "@/lib/data-grid-utils";
 import { formatDate } from "@/lib/format";
 import { Badge } from "@/registry/bases/ui-sdk/ui/badge";
 import { Button } from "@/registry/bases/ui-sdk/ui/button";
@@ -734,6 +735,7 @@ function DataGridFilterInput<TData extends RowData>({
   }
 
   if (variant === "date") {
+    const calendarLocale = getCalendarLocale(column.table.options.locale);
     const inputListboxId = `${inputId}-listbox`;
 
     if (isBetween) {
@@ -793,6 +795,7 @@ function DataGridFilterInput<TData extends RowData>({
             <Calendar
               captionLayout="dropdown"
               monthFormat="short"
+              locale={calendarLocale.lang}
               mode="range"
               value={getCalendarRange(startDate, endDate)}
               onValueChange={(range) => {
@@ -854,6 +857,7 @@ function DataGridFilterInput<TData extends RowData>({
           <Calendar
             captionLayout="dropdown"
             monthFormat="short"
+            locale={calendarLocale.lang}
             mode="single"
             value={toISODate(dateValue) ?? null}
             onValueChange={(date) => {

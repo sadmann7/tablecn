@@ -20,6 +20,7 @@ import {
   getFilterValueForOperator,
   getOperatorsForVariant,
 } from "@/lib/data-grid-filters";
+import { getCalendarLocale } from "@/lib/data-grid-utils";
 import { formatDate } from "@/lib/format";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { Button } from "@/registry/bases/radix/ui/button";
@@ -712,6 +713,7 @@ function DataGridFilterInput<TData extends RowData>({
   }
 
   if (variant === "date") {
+    const calendarLocale = getCalendarLocale(column.table.options.locale);
     const inputListboxId = `${inputId}-listbox`;
 
     if (isBetween) {
@@ -768,6 +770,9 @@ function DataGridFilterInput<TData extends RowData>({
             <Calendar
               autoFocus
               captionLayout="dropdown"
+              lang={calendarLocale.lang}
+              weekStartsOn={calendarLocale.weekStartsOn}
+              formatters={calendarLocale.formatters}
               mode="range"
               selected={
                 startDate && endDate
@@ -833,6 +838,9 @@ function DataGridFilterInput<TData extends RowData>({
           <Calendar
             autoFocus
             captionLayout="dropdown"
+            lang={calendarLocale.lang}
+            weekStartsOn={calendarLocale.weekStartsOn}
+            formatters={calendarLocale.formatters}
             mode="single"
             selected={dateValue}
             onSelect={(date) => {

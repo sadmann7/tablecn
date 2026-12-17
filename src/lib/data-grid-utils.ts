@@ -1411,6 +1411,75 @@ export function execInsertText(text: string) {
   );
 }
 
+type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+interface CalendarLocale {
+  lang: string;
+  weekStartsOn: WeekDay | undefined;
+  formatters: {
+    formatCaption: (month: Date) => string;
+    formatDay: (date: Date) => string;
+    formatMonthDropdown: (month: Date) => string;
+    formatWeekdayName: (weekday: Date) => string;
+    formatYearDropdown: (year: Date) => string;
+  };
+}
+
+const calendarLocaleCache = new Map<string, CalendarLocale>();
+
+export function getCalendarLocale(locale?: Intl.LocalesArgument) {
+  const key = String(locale ?? "");
+  let calendarLocale = calendarLocaleCache.get(key);
+  if (!calendarLocale) {
+    calendarLocale = createCalendarLocale(locale);
+    calendarLocaleCache.set(key, calendarLocale);
+  }
+  return calendarLocale;
+}
+
+function createCalendarLocale(locale: Intl.LocalesArgument): CalendarLocale {
+  const lang = new Intl.DateTimeFormat(locale).resolvedOptions().locale;
+  const digits = new Intl.NumberFormat(lang, { useGrouping: false });
+  const month = new Intl.DateTimeFormat(lang, { month: "short" });
+  const caption = new Intl.DateTimeFormat(lang, {
+    month: "long",
+    year: "numeric",
+  });
+  const weekdays = getWeekdayNames(lang);
+
+  return {
+    lang,
+    weekStartsOn: getWeekStart(lang),
+    formatters: {
+      formatCaption: (date) => caption.format(date),
+      formatDay: (date) => digits.format(date.getDate()),
+      formatMonthDropdown: (date) => month.format(date),
+      formatWeekdayName: (date) => weekdays[date.getDay()] ?? "",
+      formatYearDropdown: (date) => digits.format(date.getFullYear()),
+    },
+  };
+}
+
+function getWeekdayNames(lang: string) {
+  const weekday = new Intl.DateTimeFormat(lang, { weekday: "short" });
+  // 2023-01-01 is a Sunday, so index 0 is Sunday like Date.getDay().
+  const names = Array.from({ length: 7 }, (_, day) =>
+    weekday.format(new Date(2023, 0, 1 + day)),
+  );
+  const twoLetter = names.map((name) => Array.from(name).slice(0, 2).join(""));
+  return new Set(twoLetter).size === names.length ? twoLetter : names;
+}
+
+function getWeekStart(lang: string): WeekDay | undefined {
+  const intlLocale = new Intl.Locale(lang) as Intl.Locale & {
+    getWeekInfo?: () => { firstDay: number };
+    weekInfo?: { firstDay: number };
+  };
+  const firstDay = (intlLocale.getWeekInfo?.() ?? intlLocale.weekInfo)
+    ?.firstDay;
+  return firstDay ? ((firstDay % 7) as WeekDay) : undefined;
+}
+
 const dateFormatCache = new Map<string, Intl.DateTimeFormat>();
 
 function getDateFormat(

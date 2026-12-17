@@ -41,6 +41,7 @@ import {
   formatFileSize,
   formatNumberForDisplay,
   getBooleanCellValue,
+  getCalendarLocale,
   getCellEditorPlacement,
   getCellFocusTarget,
   getCellKey,
@@ -990,6 +991,7 @@ export function DateCell<TData extends RowData>(
   const cellValue = useCellValue(cell);
   const value = getDateCellValue(cellValue);
   const cellFormat = useCellFormat(cell.table);
+  const calendarLocale = getCalendarLocale(cellFormat.locale);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const date = parseLocalDate(value);
   const isInvalidDate = value !== "" && !date;
@@ -1021,6 +1023,7 @@ export function DateCell<TData extends RowData>(
         <Calendar
           captionLayout="dropdown"
           monthFormat="short"
+          locale={calendarLocale.lang}
           mode="single"
           value={selectedDate}
           deselectable

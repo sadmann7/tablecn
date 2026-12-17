@@ -201,7 +201,12 @@ const sponsorColumns: ColumnDef<DataGridFeatures, Skater>[] = [
 type GridOptions = Partial<
   Pick<
     UseDataGridProps<Skater>,
-    "uploadFiles" | "deleteFiles" | "getRowId" | "onDataChange" | "enableSearch"
+    | "uploadFiles"
+    | "deleteFiles"
+    | "getRowId"
+    | "onDataChange"
+    | "enableSearch"
+    | "locale"
   >
 > & {
   data?: Skater[];
@@ -893,6 +898,24 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
           .closest("[role=gridcell]")
           ?.getAttribute("aria-selected"),
       ).toBe("true");
+    });
+
+    it("names the weekdays and months in the grid's locale", () => {
+      const { getCell, focus } = renderDataGrid({ locale: "de-DE" });
+
+      focus("1", "joined");
+      press(getCell("1", "joined"), "Enter");
+
+      const weekdays = Array.from(
+        document.querySelectorAll("th"),
+        (header) => header.textContent,
+      );
+      const month = screen.getByRole("combobox", { name: /month/i });
+
+      expect(weekdays).toEqual(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+      expect(
+        Array.from(month.querySelectorAll("option"), (option) => option.text),
+      ).toContain("Mär");
     });
 
     it.runIf(base.name === "ui-sdk")(
