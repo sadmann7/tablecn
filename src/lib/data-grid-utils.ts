@@ -1423,6 +1423,7 @@ interface CalendarLocale {
     formatWeekdayName: (weekday: Date) => string;
     formatYearDropdown: (year: Date) => string;
   };
+  formatDate: (date: Date) => string;
 }
 
 const calendarLocaleCache = new Map<string, CalendarLocale>();
@@ -1450,6 +1451,12 @@ function createCalendarLocale(locale: Intl.LocalesArgument): CalendarLocale {
     month: "long",
     year: "numeric",
   });
+  const fullDate = new Intl.DateTimeFormat(lang, {
+    calendar: "gregory",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
   const weekdays = getWeekdayNames(lang);
 
   return {
@@ -1462,15 +1469,15 @@ function createCalendarLocale(locale: Intl.LocalesArgument): CalendarLocale {
       formatWeekdayName: (date) => weekdays[date.getDay()] ?? "",
       formatYearDropdown: (date) => digits.format(date.getFullYear()),
     },
+    formatDate: (date) =>
+      Number.isNaN(date.getTime()) ? "" : fullDate.format(date),
   };
 }
 
 function getWeekdayNames(lang: string) {
-  const weekday = new Intl.DateTimeFormat(lang, { weekday: "short" });
-  // 2023-01-01 is a Sunday, so index 0 is Sunday like Date.getDay().
-  const names = Array.from({ length: 7 }, (_, day) =>
-    weekday.format(new Date(2023, 0, 1 + day)),
-  );
+  const narrow = formatWeek(lang, "narrow");
+  if (isUnique(narrow)) return narrow;
+  const names = formatWeek(lang, "short");
   const graphemes =
     typeof Intl.Segmenter === "function"
       ? new Intl.Segmenter(lang, { granularity: "grapheme" })
@@ -1483,7 +1490,19 @@ function getWeekdayNames(lang: string) {
       .slice(0, 2)
       .join(""),
   );
-  return new Set(twoLetter).size === names.length ? twoLetter : names;
+  return isUnique(twoLetter) ? twoLetter : names;
+}
+
+function formatWeek(lang: string, weekday: "narrow" | "short") {
+  const format = new Intl.DateTimeFormat(lang, { weekday });
+  // 2023-01-01 is a Sunday, so index 0 is Sunday like Date.getDay().
+  return Array.from({ length: 7 }, (_, day) =>
+    format.format(new Date(2023, 0, 1 + day)),
+  );
+}
+
+function isUnique(names: string[]) {
+  return new Set(names).size === names.length;
 }
 
 function getWeekStart(lang: string): WeekDay | undefined {
