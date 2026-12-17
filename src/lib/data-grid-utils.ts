@@ -1471,9 +1471,15 @@ function getWeekdayNames(lang: string) {
   const names = Array.from({ length: 7 }, (_, day) =>
     weekday.format(new Date(2023, 0, 1 + day)),
   );
-  const graphemes = new Intl.Segmenter(lang, { granularity: "grapheme" });
+  const graphemes =
+    typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter(lang, { granularity: "grapheme" })
+      : undefined;
   const twoLetter = names.map((name) =>
-    Array.from(graphemes.segment(name), ({ segment }) => segment)
+    (graphemes
+      ? Array.from(graphemes.segment(name), ({ segment }) => segment)
+      : Array.from(name)
+    )
       .slice(0, 2)
       .join(""),
   );
