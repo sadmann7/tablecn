@@ -433,7 +433,11 @@ function DataGridDemoContent({
       if (!emails.size) return;
 
       table.setCellErrors((previous) => {
-        const errors = previous.filter((error) => !emails.has(error.rowId));
+        const errors = previous.filter(
+          (error) =>
+            !emails.has(error.rowId) ||
+            (error.columnId !== "email" && emails.get(error.rowId) !== null),
+        );
         for (const [rowId, email] of emails) {
           if (
             typeof email === "string" &&

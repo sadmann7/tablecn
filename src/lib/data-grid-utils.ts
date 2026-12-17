@@ -47,6 +47,17 @@ import type {
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
 const UNSAFE_PROTOCOL_REGEX = /^(javascript|data|vbscript|file):/i;
+const NUMBER_TEXT_REGEX =
+  /^([-+\u2212])?\s*(\p{Sc})?\s*([-+\u2212])?\s*([\d.,'\u2019\s]*\d)\s*(%)?\s*(\p{Sc})?$/u;
+const EXPONENT_TEXT_REGEX = /^([-+\u2212])?(\d*)\.?(\d*)e[-+]?\d+$/i;
+const GROUPED_INTEGER_REGEX = /^(?:\d+|\d{1,3}([ .,])\d{3}(?:\1\d{3})*)$/;
+const AMBIGUOUS_NUMBER_REGEX = /^[1-9]\d{0,2}[.,]\d{3}$/;
+
+type DecimalMark = "." | ",";
+
+const COMMA_THOUSANDS_CURRENCIES = new Set(["$", "£", "¥", "₹", "₩"]);
+const MAX_EXACT_DIGITS = 15;
+const MAX_PRECISION_DIGITS = 100;
 
 const TRUTHY_BOOLEANS = new Set(["true", "1", "yes", "checked"]);
 const VALID_BOOLEANS = new Set([
@@ -189,9 +200,20 @@ export function serializeCellValue(
   return stringifyUnknown(value);
 }
 
+interface ParsePastedCellValueOptions {
+  isGridNumber?: boolean;
+  decimalMark?: DecimalMark | null;
+  localeDecimalMark?: DecimalMark | null;
+}
+
 export function parsePastedCellValue(
   text: string,
   meta: DataGridColumnMeta | undefined,
+  {
+    isGridNumber = false,
+    decimalMark = null,
+    localeDecimalMark,
+  }: ParsePastedCellValueOptions = {},
 ): { value: unknown } | null {
   if (meta?.parseValue) {
     const value = meta.parseValue(text);
@@ -201,9 +223,14 @@ export function parsePastedCellValue(
 
   switch (meta?.variant) {
     case "number": {
-      if (!text) return { value: null };
-      const num = Number.parseFloat(text);
-      return Number.isNaN(num) ? null : { value: num };
+      if (!text.trim()) return { value: null };
+      const num = isGridNumber
+        ? Number(text)
+        : parseNumberText(text, {
+            pasted: decimalMark,
+            locale: localeDecimalMark,
+          });
+      return num === null ? null : { value: num };
     }
     case "boolean": {
       if (!text) return { value: false };
@@ -789,6 +816,148 @@ export function getTabTargetCell({
       return { rowIndex: nextRowIndex, columnId: nextColumnId };
     }
   }
+}
+
+export function getPastedDecimalMark(texts: string[]): DecimalMark | null {
+  let found: DecimalMark | null = null;
+  for (const text of texts) {
+    const rest = text
+      .trim()
+      .replace(/^\((.*)\)$/, "$1")
+      .trim();
+    const digits = NUMBER_TEXT_REGEX.exec(rest)?.[4];
+    const mark = digits
+      ? getDecimalMarkEvidence(normalizeGroups(digits))
+      : null;
+    if (!mark || parseNumberText(text, { locale: null }) === null) continue;
+    if (found && found !== mark) return null;
+    found = mark;
+  }
+  return found;
+}
+
+export function getLocaleDecimalMark(): DecimalMark | null {
+  const decimal = new Intl.NumberFormat()
+    .formatToParts(1.5)
+    .find((part) => part.type === "decimal")?.value;
+  return decimal === "." || decimal === "," ? decimal : null;
+}
+
+function parseNumberText(
+  text: string,
+  decimalMarks: {
+    pasted?: DecimalMark | null;
+    locale?: DecimalMark | null;
+  },
+): number | null {
+  let rest = text.trim();
+  const isParenthesized = rest.startsWith("(") && rest.endsWith(")");
+  if (isParenthesized) rest = rest.slice(1, -1).trim();
+
+  const exponentMatch = EXPONENT_TEXT_REGEX.exec(rest);
+  if (exponentMatch) {
+    const [, sign, integer = "", fraction = ""] = exponentMatch;
+    if (!integer && !fraction) return null;
+    if (isParenthesized && sign) return null;
+    return finishNumber(
+      Number(rest.replace("\u2212", "-")),
+      integer + fraction,
+      isParenthesized,
+    );
+  }
+
+  const match = NUMBER_TEXT_REGEX.exec(rest);
+  if (!match) return null;
+  const [, leadingSign, leadingCurrency, innerSign, digits = "", percent] =
+    match;
+  const trailingCurrency = match[6];
+  const sign = leadingSign ?? innerSign;
+  if (leadingSign && innerSign) return null;
+  if (leadingCurrency && trailingCurrency) return null;
+  if (isParenthesized && sign) return null;
+
+  const grouped = normalizeGroups(digits);
+  const decimalMark =
+    getDecimalMark(grouped) ??
+    resolveDecimalMark(
+      grouped,
+      decimalMarks.pasted ??
+        (COMMA_THOUSANDS_CURRENCIES.has(leadingCurrency ?? "") &&
+        grouped.includes(",")
+          ? "."
+          : null) ??
+        (decimalMarks.locale === undefined
+          ? getLocaleDecimalMark()
+          : decimalMarks.locale),
+    );
+  if (decimalMark === null) return null;
+  const [integer = "", fraction = "", extra] = decimalMark
+    ? grouped.split(decimalMark)
+    : [grouped];
+  if (extra !== undefined || !/^\d*$/.test(fraction)) return null;
+  if (integer && !GROUPED_INTEGER_REGEX.test(integer)) return null;
+
+  const integerDigits = integer.replace(/\D/g, "");
+  const value = Number(
+    `${integerDigits || "0"}.${fraction || "0"}${percent ? "e-2" : ""}`,
+  );
+  const isNegative = isParenthesized || sign === "-" || sign === "\u2212";
+  return finishNumber(value, integerDigits + fraction, isNegative);
+}
+
+function finishNumber(
+  value: number,
+  digits: string,
+  isNegative: boolean,
+): number | null {
+  if (!Number.isFinite(value)) return null;
+  const significant = digits.replace(/^0+/, "").replace(/0+$/, "");
+  if (significant.length > MAX_PRECISION_DIGITS) return null;
+  if (significant.length > MAX_EXACT_DIGITS) {
+    const [mantissa = ""] = value.toPrecision(significant.length).split("e");
+    const exact = mantissa
+      .replace(/\D/g, "")
+      .replace(/^0+/, "")
+      .replace(/0+$/, "");
+    if (exact !== significant) return null;
+  }
+  if (value === 0) return significant ? null : 0;
+  return isNegative ? -Math.abs(value) : value;
+}
+
+function getDecimalMark(digits: string): DecimalMark | "" | null {
+  if (!digits.includes(".") && !digits.includes(",")) return "";
+  const mark = getDecimalMarkEvidence(digits);
+  if (!mark) return null;
+  return digits.includes(mark) ? mark : "";
+}
+
+function resolveDecimalMark(
+  digits: string,
+  decimalMark: DecimalMark | null,
+): DecimalMark | "" | null {
+  if (!decimalMark) return null;
+  return digits.includes(decimalMark) ? decimalMark : "";
+}
+
+function getDecimalMarkEvidence(digits: string): DecimalMark | null {
+  const lastDot = digits.lastIndexOf(".");
+  const lastComma = digits.lastIndexOf(",");
+  if (lastDot === -1 && lastComma === -1) return null;
+  if (lastDot !== -1 && lastComma !== -1) {
+    return lastDot > lastComma ? "." : ",";
+  }
+  const mark = lastDot === -1 ? "," : ".";
+  if (digits.indexOf(mark) !== digits.lastIndexOf(mark)) {
+    return mark === "." ? "," : ".";
+  }
+  // A lone mark before three digits is a decimal point in some locales and a
+  // thousands separator in others.
+  return AMBIGUOUS_NUMBER_REGEX.test(digits) ? null : mark;
+}
+
+function normalizeGroups(digits: string) {
+  return digits.replace(/[\s'\u2019]/g, " ");
 }
 
 function matchSelectOption(
