@@ -218,6 +218,7 @@ interface TableState_DataGridNavigation {
 
 interface TableOptions_DataGridNavigation {
   dir?: Direction;
+  /** Locale for number and date cells, which apps that render the grid on the server should set so the text doesn't switch to the browser's locale after load. */
   locale?: Intl.LocalesArgument;
   onCellScroll?: (cell: CellPosition) => void;
   onCellFocus?: (cell: CellPosition) => void;

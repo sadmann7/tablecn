@@ -32,6 +32,22 @@ Call `table.setCellErrors` from an event handler or a save callback. It accepts 
 - A `number` column reads pasted thousands separators, currency signs, percentages, and accounting negatives like `(12.50)`. A lone `.` or `,` before three digits, as in `1.234` or `$2,000`, means different numbers in different locales. The grid reads it from the other values pasted into the same column first, then from a leading `$`, `£`, `¥`, `₹`, or `₩` sign, where a comma marks thousands, then from the browser's locale. It skips values that stay ambiguous, aren't finite, or would lose precision. Set `meta.parseValue` on a column that knows its source format.
 - `cell.getError()` returns the first error for that cell or `null`. The grid marks the cell with `aria-invalid` and links its message through `aria-describedby`. Hover over the cell to read the message outside edit mode.
 
+### Format data grid cells on the server
+
+Number and date cells use the `locale` option of `useDataGrid`, or the browser's locale when it isn't set. An app that renders the grid on the server should set `locale`, for example from the request's `Accept-Language` header or the user's settings, so the text doesn't switch to the browser's locale after load.
+
+```tsx
+const { table, ...gridProps } = useDataGrid({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  locale: "de-DE",
+})
+```
+
+- Without `locale`, the server and the first render in the browser use `en-US`, then cells switch to the browser's locale.
+- Date strings like `2024-01-15` show the same day in every timezone. `Date` values show the browser's local day.
+
 ### Customize the data grid context menu
 
 Pass `contextMenuItems` to add your own items. It gets the IDs of the rows in the selection, in grid order. Return any of `label`, `start`, and `end`, or `undefined` to leave the menu as it is.
