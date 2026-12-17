@@ -1440,8 +1440,13 @@ export function getCalendarLocale(locale?: Intl.LocalesArgument) {
 function createCalendarLocale(locale: Intl.LocalesArgument): CalendarLocale {
   const lang = new Intl.DateTimeFormat(locale).resolvedOptions().locale;
   const digits = new Intl.NumberFormat(lang, { useGrouping: false });
-  const month = new Intl.DateTimeFormat(lang, { month: "short" });
+  // The picker's grid is always Gregorian, even where the locale's default calendar isn't.
+  const month = new Intl.DateTimeFormat(lang, {
+    calendar: "gregory",
+    month: "short",
+  });
   const caption = new Intl.DateTimeFormat(lang, {
+    calendar: "gregory",
     month: "long",
     year: "numeric",
   });
@@ -1466,7 +1471,12 @@ function getWeekdayNames(lang: string) {
   const names = Array.from({ length: 7 }, (_, day) =>
     weekday.format(new Date(2023, 0, 1 + day)),
   );
-  const twoLetter = names.map((name) => Array.from(name).slice(0, 2).join(""));
+  const graphemes = new Intl.Segmenter(lang, { granularity: "grapheme" });
+  const twoLetter = names.map((name) =>
+    Array.from(graphemes.segment(name), ({ segment }) => segment)
+      .slice(0, 2)
+      .join(""),
+  );
   return new Set(twoLetter).size === names.length ? twoLetter : names;
 }
 

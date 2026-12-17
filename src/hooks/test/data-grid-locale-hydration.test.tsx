@@ -154,25 +154,26 @@ const OriginalDateTimeFormat = Intl.DateTimeFormat;
 
 function emulateBrowser(locale: string, timeZone: string) {
   process.env.TZ = timeZone;
-  vi.stubGlobal("Intl", {
-    ...Intl,
-    Locale: Intl.Locale,
-    NumberFormat: function NumberFormat(
-      locales?: Intl.LocalesArgument,
-      options?: Intl.NumberFormatOptions,
-    ) {
-      return new OriginalNumberFormat(locales ?? locale, options);
-    },
-    DateTimeFormat: function DateTimeFormat(
-      locales?: Intl.LocalesArgument,
-      options?: Intl.DateTimeFormatOptions,
-    ) {
-      return new OriginalDateTimeFormat(locales ?? locale, {
-        timeZone,
-        ...options,
-      });
-    },
-  });
+  vi.stubGlobal(
+    "Intl",
+    Object.assign(Object.create(Intl), {
+      NumberFormat: function NumberFormat(
+        locales?: Intl.LocalesArgument,
+        options?: Intl.NumberFormatOptions,
+      ) {
+        return new OriginalNumberFormat(locales ?? locale, options);
+      },
+      DateTimeFormat: function DateTimeFormat(
+        locales?: Intl.LocalesArgument,
+        options?: Intl.DateTimeFormatOptions,
+      ) {
+        return new OriginalDateTimeFormat(locales ?? locale, {
+          timeZone,
+          ...options,
+        });
+      },
+    }),
+  );
   const toLocaleDateString = Date.prototype.toLocaleDateString;
   vi.spyOn(Date.prototype, "toLocaleDateString").mockImplementation(function (
     this: Date,

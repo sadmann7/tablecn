@@ -1016,7 +1016,6 @@ export function DateCell<TData extends RowData>(
         <div ref={calendarRef} className="contents">
           <Calendar
             captionLayout="dropdown"
-            lang={calendarLocale.lang}
             weekStartsOn={calendarLocale.weekStartsOn}
             formatters={calendarLocale.formatters}
             mode="single"

@@ -795,7 +795,6 @@ function DataGridFilterInput<TData extends RowData>({
             <Calendar
               autoFocus
               captionLayout="dropdown"
-              lang={calendarLocale.lang}
               weekStartsOn={calendarLocale.weekStartsOn}
               formatters={calendarLocale.formatters}
               mode="range"
@@ -865,7 +864,6 @@ function DataGridFilterInput<TData extends RowData>({
           <Calendar
             autoFocus
             captionLayout="dropdown"
-            lang={calendarLocale.lang}
             weekStartsOn={calendarLocale.weekStartsOn}
             formatters={calendarLocale.formatters}
             mode="single"
