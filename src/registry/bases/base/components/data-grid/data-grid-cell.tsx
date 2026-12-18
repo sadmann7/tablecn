@@ -1,7 +1,8 @@
 "use client";
 
-import type { Cell, RowData } from "@tanstack/react-table";
+import type { Cell, RowData, Table } from "@tanstack/react-table";
 
+import { useIsHydrated } from "@base-ui/utils/hydration";
 import { ownerDocument } from "@base-ui/utils/owner";
 import { activeElement, contains } from "@base-ui/utils/shadowDom";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
@@ -14,6 +15,7 @@ import type {
   DataGridCellProps,
   StopEditingOptions,
 } from "@/lib/data-grid-types";
+import type { CellFormat } from "@/lib/data-grid-utils";
 
 import {
   CELL_TINTS,
@@ -264,4 +266,15 @@ export function useCellValue<TData extends RowData>(
   const getValue = () => cell.getValue();
 
   return React.useSyncExternalStore(subscribe, getValue, getValue);
+}
+
+export function useCellFormat<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+): CellFormat {
+  const isHydrated = useIsHydrated();
+  const { locale } = table.options;
+  // The server can't know the browser's locale or timezone, so the server and hydration renders use fixed ones.
+  return isHydrated
+    ? { locale }
+    : { locale: locale ?? "en-US", timeZone: "UTC" };
 }

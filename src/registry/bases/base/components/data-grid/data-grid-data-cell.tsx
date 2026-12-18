@@ -30,6 +30,7 @@ interface DataGridDataCellProps<
   TData extends RowData,
 > extends DataGridCellProps<TData> {
   isScrolling: boolean;
+  locale: string;
 }
 
 export const DataGridDataCell = React.memo(
@@ -47,6 +48,7 @@ export const DataGridDataCell = React.memo(
     if (prev.presence?.color !== next.presence?.color) return false;
     if (prev.presence?.name !== next.presence?.name) return false;
     if (prev.readOnly !== next.readOnly) return false;
+    if (prev.locale !== next.locale) return false;
     if (prev.rowHeight !== next.rowHeight) return false;
     if (prev.width !== next.width) return false;
     if (prev.pinned !== next.pinned) return false;
@@ -74,6 +76,7 @@ export const DataGridDataCell = React.memo(
 
 function DataGridDataCellImpl<TData extends RowData>({
   isScrolling,
+  locale: _locale,
   ...props
 }: DataGridDataCellProps<TData>) {
   const { cell } = props;

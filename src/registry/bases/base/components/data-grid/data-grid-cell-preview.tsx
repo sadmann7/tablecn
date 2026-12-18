@@ -9,6 +9,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { RowHeightValue } from "@/lib/data-grid-types";
+import type { CellFormat } from "@/lib/data-grid-utils";
 
 import { getBadgeOverflow } from "@/hooks/use-badge-overflow";
 import {
@@ -28,7 +29,10 @@ import {
   getUrlHref,
   parseLocalDate,
 } from "@/lib/data-grid-utils";
-import { useCellValue } from "@/registry/bases/base/components/data-grid/data-grid-cell";
+import {
+  useCellFormat,
+  useCellValue,
+} from "@/registry/bases/base/components/data-grid/data-grid-cell";
 import { badgeVariants } from "@/registry/bases/base/ui/badge";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
@@ -82,9 +86,11 @@ export function DataGridCellPreview<TData extends RowData>({
   showEndBorder,
 }: DataGridCellPreviewProps<TData>) {
   const value = useCellValue(cell);
+  const cellFormat = useCellFormat(cell.table);
   const { className, content } = getPreviewContent({
     cell,
     value,
+    cellFormat,
     width,
     rowHeight,
   });
@@ -128,10 +134,12 @@ export function DataGridCellPreview<TData extends RowData>({
 function getPreviewContent<TData extends RowData>({
   cell,
   value,
+  cellFormat,
   width,
   rowHeight,
 }: Pick<DataGridCellPreviewProps<TData>, "cell" | "width" | "rowHeight"> & {
   value: unknown;
+  cellFormat: CellFormat;
 }): {
   className?: string;
   content: React.ReactNode;
@@ -293,7 +301,7 @@ function getPreviewContent<TData extends RowData>({
             data-invalid={date && !parseLocalDate(date) ? "" : undefined}
             className={cn(lineClampClassName, "data-invalid:text-destructive")}
           >
-            {formatDateForDisplay(date)}
+            {formatDateForDisplay(value, cellFormat)}
           </div>
         ),
       };
@@ -323,7 +331,9 @@ function getPreviewContent<TData extends RowData>({
       return {
         content: (
           <div dir="auto" className={cn(lineClampClassName, "tabular-nums")}>
-            {number === null ? "" : formatNumberForDisplay(number, meta.format)}
+            {number === null
+              ? ""
+              : formatNumberForDisplay(number, meta.format, cellFormat.locale)}
           </div>
         ),
       };
