@@ -84,7 +84,6 @@ import {
   parseTsv,
   serializeCellValue,
   stringifyUnknown,
-  swapItems,
 } from "@/lib/data-grid-utils";
 
 type DataGridInstance = Table<DataGridFeatures, RowData>;
@@ -118,6 +117,10 @@ interface TableOptions_DataGridCellEditing {
 
 interface ColumnDef_DataGridCellEditing {
   enableCellEditing?: boolean;
+}
+
+interface TableOptions_DataGridColumnOrdering {
+  onColumnMove?: (columnId: string, position: number) => void;
 }
 
 interface ColumnDef_DataGridColumnOrdering {
@@ -408,6 +411,7 @@ declare module "@tanstack/react-table" {
   > {
     dataGridRowHeightFeature: TableOptions_DataGridRowHeight;
     dataGridCellEditingFeature: TableOptions_DataGridCellEditing;
+    dataGridColumnOrderingFeature: TableOptions_DataGridColumnOrdering;
     dataGridDataFeature: TableOptions_DataGridData<TData>;
     dataGridNavigationFeature: TableOptions_DataGridNavigation;
     dataGridClipboardFeature: TableOptions_DataGridClipboard;
@@ -665,7 +669,7 @@ const dataGridColumnOrderingFeature: TableFeature = {
       },
       column_getCanMove: {
         fn: (column: DataGridColumnInstance, step: number) =>
-          getMoveTarget(column, step) !== null,
+          getMovePath(column, step) !== null,
       },
       column_move: {
         fn: moveColumn,
@@ -674,41 +678,48 @@ const dataGridColumnOrderingFeature: TableFeature = {
   },
 };
 
-function getMoveTarget(column: DataGridColumnInstance, step: number) {
-  if (!column.getCanOrder()) return null;
+function getMovePath(column: DataGridColumnInstance, step: number) {
+  if (!Number.isInteger(step) || step === 0) return null;
   const position = column.getIsPinned() || "center";
-  const target =
-    column.table.getPinnedVisibleLeafColumns(position)[
-      column.getIndex(position) + step
-    ];
-  return target?.getCanOrder() ? target : null;
+  const columns = column.table.getPinnedVisibleLeafColumns(position);
+  const from = column.getIndex(position);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= columns.length) return null;
+
+  const path = columns.slice(Math.min(from, to), Math.max(from, to) + 1);
+  if (path.some((item) => !item.getCanOrder())) return null;
+  return path;
 }
 
 function moveColumn(column: DataGridColumnInstance, step: number) {
-  const target = getMoveTarget(column, step);
-  if (!target) return;
+  const path = getMovePath(column, step);
+  if (!path) return;
   const { table } = column;
   const position = column.getIsPinned();
+  const index = table.getCellSelectionColumnIndexes()[column.id];
+
+  // Rotate only the visible slots in this region, leaving hidden and pinned columns in place.
+  const replacements = new Map(
+    path.map((item, i) => [
+      item.id,
+      path[i + Math.sign(step)]?.id ?? column.id,
+    ]),
+  );
+  const reorder = (id: string) => replacements.get(id) ?? id;
 
   if (position) {
     table.setColumnPinning((prev) => ({
       ...prev,
-      [position]: swapItems(prev[position] ?? [], column.id, target.id),
+      [position]: prev[position]?.map(reorder),
     }));
-    return;
+  } else {
+    table.setColumnOrder(
+      table.getAllLeafColumns().map(({ id }) => reorder(id)),
+    );
   }
 
-  const leafColumnIds = table.getAllLeafColumns().map(({ id }) => id);
-  table.setColumnOrder((prev) =>
-    swapItems(
-      [
-        ...prev.filter((id) => leafColumnIds.includes(id)),
-        ...leafColumnIds.filter((id) => !prev.includes(id)),
-      ],
-      column.id,
-      target.id,
-    ),
-  );
+  if (index !== undefined)
+    table.options.onColumnMove?.(column.id, index + step + 1);
 }
 
 const DEFAULT_BATCH_UPDATE_DELAY_MS = 500;

@@ -73,6 +73,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   table,
   header,
   resizingColumnId,
+  onClick,
   onPointerDown,
   onMouseDown,
   className,
@@ -83,6 +84,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const column = header.column;
   const isAnyColumnResizing = resizingColumnId !== false;
   const label = getColumnLabel(column);
+  const canDrag = column.getCanOrder() && !column.columns.length;
 
   const meta = column.columnDef.meta;
   const columnVariant = getColumnVariantLabel(meta);
@@ -91,13 +93,15 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const onTriggerPointerDown = React.useCallback(
     (event: BaseUIEvent<React.PointerEvent<HTMLButtonElement>>) => {
       onPointerDown?.(event);
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented) {
+        event.preventBaseUIHandler();
+        return;
+      }
 
       if (getIsEventOnScrollbar(event)) return;
-      if (event.button !== 0) return;
-      table.selectColumnCells(column.id);
+      if (event.button === 0 && !canDrag) table.selectColumnCells(column.id);
     },
-    [table, column.id, onPointerDown],
+    [table, column.id, onPointerDown, canDrag],
   );
 
   const onTriggerMouseDown = React.useCallback(
@@ -114,12 +118,25 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
+          data-column-drag={canDrag ? column.id : undefined}
           tabIndex={-1}
           className={cn(
             "flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent/40 [&_svg]:size-4",
+            canDrag &&
+              "cursor-grab select-none data-dragging:bg-accent data-dragging:opacity-50",
             isAnyColumnResizing && "pointer-events-none",
             className,
           )}
+          onClick={(event) => {
+            onClick?.(event);
+            if (
+              event.defaultPrevented ||
+              !canDrag ||
+              getIsEventOnScrollbar(event)
+            )
+              return;
+            if (event.detail > 0) table.selectColumnCells(column.id);
+          }}
           onPointerDown={onTriggerPointerDown}
           onMouseDown={onTriggerMouseDown}
           {...props}

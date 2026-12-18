@@ -6516,6 +6516,48 @@ describe("useDataGrid", () => {
       expect(nameColumn?.columnDef.maxSize).toBeDefined();
     });
 
+    it("starts a drag when the header mounts after the grid hook", () => {
+      function Grid({ visible }: { visible: boolean }) {
+        const grid = useDataGrid({ data: testData, columns: testColumns });
+        if (!visible) return null;
+        return (
+          <div
+            ref={grid.dataGridRef}
+            data-slot="data-grid"
+            onPointerDownCapture={grid.onColumnPointerDown}
+          >
+            <div ref={grid.headerRef}>
+              <div data-slot="data-grid-column-drop" hidden />
+              <button type="button" data-column-drag="name">
+                Name
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      const view = render(<Grid visible={false} />);
+      for (let i = 0; i < 2; i++) {
+        view.rerender(<Grid visible />);
+        const trigger = view.getByRole("button", { name: "Name" });
+        trigger.setPointerCapture = vi.fn();
+        const down = new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 1,
+        });
+        trigger.dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(true);
+        expect(trigger.setPointerCapture).toHaveBeenCalledWith(1);
+        trigger.dispatchEvent(
+          new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }),
+        );
+        view.rerender(<Grid visible={false} />);
+      }
+    });
+
     it("moves a column one place at a time and stops at the edges", () => {
       const { result } = renderHook(
         () =>
@@ -6542,6 +6584,95 @@ describe("useDataGrid", () => {
         nameColumn?.move(-1);
       });
       expect(getOrder().slice(0, 3)).toEqual(["name", "trick", "score"]);
+    });
+
+    it("inserts a column across visible neighbors in a single update", () => {
+      const onColumnMove = vi.fn();
+      const { result } = renderHook(() =>
+        useDataGrid({
+          data: testData,
+          columns: [...testColumns, { id: "hidden" }, { id: "pinned" }],
+          initialState: {
+            columnOrder: ["trick", "hidden", "name", "pinned"],
+            columnVisibility: { hidden: false },
+            columnPinning: { start: ["pinned"], end: [] },
+          },
+          onColumnMove,
+        }),
+      );
+      const { table } = result.current;
+      const order = table.atoms.columnOrder;
+      const onChange = vi.fn();
+      const subscription = order.subscribe(onChange);
+
+      act(() => table.getColumn("trick")?.move(2));
+      expect(order.get()).toEqual([
+        "name",
+        "hidden",
+        "score",
+        "pinned",
+        "trick",
+      ]);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onColumnMove).toHaveBeenCalledWith("trick", 4);
+
+      act(() => table.getColumn("trick")?.move(-2));
+      expect(order.get()).toEqual([
+        "trick",
+        "hidden",
+        "name",
+        "pinned",
+        "score",
+      ]);
+      expect(onColumnMove).toHaveBeenLastCalledWith("trick", 2);
+      subscription.unsubscribe();
+    });
+
+    it("does not jump over a column that opted out of ordering", () => {
+      const onColumnMove = vi.fn();
+      const { result } = renderHook(() =>
+        useDataGrid({
+          data: testData,
+          columns: testColumns.map((column) =>
+            column.id === "trick"
+              ? { ...column, enableOrdering: false }
+              : column,
+          ),
+          onColumnMove,
+        }),
+      );
+      const { table } = result.current;
+      expect(table.getColumn("name")?.getCanMove(2)).toBe(false);
+      act(() => table.getColumn("score")?.move(-2));
+      expect(table.atoms.columnOrder.get()).toEqual([]);
+      expect(onColumnMove).not.toHaveBeenCalled();
+    });
+
+    it.each(["start", "end"] as const)("reorders only the %s pins", (side) => {
+      const { result } = renderHook(() =>
+        useDataGrid({
+          data: testData,
+          columns: [...testColumns, { id: "rank" }],
+          initialState: {
+            columnPinning: {
+              start: [],
+              end: [],
+              [side]: ["score", "name", "trick"],
+            },
+          },
+        }),
+      );
+      const { table } = result.current;
+      act(() => table.getColumn("trick")?.move(-2));
+      expect(table.atoms.columnPinning.get()[side]).toEqual([
+        "trick",
+        "score",
+        "name",
+      ]);
+      expect(table.atoms.columnOrder.get()).toEqual([]);
+      expect(
+        table.getColumn("rank")?.getCanMove(side === "start" ? -1 : 1),
+      ).toBe(false);
     });
 
     it("keeps a pinned column's moves inside its pinned region", () => {

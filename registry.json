@@ -476,6 +476,10 @@
           "type": "registry:hook"
         },
         {
+          "path": "src/hooks/use-data-grid-column-drag.ts",
+          "type": "registry:hook"
+        },
+        {
           "path": "src/registry/bases/radix/hooks/use-data-grid.ts",
           "type": "registry:hook",
           "target": "src/hooks/use-data-grid.ts"

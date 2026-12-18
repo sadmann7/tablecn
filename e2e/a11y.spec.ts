@@ -308,6 +308,53 @@ for (const base of GRID_BASES) {
       await expect(header).toBeFocused();
     });
 
+    test("announces the same column move by drag and keyboard, and cancels on Escape", async ({
+      page,
+    }) => {
+      const grid = page.getByRole("grid");
+      const name = grid.getByRole("columnheader", { name: "Name" });
+      const email = grid.getByRole("columnheader", { name: "Email" });
+      const indicator = grid.locator("[data-slot=data-grid-column-drop]");
+      const target = await email.boundingBox();
+      if (!target) throw new Error("Missing Email header");
+
+      const dragName = async () => {
+        await name.getByRole("button").hover();
+        await page.mouse.down();
+        await page.mouse.move(target.x + 20, target.y + target.height / 2, {
+          steps: 5,
+        });
+        await expect(indicator).toBeVisible();
+      };
+
+      await startScreenReader(page);
+      await dragName();
+      await page.keyboard.press("Escape");
+      await expect(indicator).toBeHidden();
+      await page.mouse.up();
+      await expect(name).toHaveAttribute("aria-colindex", "2");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expectSpokenAnnouncements(page, []);
+
+      await dragName();
+      await page.mouse.up();
+      await expect(indicator).toBeHidden();
+      await expect(name).toHaveAttribute("aria-colindex", "3");
+      await expect(gridCell(page, 1, "name")).toHaveAttribute(
+        "aria-colindex",
+        "3",
+      );
+      await expectSpokenAnnouncements(page, ["polite: Name moved to column 3"]);
+
+      await name.getByRole("button").focus();
+      await page.keyboard.press("Shift+ArrowLeft");
+      await expect(name).toHaveAttribute("aria-colindex", "2");
+      await expectSpokenAnnouncements(page, ["polite: Name moved to column 2"]);
+      await page.keyboard.press("Shift+ArrowRight");
+      await expect(name).toHaveAttribute("aria-colindex", "3");
+      await expectSpokenAnnouncements(page, ["polite: Name moved to column 3"]);
+    });
+
     test("sorts from the header menu with the keyboard", async ({ page }) => {
       const grid = page.getByRole("grid");
       const header = grid.getByRole("columnheader", { name: "Name" });

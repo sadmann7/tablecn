@@ -78,6 +78,7 @@ export function DataGrid<TData extends RowData>({
   columnVirtualizerRef,
   rowVirtualizerOptions,
   dataGridBodyProps,
+  onColumnPointerDown,
   columnSizeVars,
   dir,
   adjustLayout,
@@ -125,6 +126,7 @@ export function DataGrid<TData extends RowData>({
           columnVirtualizerRef={columnVirtualizerRef}
           rowVirtualizerOptions={rowVirtualizerOptions}
           dataGridBodyProps={dataGridBodyProps}
+          onColumnPointerDown={onColumnPointerDown}
           columnSizeVars={columnSizeVars}
           dir={dir}
           adjustLayout={adjustLayout}
@@ -166,6 +168,7 @@ type DataGridViewportProps<TData extends RowData> = Pick<
   | "columnVirtualizerRef"
   | "rowVirtualizerOptions"
   | "dataGridBodyProps"
+  | "onColumnPointerDown"
   | "columnSizeVars"
   | "dir"
   | "adjustLayout"
@@ -186,6 +189,7 @@ function DataGridViewport<TData extends RowData>({
   columnVirtualizerRef,
   rowVirtualizerOptions,
   dataGridBodyProps,
+  onColumnPointerDown,
   columnSizeVars,
   dir,
   adjustLayout,
@@ -580,6 +584,7 @@ function DataGridViewport<TData extends RowData>({
         ...columnSizeVars,
         maxHeight: `${height}px`,
       }}
+      onPointerDownCapture={onColumnPointerDown}
       onContextMenu={onDataGridContextMenu}
     >
       <DataGridHeader
@@ -871,8 +876,14 @@ function DataGridHeaderImpl<TData extends RowData>({
           role="rowgroup"
           data-slot="data-grid-header"
           ref={headerRef}
-          className="sticky top-0 z-30 grid border-b bg-background"
+          className="sticky top-0 z-30 grid border-b bg-background data-dragging:cursor-grabbing"
         >
+          <div
+            data-slot="data-grid-column-drop"
+            aria-hidden="true"
+            hidden
+            className="pointer-events-none absolute top-0 z-30 w-0.5 -translate-x-1/2 bg-primary before:absolute before:top-0 before:left-1/2 before:size-2 before:-translate-x-1/2 before:rounded-full before:bg-primary"
+          />
           {headerGroups.map((headerGroup, rowIndex) => (
             <div
               key={headerGroup.id}

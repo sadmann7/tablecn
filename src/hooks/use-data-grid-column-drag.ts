@@ -1,0 +1,261 @@
+"use client";
+
+import type { Column, RowData, Table } from "@tanstack/react-table";
+
+import { ownerDocument, ownerWindow } from "@base-ui/utils/owner";
+import * as React from "react";
+
+import type { DataGridFeatures } from "@/lib/data-grid-features";
+
+import { getIsPointOnScrollbar } from "@/lib/data-grid-utils";
+
+const DRAG_THRESHOLD = 6;
+const TOUCH_HOLD_MS = 250;
+const SCROLL_EDGE = 40;
+const MAX_SCROLL_SPEED = 16;
+
+export function useDataGridColumnDrag<TData extends RowData>(
+  tableRef: React.RefObject<Table<DataGridFeatures, TData> | null>,
+  headerRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const cancelRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => () => cancelRef.current?.(), []);
+
+  const onColumnPointerDown = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const header = headerRef.current;
+      if (
+        event.defaultPrevented ||
+        !event.isPrimary ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        cancelRef.current ||
+        !header ||
+        !(event.target instanceof Element) ||
+        !header.contains(event.target)
+      )
+        return;
+
+      const grid = event.currentTarget;
+      const indicator = header.querySelector<HTMLElement>(
+        '[data-slot="data-grid-column-drop"]',
+      );
+      const trigger = event.target.closest<HTMLElement>("[data-column-drag]");
+      const id = trigger?.dataset.columnDrag;
+      const column = id ? tableRef.current?.getColumn(id) : undefined;
+      if (
+        !indicator ||
+        !trigger ||
+        !column ||
+        !column.getCanOrder() ||
+        getIsPointOnScrollbar(grid, event.clientX, event.clientY)
+      )
+        return;
+
+      // Wait for a click before opening menus that normally open on press.
+      event.preventDefault();
+      trigger.setPointerCapture(event.pointerId);
+      cancelRef.current = startDrag(
+        event.nativeEvent,
+        column,
+        trigger,
+        header,
+        grid,
+        indicator,
+        () => {
+          cancelRef.current = null;
+        },
+      );
+    },
+    [headerRef, tableRef],
+  );
+
+  return { cancelColumnDragRef: cancelRef, onColumnPointerDown };
+}
+
+function startDrag<TData extends RowData>(
+  event: PointerEvent,
+  column: Column<DataGridFeatures, TData>,
+  trigger: HTMLElement,
+  header: HTMLElement,
+  grid: HTMLElement,
+  indicator: HTMLElement,
+  onEnd: () => void,
+) {
+  const { pointerId, clientX: startX } = event;
+  const win = ownerWindow(header);
+  const doc = ownerDocument(header);
+  const isTouch = event.pointerType === "touch";
+  const controller = new AbortController();
+  const { signal } = controller;
+  let holdTimer = 0;
+  let frame = 0;
+  let x = startX;
+  let y = event.clientY;
+  let isDragging = false;
+
+  function cancel() {
+    controller.abort();
+    win.clearTimeout(holdTimer);
+    win.cancelAnimationFrame(frame);
+    indicator.hidden = true;
+    delete header.dataset.dragging;
+    delete trigger.dataset.dragging;
+    onEnd();
+  }
+
+  function activate() {
+    if (!trigger.isConnected || !trigger.hasPointerCapture(pointerId)) {
+      cancel();
+      return;
+    }
+    isDragging = true;
+    // The virtualizer can unmount the trigger while the grid scrolls.
+    header.setPointerCapture(pointerId);
+    header.dataset.dragging = "";
+    trigger.dataset.dragging = "";
+  }
+
+  function onPointerMove(move: PointerEvent) {
+    if (move.pointerId !== pointerId) return;
+    x = move.clientX;
+    y = move.clientY;
+    if (!isDragging) {
+      if (Math.hypot(x - startX, y - event.clientY) < DRAG_THRESHOLD) return;
+      if (isTouch) {
+        cancel();
+        return;
+      }
+      activate();
+    }
+    if (isDragging && !frame) frame = win.requestAnimationFrame(update);
+  }
+
+  function update() {
+    frame = 0;
+    const rect = grid.getBoundingClientRect();
+    if (!column.getIsPinned() && y >= rect.top && y <= rect.bottom) {
+      const { table } = column;
+      const isRtl = table.options.dir === "rtl";
+      const start = table.getStartTotalSize();
+      const end = table.getEndTotalSize();
+      const left = rect.left + (isRtl ? end : start);
+      const right = rect.right - (isRtl ? start : end);
+      const edge = Math.min(SCROLL_EDGE, (right - left) / 2);
+      const distance =
+        x < left + edge ? x - left - edge : Math.max(0, x - right + edge);
+      if (distance && edge > 0) {
+        const before = grid.scrollLeft;
+        grid.scrollLeft +=
+          Math.sign(distance) *
+          MAX_SCROLL_SPEED *
+          Math.min(1, Math.abs(distance) / edge);
+        if (grid.scrollLeft !== before)
+          frame = win.requestAnimationFrame(update);
+      }
+    }
+
+    const drop = getDrop(column, header, rect, x, y);
+    indicator.hidden = !drop;
+    if (drop) {
+      indicator.style.left = `${drop.left}px`;
+      indicator.style.height = `${grid.clientHeight}px`;
+    }
+  }
+
+  function onPointerUp(up: PointerEvent) {
+    if (up.pointerId !== pointerId) return;
+    const drop =
+      isDragging &&
+      getDrop(
+        column,
+        header,
+        grid.getBoundingClientRect(),
+        up.clientX,
+        up.clientY,
+      );
+    cancel();
+    if (drop) column.move(drop.step);
+  }
+
+  function onPointerCancel(cancelEvent: PointerEvent) {
+    if (cancelEvent.pointerId === pointerId) cancel();
+  }
+
+  if (isTouch) {
+    holdTimer = win.setTimeout(activate, TOUCH_HOLD_MS);
+    // Touch events keep targeting the original trigger even after it scrolls out of the DOM.
+    trigger.addEventListener(
+      "touchmove",
+      (move) => {
+        if (isDragging && move.cancelable) move.preventDefault();
+      },
+      { passive: false, signal },
+    );
+    header.addEventListener("contextmenu", (menu) => menu.preventDefault(), {
+      signal,
+    });
+  }
+
+  header.addEventListener("pointermove", onPointerMove, { signal });
+  doc.addEventListener("pointerup", onPointerUp, { signal });
+  doc.addEventListener("pointercancel", onPointerCancel, { signal });
+  doc.addEventListener(
+    "lostpointercapture",
+    (lost) => {
+      if (
+        lost.target === doc ||
+        lost.target === (isDragging ? header : trigger)
+      )
+        onPointerCancel(lost);
+    },
+    { signal },
+  );
+  win.addEventListener("blur", cancel, { signal });
+  return () => {
+    if (!isDragging && trigger.hasPointerCapture(pointerId))
+      header.setPointerCapture(pointerId);
+    cancel();
+  };
+}
+
+function getDrop<TData extends RowData>(
+  column: Column<DataGridFeatures, TData>,
+  header: HTMLElement,
+  rect: DOMRect,
+  x: number,
+  y: number,
+) {
+  if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom)
+    return null;
+  const headerRect = header.getBoundingClientRect();
+  const cell = ownerDocument(header)
+    .elementFromPoint(x, headerRect.bottom - 4)
+    ?.closest<HTMLElement>('[data-slot="data-grid-header-cell"]');
+  const id = cell?.dataset.columnId;
+  const target = id ? column.table.getColumn(id) : undefined;
+  const pinned = column.getIsPinned();
+  if (
+    !cell ||
+    !header.contains(cell) ||
+    !target ||
+    target.getIsPinned() !== pinned ||
+    !target.getCanOrder()
+  )
+    return null;
+
+  const bounds = cell.getBoundingClientRect();
+  const isRight = x >= bounds.left + bounds.width / 2;
+  const isAfter = isRight !== (column.table.options.dir === "rtl");
+  const region = pinned || "center";
+  const from = column.getIndex(region);
+  const insertion = target.getIndex(region) + Number(isAfter);
+  const step = insertion - from - Number(insertion > from);
+  if (!column.getCanMove(step)) return null;
+
+  return {
+    step,
+    left: (isRight ? bounds.right : bounds.left) - headerRect.left,
+  };
+}
