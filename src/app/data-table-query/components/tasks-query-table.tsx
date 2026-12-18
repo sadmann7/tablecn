@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
@@ -13,15 +13,18 @@ import { fetchTasks } from "../../lib/fetch-tasks";
 import { tasksTableConfig } from "../../lib/validations";
 
 export function TasksQueryTable() {
-  const state = useDataTableUrlState(tasksTableConfig);
+  const { query, onQueryChange } = useDataTableUrlState(tasksTableConfig);
   const tasks = useQuery({
-    queryKey: ["tasks", state.query],
-    queryFn: ({ signal }) => fetchTasks(state.query, { signal }),
+    queryKey: ["tasks", query],
+    queryFn: ({ signal }) => fetchTasks(query, { signal }),
+    placeholderData: keepPreviousData,
     retry: 1,
   });
 
   const { table } = useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns: tasksApiColumns,
     data: tasks.data?.rows,
     rowCount: tasks.data?.rowCount,

@@ -13,9 +13,10 @@ import { DataTable as BaseDataTable } from "@/registry/bases/base/components/dat
 import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/use-data-table";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -75,7 +76,7 @@ describe.each(bases)("DataTable Escape (%s)", (_, DataTable, useDataTable) => {
 
     function Harness() {
       const { table } = useDataTable<Task>({
-        state: useDataTableUrlState(config, { mode: "client" }),
+        ...useUrlQuery(config, "client"),
         data,
         columns,
         getRowId: (row) => row.id,

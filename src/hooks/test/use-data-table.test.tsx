@@ -5,7 +5,6 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type { DataTableMode } from "@/lib/data-table-state";
 
 import {
   type AnyDataTableConfig,
@@ -16,6 +15,8 @@ import {
   type UseDataTableProps,
 } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+
+import { useUrlQuery } from "./use-url-query";
 
 interface Task {
   id: string;
@@ -39,38 +40,6 @@ describe("useDataTable", () => {
       ["status", ["todo", "done"]],
       ["title", "bug"],
     ]);
-  });
-
-  it("keeps the state query in config order when only the filter order changes", async () => {
-    const { result } = renderHookWithUrl("?status=todo&title=bug", () => {
-      const state = useDataTableUrlState(config, { debounceMs: 10 });
-      const { table } = useDataTable<Task>({
-        state,
-        data,
-        columns,
-        rowCount: 100,
-      });
-      return { state, table };
-    });
-    const query = result.current.state.query;
-
-    expect(query.filters.map((filter) => filter.id)).toEqual([
-      "title",
-      "status",
-    ]);
-
-    act(() =>
-      result.current.table.setColumnFilters([
-        { id: "title", value: "bug" },
-        { id: "status", value: ["todo"] },
-      ]),
-    );
-    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
-
-    expect(
-      result.current.table.state.columnFilters.map((filter) => filter.id),
-    ).toEqual(["title", "status"]);
-    expect(result.current.state.query).toBe(query);
   });
 
   it("writes new filters to the URL in the order they were added", async () => {
@@ -213,23 +182,20 @@ describe("useDataTable", () => {
     expect(getLastSearch()?.get("joinOperator")).toBe("or");
   });
 
-  it("moves a page past the server's last page to the last page", async () => {
-    const { result, getLastSearch } = renderDataTable("?page=999", {
+  it("shows a page past the server's last page as the last page and leaves the URL alone", async () => {
+    const { result, updates } = renderDataTable("?page=999", {
       rowCount: 40,
     });
 
     expect(result.current.table.state.pagination.pageIndex).toBe(3);
-    await waitFor(() => expect(getLastSearch()?.get("page")).toBe("4"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(updates).toHaveLength(0);
   });
 
-  it("moves a page to page 1 when the server has no rows", async () => {
-    const { result, updates } = renderDataTable("?page=999", {
-      rowCount: 0,
-    });
+  it("shows page 1 when the server has no rows", () => {
+    const { result } = renderDataTable("?page=999", { rowCount: 0 });
 
     expect(result.current.table.state.pagination.pageIndex).toBe(0);
-    await waitFor(() => expect(updates).toHaveLength(1));
-    expect(updates[0]?.searchParams.has("page")).toBe(false);
   });
 
   it("keeps the page when the server's row count is unknown or the table is client-side", async () => {
@@ -340,11 +306,11 @@ describe("useDataTable", () => {
     });
     renderHookWithUrl("", () =>
       useDataTable<Task>({
-        state: useDataTableUrlState(config),
+        ...useUrlQuery(config),
         data,
         columns,
         initialState: {
-          // @ts-expect-error filters come from `state` when there is one
+          // @ts-expect-error filters come from `query` when there is one
           columnFilters: [{ id: "title", value: "seed" }],
         },
       }),
@@ -355,10 +321,7 @@ describe("useDataTable", () => {
     const { result } = renderHook(() =>
       useLocalTable({
         initialState: {
-          columnFilters: [
-            { id: "title", value: "bug" },
-            { id: "code", value: "x" },
-          ],
+          columnFilters: [{ id: "title", value: "bug" }],
           sorting: [{ id: "title", desc: true }],
         },
       }),
@@ -409,12 +372,46 @@ describe("useDataTable", () => {
     expect(window.location.search).toBe("?title=other&page=2");
   });
 
+  it("resets a table without a query to its initial state", () => {
+    const { result } = renderHook(() =>
+      useLocalTable({
+        data: createTasks(30),
+        enableGlobalFilter: true,
+        initialState: {
+          pagination: { pageIndex: 1, pageSize: 10 },
+          globalFilter: "Task",
+          columnFilters: [{ id: "title", value: "Task" }],
+        },
+      }),
+    );
+    const { table } = result.current;
+
+    act(() => {
+      table.setGlobalFilter("Task 1");
+      table.setColumnFilters([{ id: "title", value: "Task 2" }]);
+      table.setPageIndex(0);
+    });
+    act(() => {
+      table.resetGlobalFilter();
+      table.resetColumnFilters();
+      table.resetPagination();
+    });
+
+    expect(result.current.table.state.globalFilter).toBe("Task");
+    expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
+      ["title", "Task"],
+    ]);
+    expect(result.current.table.state.pagination.pageIndex).toBe(1);
+  });
+
   it("leaves global filtering off on a table without state by default", () => {
-    const { result } = renderHook(() => useLocalTable({}));
+    const { result } = renderHook(() =>
+      useLocalTable({ data: createTasks(3) }),
+    );
 
-    act(() => result.current.table.setGlobalFilter("bug"));
+    act(() => result.current.table.setGlobalFilter("Task 1"));
 
-    expect(result.current.table.state.globalFilter).toBe("");
+    expect(result.current.table.getRowModel().rows).toHaveLength(3);
   });
 
   it("keeps a table's column rules when columns are recreated inline", () => {
@@ -497,7 +494,6 @@ describe("useDataTable", () => {
   it("debounces typed filter writes to the URL", async () => {
     const { result, getLastSearch } = renderDataTable("", {
       shallow: false,
-      debounceMs: 10_000,
     });
 
     act(() =>
@@ -514,7 +510,6 @@ describe("useDataTable", () => {
   it("writes a cleared filter right away", async () => {
     const { result, getLastSearch } = renderDataTable("?title=bug", {
       shallow: false,
-      debounceMs: 10_000,
     });
 
     act(() => result.current.table.setColumnFilters([]));
@@ -718,7 +713,7 @@ describe("useDataTable", () => {
 
     const { result, getLastSearch } = renderHookWithUrl("?owner_name=ann", () =>
       useDataTable<Owned>({
-        state: useDataTableUrlState(ownedConfig, { mode: "client" }),
+        ...useUrlQuery(ownedConfig, "client"),
         data: ownedData,
         columns: ownedColumns,
         getRowId: (row) => row.id,
@@ -976,9 +971,8 @@ interface TestTableOptions extends Partial<
   Omit<UseDataTableProps<Task>, "state" | "rowCount">
 > {
   config?: AnyDataTableConfig;
-  mode?: DataTableMode;
+  mode?: "client" | "server";
   rowCount?: number | "unknown";
-  debounceMs?: number;
   shallow?: boolean;
 }
 
@@ -1033,17 +1027,17 @@ function useTestDataTable({
   config: tableConfig = config,
   mode = "server",
   rowCount = 100,
-  debounceMs = 10,
   shallow,
   ...props
 }: TestTableOptions) {
-  const state = useDataTableUrlState(tableConfig, {
-    mode,
-    debounceMs,
+  const { query, onQueryChange } = useDataTableUrlState(tableConfig, {
     shallow,
   });
   return useDataTable<Task>({
-    state,
+    config: tableConfig,
+    query,
+    onQueryChange,
+    mode,
     data,
     columns,
     rowCount:

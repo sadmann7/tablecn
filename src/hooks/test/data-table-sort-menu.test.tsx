@@ -15,10 +15,11 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableSortMenu as RadixDataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { DataTableSortMenu as UiSdkDataTableSortMenu } from "@/registry/bases/ui-sdk/components/data-table/data-table-sort-menu";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -50,7 +51,7 @@ describe.each(bases)(
   (_, DataTable, DataTableSortMenu, useDataTable) => {
     function Table() {
       const { table } = useDataTable<Task>({
-        state: useDataTableUrlState(config, { mode: "client" }),
+        ...useUrlQuery(config, "client"),
         data,
         columns,
         getRowId: (row) => row.id,

@@ -22,7 +22,6 @@ import {
 import {
   DEFAULT_PAGE_SIZE_OPTIONS,
   getColumnId,
-  getFilterVariant,
   JOIN_OPERATORS,
 } from "@/lib/data-table-utils";
 
@@ -306,20 +305,6 @@ export function applyLocalColumnRules<TData extends RowData>(
   return { ...column, enableColumnFilter: getIsLocalFilterColumn(column) };
 }
 
-export function getLocalFilterVariants<TData extends RowData>(
-  columns: readonly ColumnDef<DataTableFeatures, TData>[],
-) {
-  const variants: Record<string, FilterVariant> = {};
-
-  for (const column of getLeafColumns(columns)) {
-    const columnId = getColumnId(column);
-    if (columnId === undefined || !getIsLocalFilterColumn(column)) continue;
-    variants[columnId] = getFilterVariant(column.meta);
-  }
-
-  return variants;
-}
-
 export function getColumnRuleWarnings<TData extends RowData>(
   columns: readonly ColumnDef<DataTableFeatures, TData>[],
   configColumns: DataTableColumnConfigs | undefined,
@@ -467,7 +452,10 @@ function getSearchReader(search: DataTableSearchInput) {
       key === undefined ? [] : search.searchParams.getAll(key);
   }
   return (key: string | undefined): readonly string[] => {
-    const value = key === undefined ? undefined : search[key];
+    const value =
+      key === undefined || !Object.hasOwn(search, key)
+        ? undefined
+        : search[key];
     if (value === undefined) return [];
     return typeof value === "string" ? [value] : value;
   };
@@ -487,8 +475,8 @@ function getIntegerCodec(
 ): DataTableCodec<number> {
   return {
     parse: (value) => {
-      const number = Number.parseInt(value, 10);
-      return !Number.isNaN(number) && number >= min && number <= max
+      const number = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+      return Number.isSafeInteger(number) && number >= min && number <= max
         ? number
         : null;
     },

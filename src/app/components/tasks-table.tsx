@@ -219,15 +219,20 @@ export function TasksTable({
     [countsKey],
   );
 
-  const state = useDataTableUrlState(tasksTableConfig, {
-    mode: dataMode,
-    shallow: false,
-  });
+  const isClientMode = dataMode === "client";
+  const { query, onQueryChange, isPending } = useDataTableUrlState(
+    tasksTableConfig,
+    { shallow: isClientMode },
+  );
 
   const { table } = useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
+    ...(isClientMode
+      ? { mode: "client" }
+      : { rowCount, isFetching: isPending }),
     data,
-    rowCount,
     columns,
     initialState: {
       columnPinning: { start: ["select"], end: ["actions"] },

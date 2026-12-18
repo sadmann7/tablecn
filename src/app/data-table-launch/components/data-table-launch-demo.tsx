@@ -94,12 +94,16 @@ export function DataTableLaunchDemo() {
     () => getLaunchConfig(demo.columnCount, urlFilterIds),
     [demo.columnCount, urlFilterIds],
   );
-  const state = useDataTableUrlState(config, { mode: demo.dataMode });
+  const { query, onQueryChange } = useDataTableUrlState(config);
   const { table } = useDataTable({
-    state,
+    config,
+    query,
+    onQueryChange,
+    ...(isServerMode
+      ? { rowCount: server.rowCount }
+      : { mode: "client" as const }),
     columns: launchColumns,
     data: isServerMode ? server.rows : launchTasks,
-    rowCount: server.rowCount,
     getRowId: (row) => row.id,
   });
 

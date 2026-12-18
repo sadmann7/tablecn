@@ -1,11 +1,6 @@
 import type { Options as QueryStateOptions } from "nuqs";
 
-import {
-  createParser,
-  debounce,
-  parseAsNativeArrayOf,
-  useQueryStates,
-} from "nuqs";
+import { createParser, parseAsNativeArrayOf, useQueryStates } from "nuqs";
 import * as React from "react";
 
 import type { ColumnFilterItem } from "@/lib/data-table-types";
@@ -20,63 +15,44 @@ import {
   getColumnFilters,
   sortColumnFiltersByIds,
 } from "@/lib/data-table-parsers";
-import {
-  type DataTableMode,
-  type DataTableState,
-  type DataTableStore,
-  useDataTableStateFromStore,
-  useStableQuery,
-} from "@/lib/data-table-state";
 
-const QUERY_DEBOUNCE_MS = 300;
-
-interface UseDataTableUrlStateOptions<TMode extends DataTableMode> extends Pick<
+type UseDataTableUrlStateOptions = Pick<
   QueryStateOptions,
   "history" | "scroll" | "shallow" | "clearOnDefault"
-> {
-  mode?: TMode;
-  debounceMs?: number;
+>;
+
+interface FilterField {
+  id: string;
+  codec: DataTableConfigInternals["filterCodecs"][string];
 }
 
-function useDataTableUrlState<
-  TConfig extends AnyDataTableConfig,
-  TMode extends DataTableMode = "server",
->(
+interface DataTableUrlState<TQuery> {
+  query: TQuery;
+  onQueryChange: (query: TQuery) => void;
+  isPending: boolean;
+}
+
+function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
   config: TConfig,
   {
-    mode = "server" as TMode,
-    debounceMs = QUERY_DEBOUNCE_MS,
     history = "replace",
     scroll = false,
     shallow = true,
     clearOnDefault,
-  }: UseDataTableUrlStateOptions<TMode> = {},
-): DataTableState<InferDataTableQuery<TConfig>, TMode> {
+  }: UseDataTableUrlStateOptions = {},
+): DataTableUrlState<InferDataTableQuery<TConfig>> {
   const rules = getDataTableConfigInternals(config);
-  const { stateParsers, filterParsers } = getUrlParsers(rules);
-  const isShallow = mode === "client" || shallow;
+  const { parsers, filterFields } = getUrlParsers(rules);
+  const { urlKeys, enableGlobalFilter } = rules;
   const [isPending, startTransition] = React.useTransition();
-
-  const queryStateOptions = {
+  const [values, setValues] = useQueryStates(parsers, {
     history,
     scroll,
-    shallow: isShallow,
+    shallow,
     clearOnDefault,
-    startTransition: isShallow ? undefined : startTransition,
-    urlKeys: rules.urlKeys,
-  };
-  const [{ page, perPage, sort, joinOperator, search }, setQueryState] =
-    useQueryStates(stateParsers, queryStateOptions);
-  const [filterParams, setFilterParams] = useQueryStates(
-    filterParsers,
-    queryStateOptions,
-  );
-
-  const filterableIds = React.useMemo(
-    () => Object.keys(rules.filterVariants),
-    [rules.filterVariants],
-  );
-  const { urlKeys } = rules;
+    startTransition: shallow ? undefined : startTransition,
+    urlKeys,
+  });
 
   const locationSearch = React.useSyncExternalStore(
     subscribeToHistory,
@@ -84,80 +60,88 @@ function useDataTableUrlState<
     getServerLocationSearch,
   );
 
-  const filterOrderKey = React.useMemo(() => {
-    const idsByUrlKey = new Map(filterableIds.map((id) => [urlKeys[id], id]));
-    const urlKeyOrder = new Set(new URLSearchParams(locationSearch).keys());
-    return JSON.stringify(
-      [...urlKeyOrder].flatMap((key) => idsByUrlKey.get(key) ?? []),
+  const filterOrderKey = getFilterOrderKey(
+    filterFields,
+    urlKeys,
+    locationSearch,
+  );
+  const filterParamsKey = JSON.stringify(
+    filterFields.map(({ id, codec }) =>
+      getFilterValues(values, id).map(codec.serialize),
+    ),
+  );
+  const filters = React.useMemo(() => {
+    const params: string[][] = JSON.parse(filterParamsKey);
+    const filterValues = Object.fromEntries(
+      filterFields.map(({ id, codec }, index) => [
+        id,
+        (params[index] ?? []).flatMap((raw) => codec.parse(raw) ?? []),
+      ]),
     );
-  }, [filterableIds, urlKeys, locationSearch]);
-
-  const urlFilters = React.useMemo(
-    () =>
-      sortColumnFiltersByIds(
-        getColumnFilters(filterableIds, filterParams),
-        JSON.parse(filterOrderKey),
+    return sortColumnFiltersByIds(
+      getColumnFilters(
+        filterFields.map(({ id }) => id),
+        filterValues,
       ),
-    [filterableIds, filterParams, filterOrderKey],
-  );
+      JSON.parse(filterOrderKey),
+    );
+  }, [filterFields, filterParamsKey, filterOrderKey]);
 
-  const query = useStableQuery({
-    page,
-    perPage,
-    sorting: sort,
-    filters: urlFilters,
-    joinOperator,
-    globalFilter: rules.enableGlobalFilter ? search : "",
-  });
+  const query = React.useMemo(
+    () => ({
+      page: values.page,
+      perPage: values.perPage,
+      sorting: values.sort,
+      filters,
+      joinOperator: values.joinOperator,
+      globalFilter: enableGlobalFilter ? values.search : "",
+    }),
+    [values, filters, enableGlobalFilter],
+  ) as InferDataTableQuery<TConfig>;
 
-  const setQuery = React.useCallback<DataTableStore["setQuery"]>(
-    (patch, options = {}) => {
-      const updateOptions =
-        options.isTyped && !options.isClearing
-          ? { limitUrlUpdates: debounce(debounceMs) }
-          : undefined;
-
-      if (patch.filters) {
-        const params: Record<string, ColumnFilterItem[] | null> = {};
-        for (const filter of patch.filters) {
-          params[filter.id] = [...(params[filter.id] ?? []), filter];
-        }
-        for (const id of filterableIds) params[id] ??= null;
-        void setFilterParams(params, updateOptions);
+  const onQueryChange = React.useCallback(
+    (next: InferDataTableQuery<TConfig>) => {
+      const filterParams: Record<string, ColumnFilterItem[] | null> = {};
+      for (const filter of next.filters) {
+        filterParams[filter.id] = [...(filterParams[filter.id] ?? []), filter];
       }
-
-      void setQueryState(
-        {
-          sort: patch.sorting,
-          joinOperator: patch.joinOperator,
-          search: patch.globalFilter,
-          page: options.resetsPage ? null : patch.page,
-          perPage: patch.perPage,
-        },
-        updateOptions,
-      );
+      for (const { id } of filterFields) filterParams[id] ??= null;
+      void setValues({
+        ...filterParams,
+        page: next.page,
+        perPage: next.perPage,
+        sort: next.sorting,
+        joinOperator: next.joinOperator,
+        search: enableGlobalFilter ? next.globalFilter : null,
+      });
     },
-    [filterableIds, setFilterParams, setQueryState, debounceMs],
+    [filterFields, enableGlobalFilter, setValues],
   );
 
-  return useDataTableStateFromStore(
-    { rules, mode, query, setQuery, isPending: !isShallow && isPending },
-    debounceMs,
-  );
+  return { query, onQueryChange, isPending: !shallow && isPending };
 }
 
 const urlParsersCache = new WeakMap<
   DataTableConfigInternals,
-  ReturnType<typeof createUrlParsers>
+  {
+    parsers: ReturnType<typeof createUrlParsers>;
+    filterFields: FilterField[];
+  }
 >();
 
 function getUrlParsers(rules: DataTableConfigInternals) {
-  let parsers = urlParsersCache.get(rules);
-  if (!parsers) {
-    parsers = createUrlParsers(rules);
-    urlParsersCache.set(rules, parsers);
+  let entry = urlParsersCache.get(rules);
+  if (!entry) {
+    entry = {
+      parsers: createUrlParsers(rules),
+      filterFields: Object.entries(rules.filterCodecs).map(([id, codec]) => ({
+        id,
+        codec,
+      })),
+    };
+    urlParsersCache.set(rules, entry);
   }
-  return parsers;
+  return entry;
 }
 
 function createUrlParsers({
@@ -166,26 +150,44 @@ function createUrlParsers({
   defaultQuery,
 }: DataTableConfigInternals) {
   return {
-    stateParsers: {
-      page: createParser(stateCodecs.page).withDefault(defaultQuery.page),
-      perPage: createParser(stateCodecs.perPage).withDefault(
-        defaultQuery.perPage,
-      ),
-      sort: createParser(stateCodecs.sort).withDefault(defaultQuery.sorting),
-      joinOperator: createParser(stateCodecs.joinOperator).withDefault(
-        defaultQuery.joinOperator,
-      ),
-      search: createParser(stateCodecs.search).withDefault(
-        defaultQuery.globalFilter,
-      ),
-    },
-    filterParsers: Object.fromEntries(
+    ...Object.fromEntries(
       Object.entries(filterCodecs).map(([columnId, codec]) => [
         columnId,
         parseAsNativeArrayOf(createParser(codec)),
       ]),
     ),
+    page: createParser(stateCodecs.page).withDefault(defaultQuery.page),
+    perPage: createParser(stateCodecs.perPage).withDefault(
+      defaultQuery.perPage,
+    ),
+    sort: createParser(stateCodecs.sort).withDefault(defaultQuery.sorting),
+    joinOperator: createParser(stateCodecs.joinOperator).withDefault(
+      defaultQuery.joinOperator,
+    ),
+    search: createParser(stateCodecs.search).withDefault(
+      defaultQuery.globalFilter,
+    ),
   };
+}
+
+function getFilterOrderKey(
+  filterFields: FilterField[],
+  urlKeys: Record<string, string>,
+  search: string,
+) {
+  const idsByUrlKey = new Map(filterFields.map(({ id }) => [urlKeys[id], id]));
+  const urlKeyOrder = new Set(new URLSearchParams(search).keys());
+  return JSON.stringify(
+    [...urlKeyOrder].flatMap((key) => idsByUrlKey.get(key) ?? []),
+  );
+}
+
+function getFilterValues(
+  values: Record<string, unknown>,
+  id: string,
+): ColumnFilterItem[] {
+  const value = values[id];
+  return Array.isArray(value) ? value : [];
 }
 
 function subscribeToHistory(onChange: () => void) {
@@ -201,4 +203,8 @@ function getServerLocationSearch() {
   return "";
 }
 
-export { useDataTableUrlState, type UseDataTableUrlStateOptions };
+export {
+  type DataTableUrlState,
+  useDataTableUrlState,
+  type UseDataTableUrlStateOptions,
+};

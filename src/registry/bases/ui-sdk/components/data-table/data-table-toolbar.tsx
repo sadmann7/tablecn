@@ -12,6 +12,7 @@ import * as React from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import {
+  focusDataTableFrame,
   getColumnNumberOptions,
   getColumnSelectOptions,
   getFilterVariant,
@@ -55,21 +56,15 @@ export function DataTableToolbar<TData extends RowData>({
     [table],
   );
 
-  const toolbarRef = React.useRef<HTMLDivElement>(null);
-
   function onReset() {
     table.resetColumnFilters(true);
     table.resetJoinOperator();
     table.resetGlobalFilter(true);
-    toolbarRef.current
-      ?.closest('[data-slot="data-table"]')
-      ?.querySelector<HTMLElement>('[data-slot="data-table-frame"]')
-      ?.focus();
+    focusDataTableFrame(table);
   }
 
   return (
     <div
-      ref={toolbarRef}
       data-slot="data-table-toolbar"
       className={cn(
         "flex w-full flex-wrap items-start justify-between gap-2 p-1",

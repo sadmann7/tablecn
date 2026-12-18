@@ -238,13 +238,27 @@ describe("parse", () => {
   it("ignores out-of-range pages and page sizes", () => {
     const table = createDataTableConfig({ columns: TASK_COLUMNS });
 
-    for (const search of ["?page=0", "?page=-3", "?page=abc"]) {
+    for (const search of [
+      "?page=0",
+      "?page=-3",
+      "?page=abc",
+      "?page=2.8",
+      `?page=${"9".repeat(350)}`,
+    ]) {
       expect(table.parse(search).page).toBe(1);
     }
     for (const search of ["?perPage=0", "?perPage=-5", "?perPage=1000000"]) {
       expect(table.parse(search).perPage).toBe(10);
     }
     expect(table.parse("?perPage=25").perPage).toBe(25);
+  });
+
+  it("reads only a search record's own keys", () => {
+    const table = createDataTableConfig({
+      columns: { constructor: { variant: "text" } },
+    });
+
+    expect(table.parse({}).filters).toEqual([]);
   });
 
   it("uses the config's join operator and global filter settings", () => {

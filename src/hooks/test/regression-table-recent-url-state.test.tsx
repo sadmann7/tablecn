@@ -5,14 +5,15 @@ import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type { DataTableMode } from "@/lib/data-table-state";
+type DataTableMode = "client" | "server";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
 import {
   useDataTable,
   type UseDataTableProps,
 } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+
+import { useUrlQuery } from "./use-url-query";
 
 interface Task {
   id: string;
@@ -95,7 +96,7 @@ function renderDataTable(
   const hook = renderHook(
     () =>
       useDataTable<Task>({
-        state: useDataTableUrlState(config, { mode }),
+        ...useUrlQuery(config, mode),
         data: [],
         columns,
         rowCount: mode === "server" ? 100 : undefined,

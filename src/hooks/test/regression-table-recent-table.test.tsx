@@ -11,7 +11,8 @@ import { DataTableColumnHeader } from "@/registry/bases/radix/components/data-ta
 import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -152,7 +153,7 @@ function renderTable({ rows, search = "" }: { rows: Task[]; search?: string }) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data: rows,
       columns,
       getRowId: (row) => row.id,

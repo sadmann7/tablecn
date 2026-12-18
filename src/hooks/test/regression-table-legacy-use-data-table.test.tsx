@@ -46,7 +46,7 @@ describe("useDataTable URL state", () => {
         async (ids, page) => {
           const { result, updates, unmount } = renderTable(
             toSearch({ page: String(page), ...pickFilterParams(ids) }),
-            { rowCount: 1000, shallow: false, debounceMs: 10_000 },
+            { rowCount: 1000, shallow: false },
           );
 
           try {
@@ -147,16 +147,14 @@ const config = createDataTableConfig({
 type TestTableOptions = Partial<UseDataTableProps<Task>> & {
   rowCount?: number;
   shallow?: boolean;
-  debounceMs?: number;
 };
 
-function useTestDataTable({
-  shallow,
-  debounceMs = 10,
-  ...props
-}: TestTableOptions) {
+function useTestDataTable({ shallow, ...props }: TestTableOptions) {
+  const { query, onQueryChange } = useDataTableUrlState(config, { shallow });
   return useDataTable<Task>({
-    state: useDataTableUrlState(config, { shallow, debounceMs }),
+    config,
+    query,
+    onQueryChange,
     data: [],
     columns,
     rowCount: 100,

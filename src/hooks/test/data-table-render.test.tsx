@@ -14,9 +14,10 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -270,7 +271,7 @@ function renderTable() {
     const columns = React.useMemo(() => buildColumns(isEditable), [isEditable]);
 
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

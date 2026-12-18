@@ -32,7 +32,7 @@ npx shadcn@latest add "@diceui/data-table"
 npx shadcn@latest add "@diceui/data-grid"
 \`\`\`
 
-To keep a table's query in the URL, \`useDataTableUrlState\` uses [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework. Tables without it don't need nuqs.`;
+To keep a table's query in the URL, add the \`data-table-url-state\` item too. Its \`useDataTableUrlState\` hook uses [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework. Tables without it don't need nuqs.`;
 
 const LINKS = `## Links
 
@@ -125,24 +125,27 @@ ${LINKS}`,
   "/data-table-query": {
     title: "Data Table with TanStack Query",
     description:
-      "A data table whose rows come from TanStack Query, keyed by the table's debounced query.",
+      "A data table whose rows come from TanStack Query, keyed by the table's query.",
     intro: [
-      `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's page, sorting and filters live in the URL, and the debounced query becomes the query key, so typing a filter sends one request instead of one per key.`,
-      `The first load shows skeleton rows. Later loads keep the rows on screen, dimmed under a progress bar. A failed request keeps the last rows under an error notice with a Retry button.`,
+      `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's page, sorting and filters live in the URL and become the query key. The table waits until typing pauses before it changes the query, so typing a filter sends one request instead of one per key.`,
+      `The first load shows skeleton rows. Later loads keep the previous rows on screen, dimmed under a progress bar. A failed request shows an error notice with a Retry button.`,
     ],
     body: `## Usage
 
-A state hook owns the query, the data source fetches with its debounced \`query\`, and \`useDataTable\` turns the state and the rows into a table:
+\`useDataTable\` takes the query as a controlled \`query\` and \`onQueryChange\` pair, like an input's \`value\` and \`onChange\`. \`useDataTableUrlState\` keeps that pair in the URL:
 
 \`\`\`tsx
-const state = useDataTableUrlState(tasksTableConfig);
+const { query, onQueryChange } = useDataTableUrlState(tasksTableConfig);
 const tasks = useQuery({
-  queryKey: ["tasks", state.query],
-  queryFn: ({ signal }) => fetchTasks(state.query, { signal }),
+  queryKey: ["tasks", query],
+  queryFn: ({ signal }) => fetchTasks(query, { signal }),
+  placeholderData: keepPreviousData,
   retry: 1,
 });
 const { table } = useDataTable({
-  state,
+  config: tasksTableConfig,
+  query,
+  onQueryChange,
   columns,
   data: tasks.data?.rows,
   rowCount: tasks.data?.rowCount,
@@ -153,10 +156,34 @@ const { table } = useDataTable({
 \`\`\`
 
 - \`fetchTasks\` builds its request with \`tasksTableConfig.serialize(query)\`, and the route reads it back with \`tasksTableConfig.parse(searchParams)\`.
-- Pass \`data\` as \`undefined\` until rows arrive, not \`[]\`: \`[]\` means an empty result. The table keeps the last rows itself while a new query loads or fails.
+- Pass \`data\` as \`undefined\` until rows arrive, not \`[]\`: \`[]\` means an empty result. \`placeholderData: keepPreviousData\` keeps the previous page on screen while the next one loads.
 - Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
-- \`useDataTableState\` keeps the query in React state instead of the URL, for apps without nuqs. A table that filters, sorts and pages \`data\` in memory leaves out \`state\`.
+- Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once.
+
+### Other places to keep the query
+
+The pair works with any state. React state needs no extra hook:
+
+\`\`\`tsx
+const [query, setQuery] = React.useState(tasksTableConfig.defaultQuery);
+const { table } = useDataTable({ config: tasksTableConfig, query, onQueryChange: setQuery, ... });
+\`\`\`
+
+A router reads the query from its search params and writes it back with \`config.serialize\`:
+
+\`\`\`tsx
+const { table } = useDataTable({
+  config: tasksTableConfig,
+  query: tasksTableConfig.parse(searchParams),
+  onQueryChange: (next) => router.replace(pathname + tasksTableConfig.serialize(next)),
+  ...
+});
+\`\`\`
+
+- A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
+- With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.
+- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`config\`, \`query\` and \`onQueryChange\`: \`useDataTable({ data, columns })\`.
 
 ${INSTALL}
 

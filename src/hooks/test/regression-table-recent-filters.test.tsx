@@ -13,7 +13,8 @@ import { useDataTable as useAriaDataTable } from "@/registry/bases/aria/hooks/us
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -152,7 +153,7 @@ describe("DataTableFacetedFilter (radix)", () => {
   it("shows new option counts when the server sends them", () => {
     function Harness({ todoCount }: { todoCount: number }) {
       const { table } = useDataTable<Task>({
-        state: useDataTableUrlState(config),
+        ...useUrlQuery(config),
         data: rows,
         columns: getColumns({ min: 0, max: 24, todoCount }),
         rowCount: rows.length,
@@ -187,7 +188,7 @@ describe("DataTableFacetedFilter (radix)", () => {
 function renderAriaToolbar(columns: ReturnType<typeof getColumns>) {
   function Harness() {
     const { table } = useAriaDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data: rows,
       columns,
       getRowId: (row) => row.id,
@@ -222,7 +223,7 @@ function renderRadixToolbar({
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

@@ -1,21 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
+import * as React from "react";
 import { describe, expect, it } from "vitest";
 
+import type { InferDataTableQuery } from "@/lib/data-table-config";
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type { DataTableMode } from "@/lib/data-table-state";
 
 import { tasksTableConfig } from "@/app/lib/validations";
-import {
-  useDataTable,
-  useDataTableState,
-} from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 interface Task {
   id: string;
   title: string;
 }
+
+type TasksQuery = InferDataTableQuery<typeof tasksTableConfig>;
 
 describe("useDataTable types", () => {
   it("compiles the working calls and rejects the misuse cases", () => {
@@ -29,7 +29,7 @@ const columns = columnHelper.columns([
 ]);
 const rows: Task[] = [];
 
-function useTypeCases(dynamicMode: DataTableMode) {
+function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
   useDataTable({
     data: rows,
     columns,
@@ -41,13 +41,17 @@ function useTypeCases(dynamicMode: DataTableMode) {
     },
   });
 
-  const state = useDataTableUrlState(tasksTableConfig);
+  const { query, onQueryChange, isPending } =
+    useDataTableUrlState(tasksTableConfig);
   const tasks = useQuery({
-    queryKey: ["tasks", state.query],
+    queryKey: ["tasks", query],
     queryFn: () => ({ rows, rowCount: 0 }),
+    placeholderData: keepPreviousData,
   });
   useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: tasks.data?.rows,
     rowCount: tasks.data?.rowCount,
@@ -55,78 +59,94 @@ function useTypeCases(dynamicMode: DataTableMode) {
     error: tasks.error,
     onRetry: () => void tasks.refetch(),
   });
-  const search: string = tasksTableConfig.serialize(state.query);
+  const search: string = tasksTableConfig.serialize(query);
   void search;
   void tasksTableConfig.parse(new URLSearchParams(search));
   void tasksTableConfig.defaultQuery.perPage;
 
-  const serverComponentState = useDataTableUrlState(tasksTableConfig, {
-    shallow: false,
-  });
   useDataTable({
-    state: serverComponentState,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
+    isFetching: isPending,
     columns,
     data: rows,
     rowCount: 0,
   });
 
-  const localState = useDataTableState(tasksTableConfig, {
-    defaultQuery: { perPage: 20 },
-  });
-  useDataTable({ state: localState, columns, data: rows, rowCount: 0 });
-
-  const clientUrlState = useDataTableUrlState(tasksTableConfig, {
-    mode: "client",
-  });
-  useDataTable({ state: clientUrlState, columns, data: rows });
-
-  const dynamicState = useDataTableUrlState(tasksTableConfig, {
-    mode: dynamicMode,
-  });
-  useDataTable({ state: dynamicState, columns, data: rows, rowCount: 0 });
-
+  const [localQuery, setLocalQuery] = React.useState<TasksQuery>(
+    tasksTableConfig.defaultQuery,
+  );
   useDataTable({
-    data: rows,
-    columns,
-    // @ts-expect-error A config goes to a state hook, not to the table.
     config: tasksTableConfig,
+    query: localQuery,
+    onQueryChange: setLocalQuery,
+    columns,
+    data: rows,
+    rowCount: 0,
   });
+
   useDataTable({
-    state,
+    config: tasksTableConfig,
+    query: tasksTableConfig.parse(searchParams),
+    onQueryChange: (next) => void tasksTableConfig.serialize(next),
+    columns,
+    data: rows,
+  });
+
+  useDataTable({
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
+    mode: "client",
+    columns,
+    data: rows,
+  });
+
+  useDataTable({
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
+    ...(isClientMode ? { mode: "client" } : { rowCount: 0 }),
+    columns,
+    data: rows,
+  });
+
+  useDataTable({
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: rows,
     // @ts-expect-error `rowCount` is the only count.
     pageCount: 1,
   });
+  // @ts-expect-error A table without a query sorts and pages its own rows.
+  useDataTable({ data: rows, columns, mode: "client" });
   useDataTable({
-    data: rows,
-    columns,
-    // @ts-expect-error The mode follows from `state`.
-    mode: "client",
-  });
-  useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: rows,
     // @ts-expect-error URL options belong to useDataTableUrlState.
     shallow: false,
   });
+  // @ts-expect-error A query needs its config.
+  useDataTable({ query, onQueryChange, columns, data: rows });
+  // @ts-expect-error A query needs onQueryChange.
+  useDataTable({ config: tasksTableConfig, query, columns, data: rows });
   useDataTable({
-    state,
-    columns,
-    data: rows,
-    // @ts-expect-error The table reads the query from `state` only.
-    query: tasksTableConfig.defaultQuery,
-  });
-  useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: rows,
     // @ts-expect-error The table works out its own status.
     status: tasks.status,
   });
   // @ts-expect-error `data` is required; pass `undefined` until rows arrive.
-  useDataTable({ state, columns });
+  useDataTable({ config: tasksTableConfig, query, onQueryChange, columns });
   // @ts-expect-error A client table counts its own rows.
   useDataTable({
     data: rows,
@@ -135,27 +155,36 @@ function useTypeCases(dynamicMode: DataTableMode) {
   });
   // @ts-expect-error A client table counts its own rows.
   useDataTable({
-    state: clientUrlState,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
+    mode: "client",
     columns,
     data: rows,
     rowCount: 10,
   });
   // @ts-expect-error The config decides the global filter.
   useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: rows,
     enableGlobalFilter: true,
   });
   // @ts-expect-error The config decides the page sizes.
   useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: rows,
     pageSizeOptions: [10],
   });
   useDataTable({
-    state,
+    config: tasksTableConfig,
+    query,
+    onQueryChange,
     columns,
     data: rows,
     initialState: {
@@ -163,16 +192,19 @@ function useTypeCases(dynamicMode: DataTableMode) {
       sorting: [{ id: "title", desc: true }],
     },
   });
-
-  // @ts-expect-error `query` is the debounced query; `fetchQuery` is gone.
-  void state.fetchQuery;
-  // @ts-expect-error The debounce state isn't public.
-  void state.isDebouncing;
+  useDataTable({
+    config: tasksTableConfig,
+    // @ts-expect-error The query must match the config.
+    query: { ...query, sorting: [{ id: "nope", desc: true }] },
+    onQueryChange,
+    columns,
+    data: rows,
+  });
 
   useDataTableUrlState(
     // @ts-expect-error Configs come from createDataTableConfig.
     { parse: () => tasksTableConfig.defaultQuery },
   );
-  // @ts-expect-error Local state always fetches; a client table omits `state`.
-  useDataTableState(tasksTableConfig, { mode: "client" });
+  // @ts-expect-error The table decides server or client mode.
+  useDataTableUrlState(tasksTableConfig, { mode: "client" });
 }

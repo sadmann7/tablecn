@@ -15,10 +15,11 @@ import { useDataTable as useBaseDataTable } from "@/registry/bases/base/hooks/us
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableSelectColumn as getRadixSelectColumn } from "@/registry/bases/radix/components/data-table/data-table-select-column";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -154,7 +155,7 @@ function renderDataTable({
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

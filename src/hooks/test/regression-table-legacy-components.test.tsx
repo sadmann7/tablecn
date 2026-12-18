@@ -26,12 +26,13 @@ import { DataTableColumnHeader } from "@/registry/bases/radix/components/data-ta
 import { DataTableFilterMenu } from "@/registry/bases/radix/components/data-table/data-table-filter-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import {
   Command,
   CommandItem,
   CommandList,
 } from "@/registry/bases/radix/ui/command";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -257,7 +258,7 @@ function toCalendarDay(date: Date) {
 function renderToolbar(searchParams: string) {
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -282,7 +283,7 @@ function renderFilterMenu(filters: ColumnFilterItem[]) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

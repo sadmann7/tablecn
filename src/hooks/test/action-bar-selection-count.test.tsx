@@ -15,8 +15,9 @@ import { generatePeople, type Person } from "@/app/data-grid/lib/seeds";
 import { createDataTableConfig } from "@/lib/data-table-config";
 import { useDataGrid } from "@/registry/bases/radix/hooks/use-data-grid";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/app/lib/actions", () => ({
   deleteTasks: vi.fn(),
@@ -72,7 +73,7 @@ describe("TasksTableActionBar", () => {
 
     function Harness() {
       const { table } = useDataTable<Task>({
-        state: useDataTableUrlState(config, { mode: "client" }),
+        ...useUrlQuery(config, "client"),
         data: tasks,
         columns: taskColumns,
         getRowId: (row) => row.id,

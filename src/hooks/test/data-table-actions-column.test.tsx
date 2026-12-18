@@ -17,12 +17,13 @@ import { DropdownMenuItem as BaseDropdownMenuItem } from "@/registry/bases/base/
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { getDataTableActionsColumn as getRadixActionsColumn } from "@/registry/bases/radix/components/data-table/data-table-actions-column";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DropdownMenuItem as RadixDropdownMenuItem } from "@/registry/bases/radix/ui/dropdown-menu";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableActionsColumn as getUiSdkActionsColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-actions-column";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 import { DropdownMenuItem as UiSdkDropdownMenuItem } from "@/registry/bases/ui-sdk/ui/dropdown-menu";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -116,7 +117,7 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable({
-          state: useDataTableUrlState(config, { mode: "client" }),
+          ...useUrlQuery(config, "client"),
           data,
           columns,
           getRowId: (row) => row.id,

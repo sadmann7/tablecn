@@ -22,12 +22,13 @@ import { getDataTableSelectColumn as getRadixSelectColumn } from "@/registry/bas
 import { DataTableSkeleton as RadixDataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { getDataTableSelectColumn as getUiSdkSelectColumn } from "@/registry/bases/ui-sdk/components/data-table/data-table-select-column";
 import { DataTableSkeleton as UiSdkDataTableSkeleton } from "@/registry/bases/ui-sdk/components/data-table/data-table-skeleton";
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -296,7 +297,7 @@ function renderTable(ui: Base, search = "") {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -331,7 +332,7 @@ function renderServerTable(ui: Base, rows: Task[], rowCount?: number) {
 
   function Harness(props: { rows: Task[]; rowCount?: number }) {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config),
+      ...useUrlQuery(config),
       data: props.rows,
       rowCount: props.rowCount,
       columns,

@@ -18,10 +18,11 @@ import { DataTableRangeFilter } from "@/registry/bases/radix/components/data-tab
 import { DataTableSliderFilter } from "@/registry/bases/radix/components/data-table/data-table-slider-filter";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -167,7 +168,7 @@ describe("DataTableSliderFilter (aria)", () => {
   it("lets the slider reach the column max when the step does not divide the range", () => {
     function Harness() {
       const { table } = useAriaDataTable<Task>({
-        state: useDataTableUrlState(config, { mode: "client" }),
+        ...useUrlQuery(config, "client"),
         data,
         columns,
         getRowId: (row) => row.id,
@@ -230,11 +231,13 @@ describe.each([
     rows: Task[];
   }) {
     const { table } = useTable<Task>({
-      state: useDataTableUrlState(config, { mode }),
+      ...useUrlQuery(config),
       data: rows,
       columns: toolbarColumns,
       getRowId: (row) => row.id,
-      rowCount: mode === "server" ? rows.length : undefined,
+      ...(mode === "server"
+        ? { rowCount: rows.length }
+        : { mode: "client" as const }),
     });
     return (
       <Table aria-label="Tasks" table={table}>
@@ -415,10 +418,12 @@ function renderToolbar(
 
   function Harness({ rows }: { rows: Task[] }) {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode }),
+      ...useUrlQuery(config),
       data: rows,
       columns: toolbarColumns,
-      rowCount: mode === "server" ? rows.length : undefined,
+      ...(mode === "server"
+        ? { rowCount: rows.length }
+        : { mode: "client" as const }),
       getRowId: (row) => row.id,
     });
     tableRef.current = table;
@@ -475,7 +480,7 @@ function renderRangeFilter(value: [string, string]) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      state: useDataTableUrlState(config, { mode: "client" }),
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

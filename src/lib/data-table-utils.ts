@@ -650,3 +650,14 @@ function pluralize(count: number, noun: string) {
 function formatCount(count: number) {
   return count.toLocaleString("en-US");
 }
+
+const dataTableFrames = new WeakMap<object, HTMLElement>();
+
+export function setDataTableFrame(table: object, frame: HTMLElement | null) {
+  if (frame) dataTableFrames.set(table, frame);
+  else dataTableFrames.delete(table);
+}
+
+export function focusDataTableFrame(table: object) {
+  dataTableFrames.get(table)?.focus();
+}

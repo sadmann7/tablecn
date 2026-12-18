@@ -19,12 +19,14 @@ import * as React from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import {
+  focusDataTableFrame,
   getAriaSort,
   getColumnPinningStyle,
   getColumnSizingStyle,
   getDataTableErrorMessage,
   getResultStatusText,
   getVisibleSelectedRows,
+  setDataTableFrame,
 } from "@/lib/data-table-utils";
 import { DataTablePagination } from "@/registry/bases/radix/components/data-table/data-table-pagination";
 import { Button } from "@/registry/bases/radix/ui/button";
@@ -62,21 +64,16 @@ export function DataTable<TData extends RowData>({
   ...props
 }: DataTableProps<TData>) {
   const dir = useDirection();
-  const frameRef = React.useRef<HTMLDivElement>(null);
   const status = table.options.status ?? "idle";
   const onRetry = table.options.onRetry;
   const errorMessage =
-    status === "error" ? getDataTableErrorMessage(table.options.error) : "";
-  const [noticeMessage, setNoticeMessage] = React.useState<string | null>(null);
-  if (status === "error" && noticeMessage !== errorMessage) {
-    setNoticeMessage(errorMessage);
-  } else if (status === "idle" && noticeMessage !== null) {
-    setNoticeMessage(null);
-  }
+    table.options.error === undefined
+      ? null
+      : getDataTableErrorMessage(table.options.error);
 
   function onRetryClick() {
     onRetry?.();
-    frameRef.current?.focus();
+    focusDataTableFrame(table);
   }
 
   function onTableKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -111,15 +108,15 @@ export function DataTable<TData extends RowData>({
       {...props}
     >
       {children}
-      {noticeMessage !== null ? (
+      {errorMessage !== null ? (
         <DataTableErrorNotice
-          message={noticeMessage}
+          message={errorMessage}
           isRetrying={status !== "error"}
           onRetry={onRetry ? onRetryClick : undefined}
         />
       ) : null}
       <div
-        ref={frameRef}
+        ref={(frame) => setDataTableFrame(table, frame)}
         data-slot="data-table-frame"
         tabIndex={-1}
         className={cn(
@@ -143,7 +140,7 @@ export function DataTable<TData extends RowData>({
       </div>
       <DataTableResultStatus table={table} />
       <div role="alert" className="sr-only">
-        {errorMessage}
+        {status === "error" ? errorMessage : null}
       </div>
       <div className="flex flex-col gap-2.5">
         <DataTablePagination table={table} />
