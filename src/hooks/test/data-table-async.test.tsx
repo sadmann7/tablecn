@@ -528,16 +528,43 @@ describe("useDataTable with a controlled query", () => {
     });
     act(() => getTable().previousPage());
     act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(getTable().state.pagination.pageIndex).toBe(0);
-    act(() => {
-      vi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(400);
     });
 
     expect(queries.map((query) => query.page)).toEqual([2, 1]);
     expect(getQuery().page).toBe(1);
     expect(getTable().state.pagination.pageIndex).toBe(0);
+  });
+
+  it("follows an outside change after the app commits only the last query", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { getTable, setQuery } = renderControlled({}, 100, true);
+
+    act(() => getTable().nextPage());
+    act(() => getTable().previousPage());
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    act(() => setQuery({ ...config.defaultQuery, page: 2 }));
+
+    expect(getTable().state.pagination.pageIndex).toBe(1);
+  });
+
+  it("follows an outside change after a repeated sort", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { getTable, setQuery } = renderControlled({}, 100, true);
+    const ascending: Query["sorting"] = [{ id: "title", desc: false }];
+    const descending: Query["sorting"] = [{ id: "title", desc: true }];
+
+    act(() => getTable().setSorting(ascending));
+    act(() => getTable().setSorting(descending));
+    act(() => getTable().setSorting(ascending));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    act(() => setQuery({ ...config.defaultQuery, sorting: descending }));
+
+    expect(getTable().state.sorting).toEqual(descending);
   });
 
   it("builds a page change on a sort the app has not committed yet", () => {
@@ -777,7 +804,12 @@ const doneFilter = {
   filterId: "done",
 } as const satisfies Query["filters"][number];
 
-function renderControlled(initialQuery: Partial<Query> = {}, commitDelay = 0) {
+function renderControlled(
+  initialQuery: Partial<Query> = {},
+  commitDelay = 0,
+  isLatestOnly = false,
+) {
+  let commitTimer: ReturnType<typeof setTimeout> | undefined;
   const queries: Query[] = [];
   const ref: {
     table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
@@ -800,7 +832,8 @@ function renderControlled(initialQuery: Partial<Query> = {}, commitDelay = 0) {
         queries.push(next);
         if (commitDelay > 0) {
           setRenderCount((count) => count + 1);
-          setTimeout(() => setQuery(next), commitDelay);
+          if (isLatestOnly) clearTimeout(commitTimer);
+          commitTimer = setTimeout(() => setQuery(next), commitDelay);
         } else setQuery(next);
       },
       columns,

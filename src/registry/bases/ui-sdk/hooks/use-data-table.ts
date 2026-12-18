@@ -277,16 +277,16 @@ function useDataTable<
     const sentKeys = previous?.sentKeys ?? [];
     const nextKey = getQueryKey(next);
     const isAtTarget = nextKey === getTargetKey(previous, queryKey);
-    const isSent = !isTyped && !isAtTarget;
-    const nextPending: PendingQuery | null =
-      isAtTarget && sentKeys.length === 0
-        ? null
-        : {
-            query: next,
-            baseKey: queryKey,
-            sentKeys: isSent ? [...sentKeys, nextKey] : sentKeys,
-            isSent: !isTyped || isAtTarget,
-          };
+    const isAtQuery = nextKey === queryKey;
+    const isSent = !isAtTarget && (!isTyped || isAtQuery);
+    const nextPending: PendingQuery | null = isAtQuery
+      ? null
+      : {
+          query: next,
+          baseKey: queryKey,
+          sentKeys: isSent ? [...sentKeys, nextKey] : sentKeys,
+          isSent: isSent || isAtTarget,
+        };
     latestRef.current = { base: current, next, pending: nextPending };
     setPending(nextPending);
     if (isSent) onQueryChange?.(next as InferDataTableQuery<TConfig>);
@@ -480,7 +480,7 @@ function getCommittedPending(
   pending: PendingQuery,
   queryKey: string,
 ): PendingQuery | null {
-  const index = pending.sentKeys.indexOf(queryKey);
+  const index = pending.sentKeys.lastIndexOf(queryKey);
   if (index === -1) return null;
   const sentKeys = pending.sentKeys.slice(index + 1);
   if (sentKeys.length === 0 && pending.isSent) return null;
