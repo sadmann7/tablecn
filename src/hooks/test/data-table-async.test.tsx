@@ -468,12 +468,104 @@ describe("useDataTable with a controlled query", () => {
     expect(getTable().state.pagination.pageIndex).toBe(2);
   });
 
-  it("shows a page past the end as the last page without changing the query", () => {
-    const { queries, getTable, getQuery } = renderControlled({ page: 9 });
+  it("shows a page past the end as it is and goes back one page from it", () => {
+    const { queries, getTable } = renderControlled({ page: 9 });
 
-    expect(getTable().state.pagination.pageIndex).toBe(2);
-    expect(getQuery().page).toBe(9);
+    expect(getTable().state.pagination.pageIndex).toBe(8);
     expect(queries).toHaveLength(0);
+
+    act(() => getTable().previousPage());
+
+    expect(queries.map((query) => query.page)).toEqual([8]);
+  });
+
+  it("keeps typed text while the app commits the query later", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { queries, getTable } = renderControlled({}, 100);
+
+    typeTitle(getTable, "abc");
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(getTable().state.columnFilters[0]?.value).toBe("abc");
+
+    act(() => getTable().setColumnFilters([{ id: "title", value: "abcd" }]));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(queries.map((query) => query.filters[0]?.value)).toEqual([
+      "abc",
+      "abcd",
+    ]);
+    expect(getTable().state.columnFilters[0]?.value).toBe("abcd");
+  });
+
+  it("drops a committed change when the app goes back to the query before it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { getTable, setQuery } = renderControlled({}, 100);
+
+    act(() => getTable().setSorting([{ id: "title", desc: true }]));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    act(() => setQuery(config.defaultQuery));
+
+    expect(getTable().state.sorting).toEqual(config.defaultQuery.sorting);
+  });
+
+  it("builds a page change on a sort the app has not committed yet", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { queries, getTable } = renderControlled({}, 100);
+
+    act(() => getTable().setSorting([{ id: "title", desc: true }]));
+    act(() => getTable().nextPage());
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(queries.at(-1)).toMatchObject({
+      page: 2,
+      sorting: [{ id: "title", desc: true }],
+    });
+  });
+
+  it("applies an operator change on a typed filter at once", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { queries, getTable } = renderControlled();
+
+    typeTitle(getTable, "bug");
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    act(() =>
+      getTable().setColumnFilters((filters) =>
+        filters.map((filter) => ({ ...filter, operator: "notILike" })),
+      ),
+    );
+
+    expect(queries.map((query) => query.filters[0]?.operator)).toEqual([
+      "iLike",
+      "notILike",
+    ]);
+  });
+
+  it("keeps the page when filters only change order", () => {
+    const titleFilter = {
+      id: "title",
+      value: "bug",
+      variant: "text",
+      operator: "iLike",
+      filterId: "bug",
+    } as const satisfies Query["filters"][number];
+    const { queries, getTable } = renderControlled({
+      page: 2,
+      filters: [titleFilter, doneFilter],
+    });
+
+    act(() => getTable().setColumnFilters([doneFilter, titleFilter]));
+
+    expect(queries.map((query) => query.page)).toEqual([2]);
   });
 
   it("keeps the query an app sets while the rows are for another one", () => {
@@ -531,7 +623,7 @@ describe("useDataTable with a controlled query", () => {
 });
 
 describe("useDataTableUrlState with server components", () => {
-  it("shows the last page without writing it back to the URL", () => {
+  it("shows a page past the end without writing a page back to the URL", () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
 
     function Harness() {
@@ -557,7 +649,7 @@ describe("useDataTableUrlState with server components", () => {
     );
 
     expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("false");
-    expect(screen.getByText(/Page 3/).textContent).toMatch(/Page 3\s*of 3/);
+    expect(screen.getByText(/Page 9/).textContent).toMatch(/Page 9\s*of 3/);
     expect(onUrlUpdate).not.toHaveBeenCalled();
   });
 
@@ -659,7 +751,7 @@ const doneFilter = {
   filterId: "done",
 } as const satisfies Query["filters"][number];
 
-function renderControlled(initialQuery: Partial<Query> = {}) {
+function renderControlled(initialQuery: Partial<Query> = {}, commitDelay = 0) {
   const queries: Query[] = [];
   const ref: {
     table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
@@ -672,14 +764,18 @@ function renderControlled(initialQuery: Partial<Query> = {}) {
       ...config.defaultQuery,
       ...initialQuery,
     });
+    const [, setRenderCount] = React.useState(0);
     ref.query = query;
     ref.setQuery = setQuery;
     const { table } = radixHooks.useDataTable({
       config,
-      query,
+      query: commitDelay > 0 ? config.parse(config.serialize(query)) : query,
       onQueryChange: (next) => {
         queries.push(next);
-        setQuery(next);
+        if (commitDelay > 0) {
+          setRenderCount((count) => count + 1);
+          setTimeout(() => setQuery(next), commitDelay);
+        } else setQuery(next);
       },
       columns,
       data: tasks.slice(0, 2),

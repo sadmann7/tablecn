@@ -127,6 +127,7 @@ type UseDataTableProps<
 interface PendingQuery {
   query: DataTableQuery;
   baseKey: string;
+  isSent: boolean;
 }
 
 interface FiltersDraft {
@@ -192,7 +193,11 @@ function useDataTable<
 
   const queryKey = queryProp ? getQueryKey(queryProp) : "";
   const [pending, setPending] = React.useState<PendingQuery | null>(null);
-  const pendingQuery = pending?.baseKey === queryKey ? pending.query : null;
+  if (pending && pending.baseKey !== queryKey) setPending(null);
+  const activePending = pending?.baseKey === queryKey ? pending : null;
+  const pendingQuery = activePending?.query ?? null;
+  const typingQuery =
+    activePending && !activePending.isSent ? activePending.query : null;
   const query: DataTableQuery | undefined = pendingQuery ?? queryProp;
 
   const onQueryChangeRef = React.useRef(onQueryChange);
@@ -201,13 +206,15 @@ function useDataTable<
   });
 
   React.useEffect(() => {
-    if (!pendingQuery) return;
+    if (!typingQuery) return;
     const timer = setTimeout(() => {
-      setPending(null);
-      onQueryChangeRef.current?.(pendingQuery as InferDataTableQuery<TConfig>);
+      setPending((current) =>
+        current?.query === typingQuery ? { ...current, isSent: true } : current,
+      );
+      onQueryChangeRef.current?.(typingQuery as InferDataTableQuery<TConfig>);
     }, TYPING_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [pendingQuery]);
+  }, [typingQuery]);
 
   const hasError = error !== undefined && error !== null;
   const status = getDataTableStatus({
@@ -217,11 +224,7 @@ function useDataTable<
   });
 
   const perPage = query?.perPage ?? 0;
-  const lastPage =
-    isManual && status === "idle" && rowCount !== undefined
-      ? Math.max(Math.ceil(rowCount / perPage), 1)
-      : Number.POSITIVE_INFINITY;
-  const page = Math.min(query?.page ?? 1, lastPage);
+  const page = query?.page ?? 1;
   const pagination = React.useMemo<PaginationState>(
     () => ({ pageIndex: page - 1, pageSize: perPage }),
     [page, perPage],
@@ -255,14 +258,12 @@ function useDataTable<
   ) {
     const next = mergeQuery(getLatestQuery(current), patch);
     latestRef.current = { base: current, next };
-    if (isTyped) {
-      setPending({ query: next, baseKey: queryKey });
+    if (getQueryKey(next) === queryKey) {
+      setPending(null);
       return;
     }
-    setPending(null);
-    if (getQueryKey(next) !== queryKey) {
-      onQueryChange?.(next as InferDataTableQuery<TConfig>);
-    }
+    setPending({ query: next, baseKey: queryKey, isSent: !isTyped });
+    if (!isTyped) onQueryChange?.(next as InferDataTableQuery<TConfig>);
   }
 
   function getControlledOptions(
@@ -274,7 +275,7 @@ function useDataTable<
     function onPaginationChange(updater: Updater<PaginationState>) {
       const latest = getLatestQuery(current);
       const next = functionalUpdate(updater, {
-        pageIndex: Math.min(latest.page, lastPage) - 1,
+        pageIndex: latest.page - 1,
         pageSize: latest.perPage,
       });
       updateQuery(current, {
@@ -328,7 +329,11 @@ function useDataTable<
       const isTyped =
         changedIds.length > 0 &&
         activeFilters.length >= latestFilters.length &&
-        changedIds.every((id) => TYPED_VARIANTS.has(filterVariants[id]));
+        changedIds.every(
+          (id) =>
+            TYPED_VARIANTS.has(filterVariants[id]) &&
+            getHasSameOperators(latestFilters, activeFilters, id),
+        );
       updateQuery(current, { filters: activeFilters }, isTyped);
     }
 
@@ -416,7 +421,9 @@ function mergeQuery(
 ): DataTableQuery {
   const resetsPage =
     patch.page === undefined &&
-    (patch.filters !== undefined ||
+    ((patch.filters !== undefined &&
+      getColumnFiltersKey(patch.filters) !==
+        getColumnFiltersKey(query.filters)) ||
       patch.sorting !== undefined ||
       patch.joinOperator !== undefined ||
       patch.globalFilter !== undefined);
@@ -449,6 +456,21 @@ function getChangedFilterIds(
       getColumnFiltersKey(previous.filter((filter) => filter.id === id)) !==
       getColumnFiltersKey(next.filter((filter) => filter.id === id)),
   );
+}
+
+function getHasSameOperators(
+  previous: ColumnFilterItem[],
+  next: ColumnFilterItem[],
+  id: string,
+) {
+  const previousOperators = previous
+    .filter((filter) => filter.id === id)
+    .map((filter) => filter.operator);
+  if (previousOperators.length === 0) return true;
+  const nextOperators = next
+    .filter((filter) => filter.id === id)
+    .map((filter) => filter.operator);
+  return JSON.stringify(previousOperators) === JSON.stringify(nextOperators);
 }
 
 function getFilterColumnOrder(filters: ColumnFilterItem[]) {

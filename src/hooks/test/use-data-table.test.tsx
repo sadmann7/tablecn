@@ -182,20 +182,15 @@ describe("useDataTable", () => {
     expect(getLastSearch()?.get("joinOperator")).toBe("or");
   });
 
-  it("shows a page past the server's last page as the last page and leaves the URL alone", async () => {
+  it("shows a page past the server's last page as it is and leaves the URL alone", async () => {
     const { result, updates } = renderDataTable("?page=999", {
       rowCount: 40,
     });
 
-    expect(result.current.table.state.pagination.pageIndex).toBe(3);
+    expect(result.current.table.state.pagination.pageIndex).toBe(998);
+    expect(result.current.table.getCanNextPage()).toBe(false);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(updates).toHaveLength(0);
-  });
-
-  it("shows page 1 when the server has no rows", () => {
-    const { result } = renderDataTable("?page=999", { rowCount: 0 });
-
-    expect(result.current.table.state.pagination.pageIndex).toBe(0);
   });
 
   it("keeps the page when the server's row count is unknown or the table is client-side", async () => {
