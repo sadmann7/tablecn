@@ -491,6 +491,10 @@ describe("useDataTable with a controlled query", () => {
 
     act(() => getTable().setColumnFilters([{ id: "title", value: "abcd" }]));
     act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(getTable().state.columnFilters[0]?.value).toBe("abcd");
+    act(() => {
       vi.advanceTimersByTime(1000);
     });
 
@@ -512,6 +516,28 @@ describe("useDataTable with a controlled query", () => {
     act(() => setQuery(config.defaultQuery));
 
     expect(getTable().state.sorting).toEqual(config.defaultQuery.sorting);
+  });
+
+  it("goes back a page before the app commits the page change", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { queries, getTable, getQuery } = renderControlled({}, 200);
+
+    act(() => getTable().nextPage());
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    act(() => getTable().previousPage());
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(getTable().state.pagination.pageIndex).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(queries.map((query) => query.page)).toEqual([2, 1]);
+    expect(getQuery().page).toBe(1);
+    expect(getTable().state.pagination.pageIndex).toBe(0);
   });
 
   it("builds a page change on a sort the app has not committed yet", () => {

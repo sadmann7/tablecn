@@ -127,6 +127,7 @@ type UseDataTableProps<
 interface PendingQuery {
   query: DataTableQuery;
   baseKey: string;
+  sentKeys: string[];
   isSent: boolean;
 }
 
@@ -193,25 +194,37 @@ function useDataTable<
 
   const queryKey = queryProp ? getQueryKey(queryProp) : "";
   const [pending, setPending] = React.useState<PendingQuery | null>(null);
-  if (pending && pending.baseKey !== queryKey) setPending(null);
+  if (pending && pending.baseKey !== queryKey) {
+    setPending(getCommittedPending(pending, queryKey));
+  }
   const activePending = pending?.baseKey === queryKey ? pending : null;
   const pendingQuery = activePending?.query ?? null;
   const typingQuery =
     activePending && !activePending.isSent ? activePending.query : null;
   const query: DataTableQuery | undefined = pendingQuery ?? queryProp;
 
-  const onQueryChangeRef = React.useRef(onQueryChange);
+  const syncRef = React.useRef({ onQueryChange, activePending, queryKey });
   React.useLayoutEffect(() => {
-    onQueryChangeRef.current = onQueryChange;
+    syncRef.current = { onQueryChange, activePending, queryKey };
   });
 
   React.useEffect(() => {
     if (!typingQuery) return;
     const timer = setTimeout(() => {
-      setPending((current) =>
-        current?.query === typingQuery ? { ...current, isSent: true } : current,
-      );
-      onQueryChangeRef.current?.(typingQuery as InferDataTableQuery<TConfig>);
+      const { onQueryChange, activePending, queryKey } = syncRef.current;
+      if (activePending?.query !== typingQuery) return;
+      const typingKey = getQueryKey(typingQuery);
+      const isSent = typingKey === getTargetKey(activePending, queryKey);
+      setPending({
+        ...activePending,
+        isSent: true,
+        sentKeys: isSent
+          ? activePending.sentKeys
+          : [...activePending.sentKeys, typingKey],
+      });
+      if (!isSent) {
+        onQueryChange?.(typingQuery as InferDataTableQuery<TConfig>);
+      }
     }, TYPING_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [typingQuery]);
@@ -219,7 +232,7 @@ function useDataTable<
   const hasError = error !== undefined && error !== null;
   const status = getDataTableStatus({
     hasData: data !== undefined,
-    isFetching: isFetching || (isManual && pendingQuery !== null),
+    isFetching: isFetching || (isManual && typingQuery !== null),
     hasError,
   });
 
@@ -244,6 +257,7 @@ function useDataTable<
   const latestRef = React.useRef<{
     base: DataTableQuery;
     next: DataTableQuery;
+    pending: PendingQuery | null;
   } | null>(null);
 
   function getLatestQuery(current: DataTableQuery) {
@@ -256,14 +270,26 @@ function useDataTable<
     patch: Partial<DataTableQuery>,
     isTyped = false,
   ) {
-    const next = mergeQuery(getLatestQuery(current), patch);
-    latestRef.current = { base: current, next };
-    if (getQueryKey(next) === queryKey) {
-      setPending(null);
-      return;
-    }
-    setPending({ query: next, baseKey: queryKey, isSent: !isTyped });
-    if (!isTyped) onQueryChange?.(next as InferDataTableQuery<TConfig>);
+    const latest = latestRef.current;
+    const isChained = latest?.base === current;
+    const next = mergeQuery(isChained ? latest.next : current, patch);
+    const previous = isChained ? latest.pending : activePending;
+    const sentKeys = previous?.sentKeys ?? [];
+    const nextKey = getQueryKey(next);
+    const isAtTarget = nextKey === getTargetKey(previous, queryKey);
+    const isSent = !isTyped && !isAtTarget;
+    const nextPending: PendingQuery | null =
+      isAtTarget && sentKeys.length === 0
+        ? null
+        : {
+            query: next,
+            baseKey: queryKey,
+            sentKeys: isSent ? [...sentKeys, nextKey] : sentKeys,
+            isSent: !isTyped || isAtTarget,
+          };
+    latestRef.current = { base: current, next, pending: nextPending };
+    setPending(nextPending);
+    if (isSent) onQueryChange?.(next as InferDataTableQuery<TConfig>);
   }
 
   function getControlledOptions(
@@ -444,6 +470,21 @@ function getQueryKey(query: DataTableQuery) {
     getColumnFiltersKey(query.filters),
     getFilterColumnOrder(query.filters),
   ]);
+}
+
+function getTargetKey(pending: PendingQuery | null, queryKey: string) {
+  return pending?.sentKeys.at(-1) ?? queryKey;
+}
+
+function getCommittedPending(
+  pending: PendingQuery,
+  queryKey: string,
+): PendingQuery | null {
+  const index = pending.sentKeys.indexOf(queryKey);
+  if (index === -1) return null;
+  const sentKeys = pending.sentKeys.slice(index + 1);
+  if (sentKeys.length === 0 && pending.isSent) return null;
+  return { ...pending, baseKey: queryKey, sentKeys };
 }
 
 function getChangedFilterIds(

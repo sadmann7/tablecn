@@ -160,7 +160,7 @@ const { table } = useDataTable({
 - Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
 - Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once.
-- The table shows its latest change until \`query\` catches up, so a router that commits a step later doesn't undo typed text or a sort.
+- The table shows its latest change until \`query\` catches up, so a router that commits a step later doesn't undo typed text or a sort. Pass every query back through \`query\`; the table keeps showing a change the app drops.
 - The table shows the page in \`query\` even past the last page, with the pager to step back. Clamp the page on the server if a stale link should land on the last page instead.
 
 ### Other places to keep the query
