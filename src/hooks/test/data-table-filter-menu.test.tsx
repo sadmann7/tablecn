@@ -22,6 +22,8 @@ import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/
 import { DataTableFilterMenu as UiSdkDataTableFilterMenu } from "@/registry/bases/ui-sdk/components/data-table/data-table-filter-menu";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -297,6 +299,7 @@ const config = createDataTableConfig({
     status: { variant: "select" },
     done: { variant: "boolean" },
   },
+  enableGlobalFilter: true,
 });
 
 function renderFilterMenu(
@@ -308,8 +311,7 @@ function renderFilterMenu(
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config: tableConfig,
-      mode: "client",
+      ...useUrlQuery(tableConfig, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

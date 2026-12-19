@@ -50,6 +50,7 @@ export function getBasesDataTableColumns({
       cell: ({ cell }) => <div>{cell.getValue()}</div>,
       meta: { label: copy.labels.code },
       enableHiding: false,
+      enableSorting: false,
     }),
     columnHelper.accessor("title", {
       header: ({ column }) => renderHeader(column),
@@ -63,6 +64,7 @@ export function getBasesDataTableColumns({
       ),
       meta: {
         label: copy.labels.title,
+        variant: "text",
         placeholder: copy.titlePlaceholder,
         icon: Text,
       },
@@ -83,6 +85,7 @@ export function getBasesDataTableColumns({
       },
       meta: {
         label: copy.labels.status,
+        variant: "select",
         options: tasks.status.enumValues.map((status) => ({
           label: copy.statusLabels[status],
           value: status,
@@ -107,6 +110,7 @@ export function getBasesDataTableColumns({
       },
       meta: {
         label: copy.labels.priority,
+        variant: "select",
         options: tasks.priority.enumValues.map((priority) => ({
           label: copy.priorityLabels[priority],
           value: priority,
@@ -123,6 +127,7 @@ export function getBasesDataTableColumns({
       ),
       meta: {
         label: copy.labels.estimatedHours,
+        variant: "number",
         ...copy.hours,
         icon: Clock,
       },
@@ -132,6 +137,7 @@ export function getBasesDataTableColumns({
       cell: ({ cell }) => formatDate(cell.getValue()),
       meta: {
         label: copy.labels.createdAt,
+        variant: "date",
         icon: CalendarIcon,
       },
     }),

@@ -71,7 +71,7 @@ export interface DataTableLaunchRequest {
 export interface DataTableLaunchServerState {
   request: string | null;
   rows: DataTableLaunchTask[];
-  pageCount: number;
+  rowCount: number;
   log: DataTableLaunchRequest[];
 }
 
@@ -85,14 +85,14 @@ export type DataTableLaunchServerAction =
     };
 
 export function getInitialServer(): DataTableLaunchServerState {
-  const { rows, pageCount } = queryLaunchTasks({
+  const { rows, rowCount } = queryLaunchTasks({
     filters: [],
     joinOperator: "and",
     sorting: INITIAL_SORTING,
     pagination: INITIAL_PAGINATION,
   });
 
-  return { request: null, rows, pageCount, log: [] };
+  return { request: null, rows, rowCount, log: [] };
 }
 
 export function serverReducer(
@@ -106,7 +106,7 @@ export function serverReducer(
       return {
         request: action.request,
         rows: action.result.rows,
-        pageCount: action.result.pageCount,
+        rowCount: action.result.rowCount,
         log: [
           {
             id: (state.log[0]?.id ?? 0) + 1,

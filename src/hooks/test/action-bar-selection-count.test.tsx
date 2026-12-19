@@ -17,6 +17,8 @@ import { useDataGrid } from "@/registry/bases/radix/hooks/use-data-grid";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { TooltipProvider } from "@/registry/bases/radix/ui/tooltip";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/app/lib/actions", () => ({
   deleteTasks: vi.fn(),
   updateTasks: vi.fn(),
@@ -71,8 +73,7 @@ describe("TasksTableActionBar", () => {
 
     function Harness() {
       const { table } = useDataTable<Task>({
-        config,
-        mode: "client",
+        ...useUrlQuery(config, "client"),
         data: tasks,
         columns: taskColumns,
         getRowId: (row) => row.id,

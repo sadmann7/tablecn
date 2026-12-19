@@ -9,11 +9,12 @@ import type { DataTableColumnConfigs } from "@/lib/data-table-types";
 import { createDataTableConfig } from "@/lib/data-table-config";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 import { useDataTableLaunchServer } from "../hooks/use-data-table-launch-server";
 import { useDataTableLaunchTimeline } from "../hooks/use-data-table-launch-timeline";
 import { useStageScale } from "../hooks/use-stage-scale";
-import { type DataTableLaunchTask, launchTasks } from "../lib/data";
+import { launchTasks } from "../lib/data";
 import {
   COLUMN_SNIPPETS,
   type DataTableLaunchScene,
@@ -93,16 +94,18 @@ export function DataTableLaunchDemo() {
     () => getLaunchConfig(demo.columnCount, urlFilterIds),
     [demo.columnCount, urlFilterIds],
   );
-  const tableProps = {
+  const { query, onQueryChange } = useDataTableUrlState(config);
+  const { table } = useDataTable({
     config,
+    query,
+    onQueryChange,
+    ...(isServerMode
+      ? { rowCount: server.rowCount }
+      : { mode: "client" as const }),
     columns: launchColumns,
-    getRowId: (row: DataTableLaunchTask) => row.id,
-  };
-  const { table } = useDataTable(
-    isServerMode
-      ? { ...tableProps, data: server.rows, pageCount: server.pageCount }
-      : { ...tableProps, data: launchTasks, mode: "client" },
-  );
+    data: isServerMode ? server.rows : launchTasks,
+    getRowId: (row) => row.id,
+  });
 
   const isPending = isServerMode && server.request !== request;
   useDataTableLaunchServer({

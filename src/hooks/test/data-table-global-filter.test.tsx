@@ -23,6 +23,8 @@ import { DataTableAdvancedToolbar as UiSdkDataTableAdvancedToolbar } from "@/reg
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -52,7 +54,10 @@ const columns = columnHelper.columns([
   columnHelper.accessor("title", { id: "title", header: "Title" }),
 ]);
 
-const config = createDataTableConfig({ columns: { title: {} } });
+const config = createDataTableConfig({
+  columns: { title: {} },
+  enableGlobalFilter: true,
+});
 
 const configWithoutSearch = createDataTableConfig({
   columns: { title: {} },
@@ -107,11 +112,13 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable<Task>({
-          mode: "client",
+          ...useUrlQuery(
+            enableGlobalFilter === false ? configWithoutSearch : config,
+            "client",
+          ),
           data,
           columns,
           getRowId: (row) => row.id,
-          config: enableGlobalFilter === false ? configWithoutSearch : config,
         });
         tableRef.current = table;
 

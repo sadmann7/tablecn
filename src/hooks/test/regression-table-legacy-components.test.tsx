@@ -32,6 +32,8 @@ import {
   CommandList,
 } from "@/registry/bases/radix/ui/command";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -77,6 +79,7 @@ const config = createDataTableConfig({
     status: { variant: "select" },
     createdAt: { variant: "date" },
   },
+  enableGlobalFilter: true,
 });
 
 const data: Task[] = [
@@ -255,8 +258,7 @@ function toCalendarDay(date: Date) {
 function renderToolbar(searchParams: string) {
   function Harness() {
     const { table } = useDataTable<Task>({
-      mode: "client",
-      config,
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -281,8 +283,7 @@ function renderFilterMenu(filters: ColumnFilterItem[]) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

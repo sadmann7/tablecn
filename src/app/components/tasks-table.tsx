@@ -28,6 +28,7 @@ import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { DirectionProvider } from "@/registry/bases/radix/ui/direction";
 import {
@@ -79,7 +80,7 @@ export function TasksTable({
   const enableAdvancedFilter = filterMode !== "plain";
 
   const [
-    { data, pageCount },
+    { data, rowCount },
     statusCounts,
     priorityCounts,
     estimatedHoursRange,
@@ -103,6 +104,7 @@ export function TasksTable({
           cell: ({ cell }) => <div>{cell.getValue()}</div>,
           meta: { label: "Task" },
           enableHiding: false,
+          enableSorting: false,
         }),
         columnHelper.accessor("title", {
           header: ({ column }) => <DataTableColumnHeader column={column} />,
@@ -217,17 +219,26 @@ export function TasksTable({
     [countsKey],
   );
 
+  const isClientMode = dataMode === "client";
+  const { query, onQueryChange, isPending } = useDataTableUrlState(
+    tasksTableConfig,
+    { shallow: isClientMode },
+  );
+
   const { table } = useDataTable({
     config: tasksTableConfig,
+    query,
+    onQueryChange,
+    ...(isClientMode
+      ? { mode: "client" }
+      : { rowCount, isFetching: isPending }),
     data,
     columns,
     initialState: {
       columnPinning: { start: ["select"], end: ["actions"] },
     },
     getRowId: (originalRow) => originalRow.id,
-    shallow: false,
     enableRowRangeSelection: true,
-    ...(dataMode === "client" ? { mode: "client" } : { pageCount }),
   });
 
   return (

@@ -35,6 +35,7 @@ import {
 import type {
   ColumnFilterItem,
   DataTableColumnMeta,
+  DataTableStatus,
   JoinOperator,
 } from "@/lib/data-table-types";
 
@@ -73,9 +74,16 @@ interface Table_DataTableFiltering {
   resetJoinOperator: (defaultState?: boolean) => void;
 }
 
+interface TableOptions_DataTableStatus {
+  status?: DataTableStatus;
+  error?: unknown;
+  onRetry?: () => void;
+}
+
 declare module "@tanstack/react-table" {
   interface Plugins {
     dataTableFilteringFeature: TableFeature;
+    dataTableStatusFeature: TableFeature;
   }
 
   interface TableState_FeatureMap {
@@ -87,6 +95,7 @@ declare module "@tanstack/react-table" {
     in out TData extends RowData,
   > {
     dataTableFilteringFeature: TableOptions_DataTableFiltering;
+    dataTableStatusFeature: TableOptions_DataTableStatus;
   }
 
   interface Table_FeatureMap<
@@ -98,6 +107,13 @@ declare module "@tanstack/react-table" {
 }
 
 type DataTableInstance = Table<DataTableFeatures, RowData>;
+
+const dataTableStatusFeature: TableFeature = {
+  getDefaultTableOptions: () => {
+    const options: TableOptions_DataTableStatus = { status: "idle" };
+    return options;
+  },
+};
 
 const dataTableFilteringFeature: TableFeature = {
   getInitialState: (initialState) => ({
@@ -267,6 +283,7 @@ export const dataTableFeatures = tableFeatures({
   rowSelectionFeature,
   rowSortingFeature,
   dataTableFilteringFeature,
+  dataTableStatusFeature,
   filteredRowModel: createDataTableFilteredRowModel(),
   facetedRowModel: createDataTableFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),

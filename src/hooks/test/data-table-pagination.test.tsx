@@ -15,6 +15,8 @@ import { useDataTable as useRadixDataTable } from "@/registry/bases/radix/hooks/
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -38,7 +40,10 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
   title: `Task ${index + 1}`,
 }));
 
-const config = createDataTableConfig({ columns: { title: {} } });
+const config = createDataTableConfig({
+  columns: { title: {} },
+  enableGlobalFilter: true,
+});
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
@@ -63,11 +68,13 @@ describe.each(bases)(
     ) {
       function Harness() {
         const { table } = useDataTable<Task>({
-          config,
+          ...useUrlQuery(config),
           data: rows,
           columns,
           getRowId: (row) => row.id,
-          ...(mode === "server" ? { pageCount: 0 } : { mode: "client" }),
+          ...(mode === "server"
+            ? { rowCount: 0 }
+            : { mode: "client" as const }),
         });
 
         return <DataTable aria-label="Tasks" table={table} />;

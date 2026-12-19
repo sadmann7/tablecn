@@ -23,6 +23,8 @@ import { getDataTableActionsColumn as getUiSdkActionsColumn } from "@/registry/b
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 import { DropdownMenuItem as UiSdkDropdownMenuItem } from "@/registry/bases/ui-sdk/ui/dropdown-menu";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -46,7 +48,10 @@ const data: Task[] = Array.from({ length: 3 }, (_, index) => ({
   title: `Task ${index}`,
 }));
 
-const config = createDataTableConfig({ columns: { title: {} } });
+const config = createDataTableConfig({
+  columns: { title: {} },
+  enableGlobalFilter: true,
+});
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
@@ -112,8 +117,7 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable({
-          config,
-          mode: "client",
+          ...useUrlQuery(config, "client"),
           data,
           columns,
           getRowId: (row) => row.id,

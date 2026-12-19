@@ -12,6 +12,7 @@ import * as React from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import {
+  focusDataTableFrame,
   getColumnNumberOptions,
   getColumnSelectOptions,
   getFilterVariant,
@@ -59,6 +60,7 @@ export function DataTableToolbar<TData extends RowData>({
     table.resetColumnFilters(true);
     table.resetJoinOperator();
     table.resetGlobalFilter(true);
+    focusDataTableFrame(table);
   }
 
   return (

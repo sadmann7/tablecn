@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getColumnFilterParser,
+  getColumnFilterCodec,
   getColumnFilters,
   getColumnFiltersKey,
-  getSortingStateParser,
+  getSortingCodec,
   parseColumnFilter,
   serializeColumnFilter,
 } from "@/lib/data-table-parsers";
@@ -158,17 +158,19 @@ describe("parseColumnFilter", () => {
     });
   });
 
-  it("drops filters without a value when parsing", () => {
-    const parser = getColumnFilterParser("title", "text");
+  it("reads a filter without a value as no filter", () => {
+    const codec = getColumnFilterCodec("title", "text");
 
-    expect(
-      parser
-        .parse(["ilike.", "the", "is.empty"])
-        ?.map((filter) => [filter.operator, filter.value]),
-    ).toEqual([
-      ["iLike", "the"],
-      ["isEmpty", ""],
-    ]);
+    expect(codec.parse("ilike.")).toBeNull();
+    expect(codec.parse("")).toBeNull();
+    expect(codec.parse("the")).toMatchObject({
+      operator: "iLike",
+      value: "the",
+    });
+    expect(codec.parse("is.empty")).toMatchObject({
+      operator: "isEmpty",
+      value: "",
+    });
   });
 });
 
@@ -237,14 +239,14 @@ describe("serializeColumnFilter", () => {
     ).toBe("todo,done");
   });
 
-  it("serializes a column parser as one param per filter", () => {
-    const parser = getColumnFilterParser("estimatedHours", "number");
+  it("serializes one param per filter through the codec", () => {
+    const codec = getColumnFilterCodec("estimatedHours", "number");
 
     expect(
-      parser.serialize([
+      [
         parseColumnFilter("estimatedHours", "number", "gte.2"),
         parseColumnFilter("estimatedHours", "number", "lte.8"),
-      ]),
+      ].map(codec.serialize),
     ).toEqual(["gte.2", "lte.8"]);
   });
 });
@@ -268,8 +270,8 @@ describe("getColumnFilters", () => {
   });
 });
 
-describe("getSortingStateParser", () => {
-  const parser = getSortingStateParser(["title", "createdAt"]);
+describe("getSortingCodec", () => {
+  const parser = getSortingCodec(["title", "createdAt"]);
 
   it("reads the compact form and rejects unknown columns", () => {
     expect(parser.parse("createdAt.desc,title.asc")).toEqual([
@@ -286,13 +288,13 @@ describe("getSortingStateParser", () => {
         { id: "title", desc: false },
       ]),
     ).toBe("createdAt.desc,title.asc");
-    const commaParser = getSortingStateParser(["a,b"] as const);
+    const commaParser = getSortingCodec(["a,b"] as const);
     expect(commaParser.serialize([{ id: "a,b", desc: true }])).toBe(
       JSON.stringify([{ id: "a,b", desc: true }]),
     );
-    expect(
-      getSortingStateParser().serialize([{ id: "[title]", desc: false }]),
-    ).toBe(JSON.stringify([{ id: "[title]", desc: false }]));
+    expect(getSortingCodec().serialize([{ id: "[title]", desc: false }])).toBe(
+      JSON.stringify([{ id: "[title]", desc: false }]),
+    );
     expect(parser.serialize([])).toBe("[]");
   });
 
@@ -304,15 +306,13 @@ describe("getSortingStateParser", () => {
     expect(parser.parse("[")).toBeNull();
     expect(parser.parse("title")).toBeNull();
     expect(parser.parse(".desc")).toBeNull();
-    expect(getSortingStateParser().parse("missing.desc")).toEqual([
+    expect(getSortingCodec().parse("missing.desc")).toEqual([
       { id: "missing", desc: true },
     ]);
-    expect(
-      getSortingStateParser(new Set(["title"])).parse("title.asc"),
-    ).toEqual([{ id: "title", desc: false }]);
-    expect(getSortingStateParser(new Set(["title"])).parse("missing.asc")).toBe(
-      null,
-    );
+    expect(getSortingCodec(new Set(["title"])).parse("title.asc")).toEqual([
+      { id: "title", desc: false },
+    ]);
+    expect(getSortingCodec(new Set(["title"])).parse("missing.asc")).toBe(null);
   });
 
   it("treats the same sort list as equal", () => {
