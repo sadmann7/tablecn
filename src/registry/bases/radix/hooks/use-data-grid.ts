@@ -33,6 +33,7 @@ import type {
   NavigationDirection,
 } from "@/lib/data-grid-types";
 
+import { useDataGridColumnDrag } from "@/hooks/use-data-grid-column-drag";
 import {
   announce,
   type DataGridMessages,
@@ -751,6 +752,15 @@ function useDataGrid<TData extends RowData>({
       onCellScroll: (cell) =>
         revealCell(cell, { shouldFocus: false, shouldScroll: true }),
       onCellFocus: (cell) => focusCellElement(cell),
+      onColumnMove: (columnId, position) => {
+        const column = tableRef.current?.getColumn(columnId);
+        if (column) {
+          announce(
+            messagesRef.current.columnMoved(getColumnLabel(column), position),
+          );
+        }
+        propsRef.current.onColumnMove?.(columnId, position);
+      },
       onClipboardNotice: (notice) => {
         if (notice.paste) {
           announce(messagesRef.current.cellsPasted(notice.paste));
@@ -804,6 +814,10 @@ function useDataGrid<TData extends RowData>({
     tableRef.current = table;
   }
 
+  const { cancelColumnDragRef, onColumnPointerDown } = useDataGridColumnDrag(
+    tableRef,
+    headerRef,
+  );
   const rowSize = table.getRowSize();
 
   const dragDepsRef = useValueAsRef({
@@ -1372,6 +1386,13 @@ function useDataGrid<TData extends RowData>({
 
   React.useEffect(() => {
     function onGlobalKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && cancelColumnDragRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelColumnDragRef.current();
+        return;
+      }
+
       const dataGridElement = dataGridRef.current;
       if (!dataGridElement) return;
 
@@ -1455,7 +1476,7 @@ function useDataGrid<TData extends RowData>({
     const win = ownerWindow(dataGridRef.current);
     win.addEventListener("keydown", onGlobalKeyDown, true);
     return () => win.removeEventListener("keydown", onGlobalKeyDown, true);
-  }, [onEscapeKeyDownRef]);
+  }, [cancelColumnDragRef, onEscapeKeyDownRef]);
 
   React.useEffect(() => {
     const autoFocus = propsRef.current.autoFocus;
@@ -2236,6 +2257,7 @@ function useDataGrid<TData extends RowData>({
       columnVirtualizerRef,
       rowVirtualizerOptions,
       dataGridBodyProps,
+      onColumnPointerDown,
       columnSizeVars,
       dir,
       adjustLayout,
@@ -2245,6 +2267,7 @@ function useDataGrid<TData extends RowData>({
       table,
       rowVirtualizerOptions,
       dataGridBodyProps,
+      onColumnPointerDown,
       columnSizeVars,
       dir,
       adjustLayout,

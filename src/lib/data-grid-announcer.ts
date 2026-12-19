@@ -42,6 +42,7 @@ export interface HistoryChange {
 }
 
 export interface DataGridMessages {
+  columnMoved?: (label: string, position: number) => string;
   sorted: (sorting: SortDescription[]) => string;
   rowSelected: (rowNumber: number) => string;
   rowDeselected: (rowNumber: number) => string;
@@ -84,7 +85,8 @@ export function destroyAnnouncer() {
   announcer = null;
 }
 
-export const defaultDataGridMessages: DataGridMessages = {
+export const defaultDataGridMessages: Required<DataGridMessages> = {
+  columnMoved: (label, position) => `${label} moved to column ${position}`,
   sorted: getSortedMessage,
   rowSelected: (rowNumber) => `Row ${rowNumber} selected`,
   rowDeselected: (rowNumber) => `Row ${rowNumber} deselected`,
