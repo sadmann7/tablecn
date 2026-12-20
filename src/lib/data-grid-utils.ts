@@ -1140,7 +1140,9 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   const { container, targetCell, tableRef, direction, viewportOffset, isRtl } =
     params;
 
-  const containerRect = container.getBoundingClientRect();
+  const containerLeft =
+    container.getBoundingClientRect().left + container.clientLeft;
+  const containerRight = containerLeft + container.clientWidth;
   const cellRect = targetCell.getBoundingClientRect();
 
   const hasNegativeScroll = container.scrollLeft < 0;
@@ -1163,11 +1165,11 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   );
 
   const viewportLeft = isActuallyRtl
-    ? containerRect.left + rightPinnedWidth + viewportOffset
-    : containerRect.left + leftPinnedWidth + viewportOffset;
+    ? containerLeft + rightPinnedWidth + viewportOffset
+    : containerLeft + leftPinnedWidth + viewportOffset;
   const viewportRight = isActuallyRtl
-    ? containerRect.right - leftPinnedWidth - viewportOffset
-    : containerRect.right - rightPinnedWidth - viewportOffset;
+    ? containerRight - leftPinnedWidth - viewportOffset
+    : containerRight - rightPinnedWidth - viewportOffset;
 
   const isFullyVisible =
     cellRect.left >= viewportLeft && cellRect.right <= viewportRight;

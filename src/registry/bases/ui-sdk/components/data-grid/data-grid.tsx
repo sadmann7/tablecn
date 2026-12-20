@@ -427,6 +427,8 @@ function DataGridViewport<TData extends RowData>({
         (committedScrollRef.current.isJumping
           ? SCROLL_JUMP_EXIT_ROWS_PER_COMMIT
           : rowVirtualizer.options.overscan * 2);
+  // Pinning the rows transforms them, which would put the editor over the pinned cells.
+  const isRowsPinned = isScrollJumping && !isEditorBehindPinned;
   const deferredIsScrolling = React.useDeferredValue(isScrolling);
 
   useIsoLayoutEffect(() => {
@@ -619,10 +621,10 @@ function DataGridViewport<TData extends RowData>({
       >
         <div
           data-slot="data-grid-rows"
-          data-pinned={isScrollJumping ? "" : undefined}
+          data-pinned={isRowsPinned ? "" : undefined}
           className="relative h-0 data-pinned:sticky"
           style={
-            isScrollJumping
+            isRowsPinned
               ? {
                   top: insets.headerHeight,
                   transform: `translateY(${-scrollOffset}px)`,

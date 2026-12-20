@@ -134,6 +134,8 @@ const scrollCaseArbitrary = fc
       containerWidth - startPinnedWidth - endPinnedWidth > cellWidth,
   );
 
+const SCROLLBAR_WIDTH = 15;
+
 describe("scrollCellIntoView", () => {
   it("scrolls a cell clear of the pinned columns on both sides", () => {
     fc.assert(
@@ -206,17 +208,13 @@ describe("getCellEditorPlacement", () => {
     ({ gridWidth, isBehindPinned, maxWidth }) => {
       const grid = document.createElement("div");
       grid.setAttribute("role", "grid");
-      const [start, anchor, end] = [
-        { pinned: "start", left: 0, width: 100 },
-        { pinned: undefined, left: 100, width: 80 },
-        { pinned: "end", left: gridWidth - 60, width: 60 },
-      ].map(({ pinned, left, width }) => {
-        const cell = document.createElement("div");
-        cell.dataset.slot = "data-grid-cell";
-        if (pinned) cell.dataset.pinned = pinned;
-        cell.getBoundingClientRect = () => new DOMRect(left, 0, width, 36);
-        return cell;
-      }) as [HTMLElement, HTMLElement, HTMLElement];
+      const start = createCell({ pinned: "start", left: 0, width: 100 });
+      const anchor = createCell({ left: 100, width: 80 });
+      const end = createCell({
+        pinned: "end",
+        left: gridWidth - 60,
+        width: 60,
+      });
       const row = document.createElement("div");
       row.append(start, anchor, end);
       grid.append(row);
@@ -237,6 +235,22 @@ describe("getCellEditorPlacement", () => {
   );
 });
 
+function createCell({
+  pinned,
+  left,
+  width,
+}: {
+  pinned?: "start" | "end";
+  left: number;
+  width: number;
+}) {
+  const cell = document.createElement("div");
+  cell.dataset.slot = "data-grid-cell";
+  if (pinned) cell.dataset.pinned = pinned;
+  cell.getBoundingClientRect = () => new DOMRect(left, 0, width, 36);
+  return cell;
+}
+
 function createScrollTarget({
   containerWidth,
   startPinnedWidth,
@@ -255,7 +269,8 @@ function createScrollTarget({
     },
   });
   container.getBoundingClientRect = () =>
-    ({ left: 0, right: containerWidth }) as DOMRect;
+    ({ left: 0, right: containerWidth + SCROLLBAR_WIDTH }) as DOMRect;
+  Object.defineProperty(container, "clientWidth", { value: containerWidth });
   targetCell.getBoundingClientRect = () =>
     ({
       left: cellLeft - scrollLeft,
