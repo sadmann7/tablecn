@@ -37,7 +37,7 @@ export function useDataGridColumnDrag<TData extends RowData>(
         event.target instanceof Node &&
         event.target.contains(headerRef.current)
       )
-        lastScrollRef.current = event.timeStamp;
+        lastScrollRef.current = performance.now();
     }
     const options = { capture: true, passive: true };
     document.addEventListener("scroll", onScroll, options);
@@ -78,7 +78,7 @@ export function useDataGridColumnDrag<TData extends RowData>(
       // The browser keeps a touch that lands mid-glide, and would cancel the drag.
       if (
         event.pointerType === "touch" &&
-        event.timeStamp - lastScrollRef.current < GLIDE_END_MS
+        performance.now() - lastScrollRef.current < GLIDE_END_MS
       )
         return;
 
