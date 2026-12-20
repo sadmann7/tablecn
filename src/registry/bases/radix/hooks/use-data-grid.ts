@@ -31,6 +31,7 @@ import type {
   CreateRowDetails,
   DataChangeDetails,
   NavigationDirection,
+  UndoRedoSkip,
 } from "@/lib/data-grid-types";
 
 import { useDataGridColumnDrag } from "@/hooks/use-data-grid-column-drag";
@@ -39,7 +40,6 @@ import {
   type DataGridMessages,
   defaultDataGridMessages,
   getHistoryMessage,
-  getIsSameCellValue,
   getRowSelectionMessage,
   getSortingKey,
 } from "@/lib/data-grid-announcer";
@@ -60,6 +60,7 @@ import {
   getIsEventOnScrollbar,
   getIsInGridPopup,
   getIsInPopover,
+  getIsSameCellValue,
   getRowDisplayIndex,
   getSelectionEdgePosition,
   lockScrollAxis,
@@ -152,6 +153,7 @@ function useDataGrid<TData extends RowData>({
     ...defaultDataGridMessages,
     ...messages,
   });
+  const isUndoRedoSkipShownRef = React.useRef(false);
   const editSessionRef = React.useRef<EditSession | null>(null);
   const propsRef = useValueAsRef(props);
   const stableProps = useStableProps(props, propsRef);
@@ -766,6 +768,10 @@ function useDataGrid<TData extends RowData>({
           announce(messagesRef.current.cellsPasted(notice.paste));
         }
         (propsRef.current.onClipboardNotice ?? toastClipboardNotice)(notice);
+      },
+      onUndoRedoSkip: (skip) => {
+        isUndoRedoSkipShownRef.current = true;
+        (propsRef.current.onUndoRedoSkip ?? toastUndoRedoSkip)(skip);
       },
       features: dataGridFeatures,
       data,
@@ -1446,7 +1452,9 @@ function useDataGrid<TData extends RowData>({
       ) {
         event.preventDefault();
         const isRedo = undoRedoKey === "y" || shiftKey;
+        isUndoRedoSkipShownRef.current = false;
         const count = isRedo ? currentTable.redo() : currentTable.undo();
+        if (isUndoRedoSkipShownRef.current) return;
         if (count === 0) {
           toast.info(isRedo ? "No actions to redo" : "No actions to undo");
         } else {
@@ -2332,6 +2340,20 @@ function toastClipboardNotice({ variant, message, paste }: ClipboardNotice) {
   if (variant === "error") toast.error(message);
   else if (paste) toastSilently("success", message);
   else toast.success(message);
+}
+
+function toastUndoRedoSkip({
+  reason,
+  appliedCount,
+  skippedCount,
+}: UndoRedoSkip) {
+  const action = reason === "undo" ? "undone" : "redone";
+  const isSingle = skippedCount === 1;
+  toast.info(
+    appliedCount === 0
+      ? `Nothing ${action} because the ${isSingle ? "cell has" : "cells have"} changed since`
+      : `Action ${action}, except ${skippedCount.toLocaleString()} ${isSingle ? "cell that has" : "cells that have"} changed since`,
+  );
 }
 
 // Sonner's toaster is a live region, and the grid announces this change itself.

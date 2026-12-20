@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getBooleanCellValue,
@@ -10,6 +10,7 @@ import {
   getIsEditableTarget,
   getIsInPopover,
   getIsPointOnScrollbar,
+  getIsSameCellValue,
   getNumberCellValue,
   getOptionCellValue,
   getOptionsCellValue,
@@ -318,6 +319,68 @@ describe("getEmptyCellValue", () => {
     expect(getEmptyCellValue({ editor: () => null, emptyValue: [] })).toEqual(
       [],
     );
+  });
+});
+
+describe("getIsSameCellValue", () => {
+  it.each([
+    [null, ""],
+    [[], undefined],
+    [true, 1],
+    [false, "false"],
+    [5, "5.00"],
+    [
+      ["Ollie", "Heelflip"],
+      ["Ollie", "Heelflip"],
+    ],
+    ["2024-01-15", new Date("2024-01-15")],
+    ["2024-01-15", new Date(2024, 0, 15, 9)],
+    ["2024-01-15", "2024-01-15T00:00:00.000Z"],
+    [new Date("2024-01-15"), new Date("2024-01-15")],
+    [{ lat: 1, label: undefined }, { lat: 1 }],
+    [
+      { id: "a", name: "a.png", size: 1, type: "image/png", url: "blob:a" },
+      { id: "a", name: "a.png", size: 1, type: "image/png", url: "/a.png" },
+    ],
+  ])("treats %j and %j as the same", (a, b) => {
+    expect(getIsSameCellValue(a, b)).toBe(true);
+    expect(getIsSameCellValue(b, a)).toBe(true);
+  });
+
+  it.each([
+    ["Mia", "Theo"],
+    ["Mia", ""],
+    [5, 6],
+    [0, null],
+    [false, null],
+    [false, 1],
+    [true, "Mia"],
+    ["1", "01"],
+    [["Ollie"], ["Heelflip"]],
+    ["2024-01-15", "2024-01-16"],
+    ["2024-01-15", new Date(2024, 0, 17)],
+    [{ lat: 1 }, { lat: 1, lng: 2 }],
+  ])("tells %j and %j apart", (a, b) => {
+    expect(getIsSameCellValue(a, b)).toBe(false);
+    expect(getIsSameCellValue(b, a)).toBe(false);
+  });
+});
+
+describe("getIsSameCellValue in New York", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "America/New_York");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("tells a saved date from the day before it", () => {
+    expect(getIsSameCellValue("2024-01-15", new Date("2024-01-15"))).toBe(true);
+    expect(getIsSameCellValue("2024-01-15", new Date("2024-01-16"))).toBe(
+      false,
+    );
+    expect(getIsSameCellValue("2024-01-15", new Date(2024, 0, 15))).toBe(true);
   });
 });
 
