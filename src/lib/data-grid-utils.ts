@@ -226,36 +226,6 @@ export function getIsSameCellValue(a: unknown, b: unknown): boolean {
   );
 }
 
-function getIsBlankValue(value: unknown) {
-  return (
-    value === null ||
-    value === undefined ||
-    value === "" ||
-    (Array.isArray(value) && value.length === 0)
-  );
-}
-
-function getDateTime(value: unknown) {
-  if (typeof value === "string" && !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) {
-    return null;
-  }
-  if (typeof value !== "string" && !(value instanceof Date)) return null;
-  const time = new Date(value).getTime();
-  return Number.isNaN(time) ? null : time;
-}
-
-// Midnight in UTC already names a calendar day, which is the day before in timezones behind UTC.
-function getIsOnDay(time: number, day: unknown) {
-  if (time % 86_400_000 === 0) return false;
-  return formatDateToString(new Date(time)) === day;
-}
-
-function getIsPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
 export function serializeCellValue(
   value: unknown,
   meta: DataGridColumnMeta | undefined,
@@ -909,6 +879,36 @@ export function getLocaleDecimalMark(): DecimalMark | null {
     .formatToParts(1.5)
     .find((part) => part.type === "decimal")?.value;
   return decimal === "." || decimal === "," ? decimal : null;
+}
+
+function getIsBlankValue(value: unknown) {
+  return (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+function getDateTime(value: unknown) {
+  if (typeof value === "string" && !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) {
+    return null;
+  }
+  if (typeof value !== "string" && !(value instanceof Date)) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+// Midnight in UTC already names a calendar day, which is the day before in timezones behind UTC.
+function getIsOnDay(time: number, day: unknown) {
+  if (time % 86_400_000 === 0) return false;
+  return formatDateToString(new Date(time)) === day;
+}
+
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 function parseNumberText(

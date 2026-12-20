@@ -9,8 +9,8 @@ import type { DataGridFeatures } from "@/lib/data-grid-features";
 
 import { useDataGrid as useBaseDataGrid } from "@/registry/bases/base/hooks/use-data-grid";
 import {
-  useDataGrid as useRadixDataGrid,
   type UseDataGridProps,
+  useDataGrid as useRadixDataGrid,
 } from "@/registry/bases/radix/hooks/use-data-grid";
 import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
 
@@ -65,7 +65,7 @@ describe.each([
       });
       React.useEffect(() => {
         ref.current = { table, data, setData };
-      });
+      }, [table, data]);
       return <div ref={dataGridRef} role="grid" tabIndex={0} />;
     }
     render(<SharedGrid />);
