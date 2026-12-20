@@ -213,6 +213,14 @@ describe("getCellEditorPlacement", () => {
       maxWidth: 400,
     },
     {
+      state: "was capped to the narrow room under a wider cell",
+      gridWidth: 400,
+      editorWidth: 240,
+      anchorWidth: 250,
+      isBehindPinned: false,
+      maxWidth: 400,
+    },
+    {
       state: "fits the narrow room between",
       gridWidth: 400,
       editorWidth: 180,
@@ -221,11 +229,17 @@ describe("getCellEditorPlacement", () => {
     },
   ])(
     "an editor that $state the pinned columns goes behind them: $isBehindPinned",
-    ({ gridWidth, editorWidth, isBehindPinned, maxWidth }) => {
+    ({
+      gridWidth,
+      editorWidth,
+      anchorWidth = 80,
+      isBehindPinned,
+      maxWidth,
+    }) => {
       const grid = document.createElement("div");
       grid.setAttribute("role", "grid");
       const start = createCell({ pinned: "start", left: 0, width: 100 });
-      const anchor = createCell({ left: 100, width: 80 });
+      const anchor = createCell({ left: 100, width: anchorWidth });
       const end = createCell({
         pinned: "end",
         left: gridWidth - 60,
@@ -240,13 +254,7 @@ describe("getCellEditorPlacement", () => {
       Object.defineProperty(grid, "clientHeight", { value: 400 });
 
       const editor = document.createElement("div");
-      Object.defineProperty(editor, "offsetWidth", {
-        get: () =>
-          editor.style.maxWidth === "none"
-            ? editorWidth
-            : Math.min(editorWidth, Number.parseFloat(editor.style.maxWidth)),
-      });
-      editor.style.maxWidth = "200px";
+      Object.defineProperty(editor, "offsetWidth", { value: editorWidth });
       expect(
         getCellEditorPlacement({ anchor, editor, overlap: true }),
       ).toMatchObject({ isBehindPinned, maxWidth });

@@ -1754,11 +1754,12 @@ export function getCellEditorPlacement({
 
   const isRtl = getComputedStyle(grid).direction === "rtl";
   const center = getCenterBounds(anchor, { left, right }, isRtl);
-  // With less room than this, an editor behind the pinned columns would open cut off.
+  // With less room, the editor would open cut off. It may already be capped to
+  // this room, so an editor as wide as its cell counts the cell instead.
   const isBehindPinned =
     center !== null &&
     center.right - center.left >=
-      Math.min(getUncappedWidth(editor), MIN_CELL_EDITOR_ROOM);
+      Math.min(Math.max(editor.offsetWidth, cell.width), MIN_CELL_EDITOR_ROOM);
   if (isBehindPinned) ({ left, right } = center);
 
   const roomBelow = bottom - (overlap ? cell.top : cell.bottom);
@@ -1783,15 +1784,6 @@ export function getCellEditorPlacement({
     maxWidth: right - left,
     isBehindPinned,
   };
-}
-
-// Measured without the cap from the last placement, which would otherwise keep it.
-function getUncappedWidth(editor: HTMLElement) {
-  const { maxWidth } = editor.style;
-  editor.style.maxWidth = "none";
-  const width = editor.offsetWidth;
-  editor.style.maxWidth = maxWidth;
-  return width;
 }
 
 function getCenterBounds(
