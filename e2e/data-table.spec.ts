@@ -207,12 +207,6 @@ function sumCounts(texts: (string | null)[]) {
   );
 }
 
-function dataRows(page: Page) {
-  return page.getByRole("row").filter({
-    has: page.getByRole("checkbox", { name: "Select row" }),
-  });
-}
-
 function cell(row: Locator, index: number) {
   return row.locator("td, th").nth(index);
 }
@@ -226,4 +220,10 @@ async function filterColumns(page: Page) {
   return names
     .map((name) => name.trim())
     .filter((name) => COLUMN_LABELS.some((label) => label === name));
+}
+
+function dataRows(page: Page) {
+  return page.getByRole("row").filter({
+    has: page.getByRole("checkbox", { name: "Select row" }),
+  });
 }
