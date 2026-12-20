@@ -1,6 +1,7 @@
 "use client";
 
 import type { Column, RowData, Table } from "@tanstack/react-table";
+import type { Virtualizer } from "@tanstack/react-virtual";
 
 import { ownerDocument, ownerWindow } from "@base-ui/utils/owner";
 import * as React from "react";
@@ -23,6 +24,10 @@ interface DragParts {
 export function useDataGridColumnDrag<TData extends RowData>(
   tableRef: React.RefObject<Table<DataGridFeatures, TData> | null>,
   headerRef: React.RefObject<HTMLDivElement | null>,
+  rowVirtualizerRef: React.RefObject<Virtualizer<
+    HTMLDivElement,
+    Element
+  > | null>,
 ) {
   const cancelRef = React.useRef<(() => void) | null>(null);
 
@@ -59,6 +64,13 @@ export function useDataGridColumnDrag<TData extends RowData>(
 
       // Wait for a click before opening menus that normally open on press.
       event.preventDefault();
+      // The browser keeps a touch that lands on a gliding grid, and would cancel the drag.
+      if (
+        event.pointerType === "touch" &&
+        rowVirtualizerRef.current?.isScrolling
+      )
+        return;
+
       trigger.setPointerCapture(event.pointerId);
       cancelRef.current = startDrag(
         event.nativeEvent,
@@ -72,7 +84,7 @@ export function useDataGridColumnDrag<TData extends RowData>(
         },
       );
     },
-    [headerRef, tableRef],
+    [headerRef, rowVirtualizerRef, tableRef],
   );
 
   return { cancelColumnDragRef: cancelRef, onColumnPointerDown };
@@ -152,6 +164,10 @@ function startDrag<TData extends RowData>(
       }
       activate();
     }
+    scheduleUpdate();
+  }
+
+  function scheduleUpdate() {
     if (isDragging && !frame) frame = win.requestAnimationFrame(update);
   }
 
@@ -159,7 +175,7 @@ function startDrag<TData extends RowData>(
     frame = 0;
     const rect = grid.getBoundingClientRect();
     if (!column.getIsPinned() && y >= rect.top && y <= rect.bottom) {
-      const { left, right } = getRegion(column, rect);
+      const { left, right } = getRegion(column, grid);
       const edge = Math.min(SCROLL_EDGE, (right - left) / 2);
       const distance =
         x < left + edge ? x - left - edge : Math.max(0, x - right + edge);
@@ -178,7 +194,7 @@ function startDrag<TData extends RowData>(
   }
 
   function draw(rect: DOMRect) {
-    const { left, right } = getRegion(column, rect);
+    const { left, right } = getRegion(column, grid);
     const headerRect = header.getBoundingClientRect();
     const height = `${grid.clientHeight}px`;
 
@@ -228,14 +244,6 @@ function startDrag<TData extends RowData>(
 
   if (isTouch) {
     holdTimer = win.setTimeout(activate, TOUCH_HOLD_MS);
-    // The browser keeps a touch that lands while the grid is still gliding, and would cancel the drag.
-    trigger.addEventListener(
-      "touchstart",
-      (start) => {
-        if (!start.cancelable) cancel();
-      },
-      { passive: true, signal },
-    );
     // Touch events keep targeting the original trigger even after it scrolls out of the DOM.
     trigger.addEventListener(
       "touchmove",
@@ -250,6 +258,7 @@ function startDrag<TData extends RowData>(
   }
 
   header.addEventListener("pointermove", onPointerMove, { signal });
+  grid.addEventListener("scroll", scheduleUpdate, { passive: true, signal });
   doc.addEventListener("pointerup", onPointerUp, { signal });
   doc.addEventListener("pointercancel", onPointerCancel, { signal });
   doc.addEventListener(
@@ -273,16 +282,18 @@ function startDrag<TData extends RowData>(
 
 function getRegion<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
-  rect: DOMRect,
+  grid: HTMLElement,
 ) {
-  if (column.getIsPinned()) return { left: rect.left, right: rect.right };
+  const gridLeft = grid.getBoundingClientRect().left + grid.clientLeft;
+  const gridRight = gridLeft + grid.clientWidth;
+  if (column.getIsPinned()) return { left: gridLeft, right: gridRight };
   const { table } = column;
   const isRtl = table.options.dir === "rtl";
   const start = table.getStartTotalSize();
   const end = table.getEndTotalSize();
   return {
-    left: rect.left + (isRtl ? end : start),
-    right: rect.right - (isRtl ? start : end),
+    left: gridLeft + (isRtl ? end : start),
+    right: gridRight - (isRtl ? start : end),
   };
 }
 

@@ -871,6 +871,7 @@ function useDataGrid<TData extends RowData>({
   const { cancelColumnDragRef, onColumnPointerDown } = useDataGridColumnDrag(
     tableRef,
     headerRef,
+    rowVirtualizerRef,
   );
   const rowSize = table.getRowSize();
 

@@ -118,6 +118,7 @@ test.describe("touch", () => {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
       node.scrollLeft = 0;
+      await new Promise((resolve) => setTimeout(resolve, 300));
     });
     await touch("touchStart", x);
     await expect(age.getByRole("button")).toHaveAttribute("data-dragging", "");
@@ -134,10 +135,6 @@ test.describe("touch", () => {
   });
 });
 
-function header(page: Page, id: string) {
-  return page.locator(`[role=columnheader][data-column-id="${id}"]`);
-}
-
 function cursorAt(page: Page, x: number, y: number) {
   return page.evaluate(
     ([x, y]) => {
@@ -146,4 +143,8 @@ function cursorAt(page: Page, x: number, y: number) {
     },
     [x, y] as const,
   );
+}
+
+function header(page: Page, id: string) {
+  return page.locator(`[role=columnheader][data-column-id="${id}"]`);
 }

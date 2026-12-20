@@ -1,3 +1,4 @@
+import type { Virtualizer } from "@tanstack/react-virtual";
 import type * as React from "react";
 
 import {
@@ -6562,17 +6563,21 @@ describe("useDataGrid", () => {
     });
 
     it.each([
-      { state: "at rest", cancelable: true },
-      { state: "still gliding", cancelable: false },
+      { state: "at rest", isScrolling: false },
+      { state: "still gliding", isScrolling: true },
     ])(
-      "a long press on a grid $state picks the column up: $cancelable",
-      ({ cancelable }) => {
+      "a long press on a grid $state keeps the column in place: $isScrolling",
+      ({ isScrolling }) => {
         vi.useFakeTimers();
         const { result } = renderHook(
           () => useDataGrid({ data: testData, columns: testColumns }),
           { wrapper: createWrapper() },
         );
         const grid = result.current;
+        grid.rowVirtualizerRef.current = { isScrolling } as Virtualizer<
+          HTMLDivElement,
+          Element
+        >;
         const view = render(
           <div onPointerDownCapture={grid.onColumnPointerDown}>
             <div ref={grid.headerRef}>
@@ -6603,12 +6608,9 @@ describe("useDataGrid", () => {
             pointerType: "touch",
           }),
         );
-        trigger.dispatchEvent(
-          new Event("touchstart", { bubbles: true, cancelable }),
-        );
         vi.advanceTimersByTime(300);
 
-        expect(trigger.hasAttribute("data-dragging")).toBe(cancelable);
+        expect(trigger.hasAttribute("data-dragging")).toBe(!isScrolling);
         trigger.dispatchEvent(
           new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }),
         );
