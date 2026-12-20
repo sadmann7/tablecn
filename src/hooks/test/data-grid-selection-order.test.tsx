@@ -202,7 +202,7 @@ describe.each([
     grid.check("1", "2");
 
     grid.sort();
-    grid.setData(skaters.toSorted((a, b) => a.score - b.score));
+    grid.setData([...skaters].sort((a, b) => a.score - b.score));
 
     expect(grid.getSelectedRowIds()).toEqual(["2", "1"]);
   });
@@ -220,6 +220,43 @@ describe.each([
       "1": true,
       "2": true,
     });
+  });
+
+  it("doesn't select the checked rows again over a range picked since", () => {
+    const grid = renderGrid();
+    grid.check("1", "2");
+    fireEvent.contextMenu(screen.getByTestId("4"));
+    const [range] = grid.getTable().atoms.cellSelection.get();
+    if (!range) throw new Error("No cell was picked");
+    act(() =>
+      grid.getTable().setCellSelection([{ ...range, focusRowId: "3" }]),
+    );
+
+    grid.sort();
+    grid.setData([...skaters, { id: "5", name: "e", score: 0 }]);
+
+    expect(grid.getSelectedRowIds()).toEqual(["4"]);
+  });
+
+  it("keeps the checked rows selected when a checkbox cell has focus", () => {
+    const grid = renderGrid({ columns: [{ id: "select" }, ...columns] });
+    fireEvent.contextMenu(screen.getByTestId("4"));
+    grid.check("1", "2", "3");
+    act(() =>
+      grid.getTable().setCellSelection((ranges) => [
+        ...ranges.slice(0, -1),
+        {
+          anchorRowId: "4",
+          anchorColumnId: "select",
+          focusRowId: "4",
+          focusColumnId: "select",
+        },
+      ]),
+    );
+
+    grid.sort();
+
+    expect(grid.getSelectedRowIds()).toEqual(["2", "3", "1"]);
   });
 
   it("leaves focus alone when data loads under preselected rows", () => {

@@ -830,18 +830,22 @@ function useDataGrid<TData extends RowData>({
 
     const isFromCheckedRows =
       currentTable.getHasRowSelection() &&
-      currentTable.atoms.cellSelection.get() === derivedRangesRef.current;
+      getIsBuiltFromCheckedRows(
+        currentTable.atoms.cellSelection.get(),
+        derivedRangesRef.current,
+      );
     const isStretched = isFromCheckedRows
       ? !getIsSameRowOrder(previousView.rows, rows)
       : previousView.viewKey !== viewKey &&
         currentTable.getHasCellRangeSelection();
     if (!isStretched) return;
 
-    derivedRangesRef.current = getCheckedRowRanges(
+    const ranges = getCheckedRowRanges(
       isFromCheckedRows ? currentTable.atoms.rowSelection.get() : {},
     );
-    resetRangesRef.current = derivedRangesRef.current;
-    currentTable.setCellSelection(derivedRangesRef.current);
+    derivedRangesRef.current = isFromCheckedRows ? ranges : null;
+    resetRangesRef.current = ranges;
+    currentTable.setCellSelection(ranges);
   });
 
   React.useEffect(
@@ -2358,6 +2362,22 @@ function useStableProps<TProps extends object>(
     return stableProps;
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- callbacks read `propsRef`, so only non-function prop changes rebuild
   }, [propsKey]);
+}
+
+// Focusing a checkbox or actions cell replaces only the last range, so the rest still come from the checked rows.
+function getIsBuiltFromCheckedRows(
+  ranges: CellSelectionState,
+  derivedRanges: CellSelectionState | null,
+) {
+  if (ranges === derivedRanges) return true;
+
+  const activeRange = ranges.at(-1);
+  return (
+    !!activeRange &&
+    UTILITY_COLUMN_IDS.has(activeRange.anchorColumnId) &&
+    ranges.length === derivedRanges?.length &&
+    ranges.slice(0, -1).every((range, index) => range === derivedRanges[index])
+  );
 }
 
 function getIsSameRowOrder(
