@@ -611,7 +611,7 @@ function DataGridViewport<TData extends RowData>({
           "relative grid",
           // Row borders run under the pinned cells, where the editor would cover them.
           isEditorBehindPinned &&
-            "**:data-[slot=data-grid-cell]:data-pinned:shadow-[0_1px_var(--border),0_1px_var(--background)]",
+            "[&_[data-pinned]]:shadow-[0_1px_var(--border),0_1px_var(--background)]",
         )}
         style={{
           ...dataGridBodyProps.style,
