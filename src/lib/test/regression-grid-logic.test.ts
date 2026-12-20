@@ -194,18 +194,27 @@ describe("getCellEditorPlacement", () => {
     {
       state: "fits between",
       gridWidth: 600,
+      editorWidth: 300,
       isBehindPinned: true,
       maxWidth: 440,
     },
     {
       state: "is wider than the room between",
       gridWidth: 400,
+      editorWidth: 300,
       isBehindPinned: false,
       maxWidth: 400,
     },
+    {
+      state: "fits the narrow room between",
+      gridWidth: 400,
+      editorWidth: 180,
+      isBehindPinned: true,
+      maxWidth: 240,
+    },
   ])(
     "an editor that $state the pinned columns goes behind them: $isBehindPinned",
-    ({ gridWidth, isBehindPinned, maxWidth }) => {
+    ({ gridWidth, editorWidth, isBehindPinned, maxWidth }) => {
       const grid = document.createElement("div");
       grid.setAttribute("role", "grid");
       const start = createCell({ pinned: "start", left: 0, width: 100 });
@@ -224,6 +233,7 @@ describe("getCellEditorPlacement", () => {
       Object.defineProperty(grid, "clientHeight", { value: 400 });
 
       const editor = document.createElement("div");
+      Object.defineProperty(editor, "offsetWidth", { value: editorWidth });
       expect(
         getCellEditorPlacement({ anchor, editor, overlap: true }),
       ).toMatchObject({ isBehindPinned, maxWidth });

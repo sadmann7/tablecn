@@ -1756,7 +1756,9 @@ export function getCellEditorPlacement({
   const center = getCenterBounds(anchor, { left, right }, isRtl);
   // With less room than this, an editor behind the pinned columns would open cut off.
   const isBehindPinned =
-    center !== null && center.right - center.left >= MIN_CELL_EDITOR_ROOM;
+    center !== null &&
+    center.right - center.left >=
+      Math.min(editor.offsetWidth, MIN_CELL_EDITOR_ROOM);
   if (isBehindPinned) ({ left, right } = center);
 
   const roomBelow = bottom - (overlap ? cell.top : cell.bottom);
