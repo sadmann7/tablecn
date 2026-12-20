@@ -46,11 +46,13 @@ export function useDataGridColumnDrag<TData extends RowData>(
   // Scroll events stay inside a shadow root or frame, and the header can mount after the hook.
   React.useEffect(() => {
     const header = headerRef.current;
-    const roots = [
-      ...new Set(
-        header ? [ownerDocument(header), header.getRootNode()] : [document],
-      ),
-    ];
+    const roots = header
+      ? [
+          ...new Set(
+            getRenderedAncestors(header).map((node) => node.getRootNode()),
+          ),
+        ]
+      : [document];
     const current = scrollListenerRef.current;
     if (
       current?.roots.length === roots.length &&
@@ -61,7 +63,8 @@ export function useDataGridColumnDrag<TData extends RowData>(
 
     const controller = new AbortController();
     function onScroll(event: Event) {
-      if (getIsComposedAncestor(event.target, headerRef.current))
+      const header = headerRef.current;
+      if (header && getRenderedAncestors(header).includes(event.target as Node))
         lastScrollRef.current = performance.now();
     }
     for (const root of roots) {
@@ -131,12 +134,17 @@ export function useDataGridColumnDrag<TData extends RowData>(
   return { cancelColumnDragRef: cancelRef, onColumnPointerDown };
 }
 
-function getIsComposedAncestor(target: EventTarget | null, node: Node | null) {
-  for (let current = node; current;) {
-    if (current === target) return true;
-    current = current.parentNode ?? (current as ShadowRoot).host ?? null;
+function getRenderedAncestors(node: Node) {
+  const ancestors: Node[] = [];
+  for (let current: Node | null = node; current;) {
+    ancestors.push(current);
+    current =
+      (current as Element).assignedSlot ??
+      current.parentNode ??
+      (current as ShadowRoot).host ??
+      null;
   }
-  return false;
+  return ancestors;
 }
 
 function getDragParts(header: HTMLElement): DragParts | null {
