@@ -257,6 +257,7 @@ function createScrollTarget({
   endPinnedWidth,
   cellLeft,
   cellWidth,
+  isRtl,
 }: ScrollCase) {
   const container = document.createElement("div");
   const targetCell = document.createElement("div");
@@ -268,8 +269,13 @@ function createScrollTarget({
       scrollLeft = value;
     },
   });
+  const clientLeft = isRtl ? SCROLLBAR_WIDTH : 0;
   container.getBoundingClientRect = () =>
-    ({ left: 0, right: containerWidth + SCROLLBAR_WIDTH }) as DOMRect;
+    ({
+      left: -clientLeft,
+      right: containerWidth + SCROLLBAR_WIDTH - clientLeft,
+    }) as DOMRect;
+  Object.defineProperty(container, "clientLeft", { value: clientLeft });
   Object.defineProperty(container, "clientWidth", { value: containerWidth });
   targetCell.getBoundingClientRect = () =>
     ({

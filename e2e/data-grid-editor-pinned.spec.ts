@@ -25,6 +25,14 @@ for (const base of ["radix", "base", "ui-sdk"]) {
         }
       });
 
+      test("an open editor stays behind the pinned columns during a fast scroll", async ({
+        page,
+      }) => {
+        expect(await getAreRowsTransformed(page)).toBe(true);
+        await openEditor(page, cell(page, LONG_TEXT_COLUMN));
+        expect(await getAreRowsTransformed(page)).toBe(false);
+      });
+
       test("a cell partly behind a pinned column scrolls into view before its editor opens", async ({
         page,
       }) => {
@@ -89,6 +97,25 @@ function scrollBy(page: Page, left: number) {
     grid.scrollLeft += left;
     await new Promise((resolve) => setTimeout(resolve, 300));
   }, left);
+}
+
+// A transformed row or wrapper keeps its pinned cells under the editor.
+function getAreRowsTransformed(page: Page) {
+  return page.getByRole("grid").evaluate(async (grid) => {
+    let isTransformed = false;
+    for (let i = 0; i < 10; i++) {
+      grid.scrollTop += 900;
+      await new Promise(requestAnimationFrame);
+      await new Promise((resolve) => setTimeout(resolve));
+      const rows = grid.querySelectorAll<HTMLElement>(
+        "[data-slot=data-grid-rows], [data-slot=data-grid-row]",
+      );
+      isTransformed ||= [...rows].some((row) => row.style.transform !== "");
+    }
+    grid.scrollTop = 0;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return isTransformed;
+  });
 }
 
 // Scrolls until the pinned cell's inner edge runs through the target's middle.
