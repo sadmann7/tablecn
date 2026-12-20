@@ -20,7 +20,7 @@ import {
   getFilterValueForOperator,
   getOperatorsForVariant,
 } from "@/lib/data-grid-filters";
-import { formatDate } from "@/lib/format";
+import { getCalendarLocale } from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { Button } from "@/registry/bases/radix/ui/button";
 import { Calendar } from "@/registry/bases/radix/ui/calendar";
@@ -712,6 +712,7 @@ function DataGridFilterInput<TData extends RowData>({
   }
 
   if (variant === "date") {
+    const calendarLocale = getCalendarLocale(column.table.options.locale);
     const inputListboxId = `${inputId}-listbox`;
 
     if (isBetween) {
@@ -731,9 +732,9 @@ function DataGridFilterInput<TData extends RowData>({
 
       const displayValue =
         startDate && endDate && !isSameDate
-          ? `${formatDate(startDate, { month: "short" })} - ${formatDate(endDate, { month: "short" })}`
+          ? `${calendarLocale.formatDate(startDate)} - ${calendarLocale.formatDate(endDate)}`
           : startDate
-            ? formatDate(startDate, { month: "short" })
+            ? calendarLocale.formatDate(startDate)
             : "Pick a range";
 
       return (
@@ -768,6 +769,8 @@ function DataGridFilterInput<TData extends RowData>({
             <Calendar
               autoFocus
               captionLayout="dropdown"
+              weekStartsOn={calendarLocale.weekStartsOn}
+              formatters={calendarLocale.formatters}
               mode="range"
               selected={
                 startDate && endDate
@@ -818,9 +821,7 @@ function DataGridFilterInput<TData extends RowData>({
               remixicon="RiCalendarLine"
             />
             <span className="truncate">
-              {dateValue
-                ? formatDate(dateValue, { month: "short" })
-                : "Pick a date"}
+              {dateValue ? calendarLocale.formatDate(dateValue) : "Pick a date"}
             </span>
           </Button>
         </PopoverTrigger>
@@ -833,6 +834,8 @@ function DataGridFilterInput<TData extends RowData>({
           <Calendar
             autoFocus
             captionLayout="dropdown"
+            weekStartsOn={calendarLocale.weekStartsOn}
+            formatters={calendarLocale.formatters}
             mode="single"
             selected={dateValue}
             onSelect={(date) => {

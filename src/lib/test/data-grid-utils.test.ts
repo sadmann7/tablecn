@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getBooleanCellValue,
+  getCalendarLocale,
   getCellKey,
   getDateCellValue,
   getEmptyCellValue,
@@ -1049,3 +1050,33 @@ function mockLocale(locale: string) {
     return new RealNumberFormat(locale, options);
   });
 }
+
+describe("getCalendarLocale", () => {
+  const week = Array.from(
+    { length: 7 },
+    (_, day) => new Date(2023, 0, 1 + day),
+  );
+
+  it.each([
+    ["en-US", ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]],
+    ["de-DE", ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]],
+    ["he-IL", ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"]],
+    ["zh-CN", ["日", "一", "二", "三", "四", "五", "六"]],
+  ])("names %s weekdays so each one is short and distinct", (locale, names) => {
+    const { formatters } = getCalendarLocale(locale);
+
+    expect(week.map(formatters.formatWeekdayName)).toEqual(names);
+  });
+
+  it("formats dates and months in the locale's language", () => {
+    const calendarLocale = getCalendarLocale("de-DE");
+
+    expect(calendarLocale.formatDate(new Date(2024, 2, 5))).toBe(
+      "5. März 2024",
+    );
+    expect(
+      calendarLocale.formatters.formatMonthDropdown(new Date(2024, 2, 1)),
+    ).toBe("Mär");
+    expect(calendarLocale.formatDate(new Date(Number.NaN))).toBe("");
+  });
+});
