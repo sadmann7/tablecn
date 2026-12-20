@@ -1,4 +1,3 @@
-import type { Virtualizer } from "@tanstack/react-virtual";
 import type * as React from "react";
 
 import {
@@ -6566,7 +6565,7 @@ describe("useDataGrid", () => {
       { state: "at rest", isScrolling: false },
       { state: "still gliding", isScrolling: true },
     ])(
-      "a long press on a grid $state keeps the column in place: $isScrolling",
+      "a long press on a grid $state ignores the press: $isScrolling",
       ({ isScrolling }) => {
         vi.useFakeTimers();
         const { result } = renderHook(
@@ -6574,10 +6573,6 @@ describe("useDataGrid", () => {
           { wrapper: createWrapper() },
         );
         const grid = result.current;
-        grid.rowVirtualizerRef.current = { isScrolling } as Virtualizer<
-          HTMLDivElement,
-          Element
-        >;
         const view = render(
           <div onPointerDownCapture={grid.onColumnPointerDown}>
             <div ref={grid.headerRef}>
@@ -6597,6 +6592,8 @@ describe("useDataGrid", () => {
         trigger.hasPointerCapture = () => true;
         header.setPointerCapture = vi.fn();
         document.elementFromPoint = () => null;
+        if (isScrolling)
+          view.container.firstElementChild?.dispatchEvent(new Event("scroll"));
 
         trigger.dispatchEvent(
           new PointerEvent("pointerdown", {

@@ -1,7 +1,6 @@
 "use client";
 
 import type { Column, RowData, Table } from "@tanstack/react-table";
-import type { Virtualizer } from "@tanstack/react-virtual";
 
 import { ownerDocument, ownerWindow } from "@base-ui/utils/owner";
 import * as React from "react";
@@ -12,6 +11,7 @@ import { getIsPointOnScrollbar } from "@/lib/data-grid-utils";
 
 const DRAG_THRESHOLD = 6;
 const TOUCH_HOLD_MS = 250;
+const GLIDE_END_MS = 150;
 const SCROLL_EDGE = 40;
 const MAX_SCROLL_SPEED = 16;
 
@@ -24,14 +24,25 @@ interface DragParts {
 export function useDataGridColumnDrag<TData extends RowData>(
   tableRef: React.RefObject<Table<DataGridFeatures, TData> | null>,
   headerRef: React.RefObject<HTMLDivElement | null>,
-  rowVirtualizerRef: React.RefObject<Virtualizer<
-    HTMLDivElement,
-    Element
-  > | null>,
 ) {
   const cancelRef = React.useRef<(() => void) | null>(null);
 
+  const lastScrollRef = React.useRef(-Infinity);
+
   React.useEffect(() => () => cancelRef.current?.(), []);
+
+  React.useEffect(() => {
+    function onScroll(event: Event) {
+      if (
+        event.target instanceof Node &&
+        event.target.contains(headerRef.current)
+      )
+        lastScrollRef.current = event.timeStamp;
+    }
+    const options = { capture: true, passive: true };
+    document.addEventListener("scroll", onScroll, options);
+    return () => document.removeEventListener("scroll", onScroll, options);
+  }, [headerRef]);
 
   const onColumnPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -64,10 +75,10 @@ export function useDataGridColumnDrag<TData extends RowData>(
 
       // Wait for a click before opening menus that normally open on press.
       event.preventDefault();
-      // The browser keeps a touch that lands on a gliding grid, and would cancel the drag.
+      // The browser keeps a touch that lands mid-glide, and would cancel the drag.
       if (
         event.pointerType === "touch" &&
-        rowVirtualizerRef.current?.isScrolling
+        event.timeStamp - lastScrollRef.current < GLIDE_END_MS
       )
         return;
 
@@ -84,7 +95,7 @@ export function useDataGridColumnDrag<TData extends RowData>(
         },
       );
     },
-    [headerRef, rowVirtualizerRef, tableRef],
+    [headerRef, tableRef],
   );
 
   return { cancelColumnDragRef: cancelRef, onColumnPointerDown };

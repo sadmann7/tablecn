@@ -111,15 +111,26 @@ test.describe("touch", () => {
       .toBeGreaterThan(0);
     await expect(age).toHaveAttribute("aria-colindex", "3");
 
-    // A press that lands mid-glide only stops the scroll.
     await grid.evaluate(async (node) => {
       for (let last = -1; last !== node.scrollLeft;) {
         last = node.scrollLeft;
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
       node.scrollLeft = 0;
-      await new Promise((resolve) => setTimeout(resolve, 300));
     });
+
+    // A press that lands mid-glide only stops the scroll.
+    const glide = await grid.evaluateHandle((node) =>
+      setInterval(() => (node.scrollLeft = node.scrollLeft ? 0 : 1), 16),
+    );
+    await page.waitForTimeout(100);
+    await touch("touchStart", x);
+    await page.waitForTimeout(400);
+    await expect(page.locator("[data-dragging]")).toHaveCount(0);
+    await touch("touchEnd");
+    await glide.evaluate(clearInterval);
+    await page.waitForTimeout(300);
+
     await touch("touchStart", x);
     await expect(age.getByRole("button")).toHaveAttribute("data-dragging", "");
     await touch("touchMove", x + 25);
