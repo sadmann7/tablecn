@@ -14,8 +14,8 @@ import type { DataGridFeatures } from "@/lib/data-grid-features";
 
 import { useDataGrid as useBaseDataGrid } from "@/registry/bases/base/hooks/use-data-grid";
 import {
-  useDataGrid as useRadixDataGrid,
   type UseDataGridProps,
+  useDataGrid as useRadixDataGrid,
 } from "@/registry/bases/radix/hooks/use-data-grid";
 import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
 
@@ -52,7 +52,10 @@ describe.each([
 
   beforeEach(() => {
     writeText.mockReset().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
   });
 
   function renderGrid(
@@ -86,7 +89,7 @@ describe.each([
       });
       React.useEffect(() => {
         grid = { table, data, setData };
-      });
+      }, [table, data]);
       return (
         <div ref={dataGridRef} role="grid" tabIndex={0} {...dataGridBodyProps}>
           {data.map(({ id }) => (

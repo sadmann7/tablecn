@@ -158,6 +158,7 @@ function useDataGrid<TData extends RowData>({
     viewKey: string;
   } | null>(null);
   const derivedRangesRef = React.useRef<CellSelectionState | null>(null);
+  const resetRangesRef = React.useRef<CellSelectionState | null>(null);
   const editSessionRef = React.useRef<EditSession | null>(null);
   const propsRef = useValueAsRef(props);
   const stableProps = useStableProps(props, propsRef);
@@ -839,6 +840,7 @@ function useDataGrid<TData extends RowData>({
     derivedRangesRef.current = getCheckedRowRanges(
       isFromCheckedRows ? currentTable.atoms.rowSelection.get() : {},
     );
+    resetRangesRef.current = derivedRangesRef.current;
     currentTable.setCellSelection(derivedRangesRef.current);
   });
 
@@ -1705,6 +1707,8 @@ function useDataGrid<TData extends RowData>({
         onFocusedCellChangeRef.current?.(focusedCell);
       }
 
+      if (ranges === resetRangesRef.current) return;
+
       if (isFocusChanged && focusedCell) {
         const shouldScroll = !table.atoms.cellDragAnchor.get();
         if (table.getSearchOpen()) {
@@ -1726,7 +1730,6 @@ function useDataGrid<TData extends RowData>({
       if (
         isEdgeChanged &&
         edgeCell &&
-        ranges !== derivedRangesRef.current &&
         !table.atoms.cellDragAnchor.get() &&
         !table.getHasRowSelection()
       ) {
