@@ -52,6 +52,7 @@ import type {
   RowUpdate,
   StartEditingOptions,
   StopEditingOptions,
+  UndoRedoSkip,
   UndoRedoState,
   UpdateCellsOptions,
 } from "@/lib/data-grid-types";
@@ -74,6 +75,7 @@ import {
   getHasCustomCell,
   getHasCustomCellContent,
   getIsDataColumn,
+  getIsSameCellValue,
   getLineCount,
   getLocaleDecimalMark,
   getPastedDecimalMark,
@@ -169,6 +171,8 @@ interface TableOptions_DataGridData<TData extends RowData> {
   enableUndoRedo?: boolean;
   maxHistory?: number;
   onUndoRedoChange?: OnChangeFn<UndoRedoState>;
+  /** Called when undo or redo leaves cells alone because their values changed since the step was recorded. */
+  onUndoRedoSkip?: (skip: UndoRedoSkip) => void;
   uploadFiles?: (params: {
     files: File[];
     rowId: string;
@@ -1584,11 +1588,7 @@ function undo(table: DataGridInstance) {
   }
   const entry = store.undoStack.pop();
   if (!entry) return 0;
-  const count = applyHistoryEntry(table, store, entry, true);
-  store.redoStack.push(entry);
-  store.isHistorySealed = true;
-  setUndoRedoState(table, store);
-  return count;
+  return applyHistoryEntry(table, store, entry, "undo");
 }
 
 function getIsHistoryStale(table: DataGridInstance, store: CellUpdateStore) {
@@ -1610,9 +1610,23 @@ function applyHistoryEntry(
   table: DataGridInstance,
   store: CellUpdateStore,
   entry: HistoryEntry,
-  isUndo: boolean,
+  reason: UndoRedoSkip["reason"],
 ) {
-  const applyCells = () =>
+  const isUndo = reason === "undo";
+  const recordedCount = entry.changes.length;
+  const applyCells = () => {
+    const data = getCurrentData(table, store);
+    entry.changes = entry.changes.filter(
+      ({ rowId, columnId, previousValue, newValue }) => {
+        const row = data[getDataIndex(table, data, rowId)] as
+          | RowValues
+          | undefined;
+        return (
+          !!row &&
+          getIsSameCellValue(row[columnId], isUndo ? newValue : previousValue)
+        );
+      },
+    );
     updateCells(
       table,
       entry.changes.map(({ rowId, columnId, previousValue, newValue }) => ({
@@ -1622,6 +1636,7 @@ function applyHistoryEntry(
       })),
       { history: false },
     );
+  };
   const getRowIds = (rows: IndexedRow[]) =>
     rows.map(({ row, index }) => table.getRowId(row, index));
   const getMissingRows = (rows: IndexedRow[]) => {
@@ -1656,9 +1671,20 @@ function applyHistoryEntry(
     applyRows();
     applyCells();
   }
-  return (
-    entry.changes.length + entry.addedRows.length + entry.removedRows.length
-  );
+
+  const appliedCount =
+    entry.changes.length + entry.addedRows.length + entry.removedRows.length;
+  if (appliedCount > 0) {
+    (isUndo ? store.redoStack : store.undoStack).push(entry);
+  }
+  store.isHistorySealed = true;
+  setUndoRedoState(table, store);
+
+  const skippedCount = recordedCount - entry.changes.length;
+  if (skippedCount > 0) {
+    table.options.onUndoRedoSkip?.({ reason, appliedCount, skippedCount });
+  }
+  return appliedCount;
 }
 
 function updateCells(
@@ -1740,11 +1766,7 @@ function redo(table: DataGridInstance) {
   }
   const entry = store.redoStack.pop();
   if (!entry) return 0;
-  const count = applyHistoryEntry(table, store, entry, false);
-  store.undoStack.push(entry);
-  store.isHistorySealed = true;
-  setUndoRedoState(table, store);
-  return count;
+  return applyHistoryEntry(table, store, entry, "redo");
 }
 
 function autoResetHistory(table: DataGridInstance) {
