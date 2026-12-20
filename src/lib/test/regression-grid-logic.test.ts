@@ -8,6 +8,7 @@ import type { DataGridColumnMeta } from "@/lib/data-grid-types";
 
 import {
   formatDateToString,
+  getCellEditorPlacement,
   getEmptyCellValue,
   parseLocalDate,
   parseTsv,
@@ -157,6 +158,83 @@ describe("scrollCellIntoView", () => {
       }),
     );
   });
+
+  it.each([
+    { isRtl: false, edge: "left", expected: 100 },
+    { isRtl: true, edge: "right", expected: 350 },
+  ] as const)(
+    "shows the start of a cell too wide to fit (rtl: $isRtl)",
+    ({ isRtl, edge, expected }) => {
+      const { container, targetCell, tableRef } = createScrollTarget({
+        containerWidth: 400,
+        startPinnedWidth: isRtl ? 50 : 100,
+        endPinnedWidth: isRtl ? 100 : 50,
+        cellLeft: 200,
+        cellWidth: 500,
+        isRtl,
+      });
+
+      scrollCellIntoView({
+        container,
+        targetCell,
+        tableRef,
+        viewportOffset: 0,
+        isRtl,
+      });
+
+      expect(targetCell.getBoundingClientRect()[edge]).toBe(expected);
+    },
+  );
+});
+
+describe("getCellEditorPlacement", () => {
+  it.each([
+    {
+      state: "fits between",
+      gridWidth: 600,
+      isBehindPinned: true,
+      maxWidth: 440,
+    },
+    {
+      state: "is wider than the room between",
+      gridWidth: 400,
+      isBehindPinned: false,
+      maxWidth: 400,
+    },
+  ])(
+    "an editor that $state the pinned columns goes behind them: $isBehindPinned",
+    ({ gridWidth, isBehindPinned, maxWidth }) => {
+      const grid = document.createElement("div");
+      grid.setAttribute("role", "grid");
+      const [start, anchor, end] = [
+        { pinned: "start", left: 0, width: 100 },
+        { pinned: undefined, left: 100, width: 80 },
+        { pinned: "end", left: gridWidth - 60, width: 60 },
+      ].map(({ pinned, left, width }) => {
+        const cell = document.createElement("div");
+        cell.dataset.slot = "data-grid-cell";
+        if (pinned) cell.dataset.pinned = pinned;
+        cell.getBoundingClientRect = () => new DOMRect(left, 0, width, 36);
+        return cell;
+      }) as [HTMLElement, HTMLElement, HTMLElement];
+      const row = document.createElement("div");
+      row.append(start, anchor, end);
+      grid.append(row);
+      document.body.append(grid);
+      grid.getBoundingClientRect = () => new DOMRect(0, 0, gridWidth, 400);
+      Object.defineProperty(grid, "clientWidth", { value: gridWidth });
+      Object.defineProperty(grid, "clientHeight", { value: 400 });
+
+      const editor = document.createElement("div");
+      expect(
+        getCellEditorPlacement({ anchor, editor, overlap: true }),
+      ).toMatchObject({ isBehindPinned, maxWidth });
+      expect(
+        getCellEditorPlacement({ anchor: start, editor, overlap: true }),
+      ).toMatchObject({ isBehindPinned: false, maxWidth: gridWidth });
+      grid.remove();
+    },
+  );
 });
 
 function createScrollTarget({
@@ -182,6 +260,7 @@ function createScrollTarget({
     ({
       left: cellLeft - scrollLeft,
       right: cellLeft - scrollLeft + cellWidth,
+      width: cellWidth,
     }) as DOMRect;
 
   const table = {
