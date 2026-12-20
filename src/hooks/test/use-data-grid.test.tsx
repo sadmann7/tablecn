@@ -6562,11 +6562,12 @@ describe("useDataGrid", () => {
     });
 
     it.each([
-      { state: "at rest", isScrolling: false },
-      { state: "still gliding", isScrolling: true },
+      { state: "at rest", scrolledAgo: null, isIgnored: false },
+      { state: "still gliding", scrolledAgo: 0, isIgnored: true },
+      { state: "done gliding", scrolledAgo: 200, isIgnored: false },
     ])(
-      "a long press on a grid $state ignores the press: $isScrolling",
-      ({ isScrolling }) => {
+      "a long press on a grid $state ignores the press: $isIgnored",
+      ({ scrolledAgo, isIgnored }) => {
         vi.useFakeTimers();
         const { result } = renderHook(
           () => useDataGrid({ data: testData, columns: testColumns }),
@@ -6592,8 +6593,10 @@ describe("useDataGrid", () => {
         trigger.hasPointerCapture = () => true;
         header.setPointerCapture = vi.fn();
         document.elementFromPoint = () => null;
-        if (isScrolling)
+        if (scrolledAgo !== null) {
           view.container.firstElementChild?.dispatchEvent(new Event("scroll"));
+          vi.advanceTimersByTime(scrolledAgo);
+        }
 
         trigger.dispatchEvent(
           new PointerEvent("pointerdown", {
@@ -6607,7 +6610,7 @@ describe("useDataGrid", () => {
         );
         vi.advanceTimersByTime(300);
 
-        expect(trigger.hasAttribute("data-dragging")).toBe(!isScrolling);
+        expect(trigger.hasAttribute("data-dragging")).toBe(!isIgnored);
         trigger.dispatchEvent(
           new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }),
         );

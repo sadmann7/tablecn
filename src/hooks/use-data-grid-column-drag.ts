@@ -29,20 +29,50 @@ export function useDataGridColumnDrag<TData extends RowData>(
 
   const lastScrollRef = React.useRef(-Infinity);
 
-  React.useEffect(() => () => cancelRef.current?.(), []);
+  const scrollListenerRef = React.useRef<{
+    roots: Node[];
+    controller: AbortController;
+  } | null>(null);
 
+  React.useEffect(
+    () => () => {
+      cancelRef.current?.();
+      scrollListenerRef.current?.controller.abort();
+      scrollListenerRef.current = null;
+    },
+    [],
+  );
+
+  // Scroll events stay inside a shadow root or frame, and the header can mount after the hook.
   React.useEffect(() => {
+    const header = headerRef.current;
+    const roots = [
+      ...new Set(
+        header ? [ownerDocument(header), header.getRootNode()] : [document],
+      ),
+    ];
+    const current = scrollListenerRef.current;
+    if (
+      current?.roots.length === roots.length &&
+      roots.every((root, index) => current.roots[index] === root)
+    )
+      return;
+    current?.controller.abort();
+
+    const controller = new AbortController();
     function onScroll(event: Event) {
-      if (
-        event.target instanceof Node &&
-        event.target.contains(headerRef.current)
-      )
+      if (getIsComposedAncestor(event.target, headerRef.current))
         lastScrollRef.current = performance.now();
     }
-    const options = { capture: true, passive: true };
-    document.addEventListener("scroll", onScroll, options);
-    return () => document.removeEventListener("scroll", onScroll, options);
-  }, [headerRef]);
+    for (const root of roots) {
+      root.addEventListener("scroll", onScroll, {
+        capture: true,
+        passive: true,
+        signal: controller.signal,
+      });
+    }
+    scrollListenerRef.current = { roots, controller };
+  });
 
   const onColumnPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -99,6 +129,14 @@ export function useDataGridColumnDrag<TData extends RowData>(
   );
 
   return { cancelColumnDragRef: cancelRef, onColumnPointerDown };
+}
+
+function getIsComposedAncestor(target: EventTarget | null, node: Node | null) {
+  for (let current = node; current;) {
+    if (current === target) return true;
+    current = current.parentNode ?? (current as ShadowRoot).host ?? null;
+  }
+  return false;
 }
 
 function getDragParts(header: HTMLElement): DragParts | null {
