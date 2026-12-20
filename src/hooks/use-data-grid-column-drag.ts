@@ -2,6 +2,7 @@
 
 import type { Column, RowData, Table } from "@tanstack/react-table";
 
+import { clamp } from "@base-ui/utils/clamp";
 import { ownerDocument, ownerWindow } from "@base-ui/utils/owner";
 import * as React from "react";
 
@@ -275,7 +276,8 @@ function startDrag<TData extends RowData>(
     const drop = getDrop(column, header, rect, x, y);
     indicator.hidden = !drop;
     if (drop) {
-      indicator.style.left = `${drop.left}px`;
+      // A target cell partly under a pinned column would put the line over that column.
+      indicator.style.left = `${clamp(drop.left, left - headerRect.left, right - headerRect.left)}px`;
       indicator.style.height = height;
     }
   }

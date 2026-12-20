@@ -63,6 +63,34 @@ test("a column-sized ghost follows the pointer and the source stays tinted", asy
   await page.mouse.up();
 });
 
+test("the drop line stays out of the pinned columns", async ({ page }) => {
+  const age = header(page, "age");
+  const ageBox = await age.boundingBox();
+  const actionsBox = await header(page, "actions").boundingBox();
+  if (!ageBox || !actionsBox) throw new Error("Missing headers");
+
+  await page.mouse.move(ageBox.x + 30, ageBox.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(actionsBox.x - 20, ageBox.y + 10, { steps: 8 });
+  const lineEdges = await page.evaluate(async () => {
+    const drop = document.querySelector<HTMLElement>(
+      "[data-slot=data-grid-column-drop]",
+    );
+    const edges: number[] = [];
+    const end = performance.now() + 1500;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      if (drop && !drop.hidden) edges.push(drop.getBoundingClientRect().right);
+    }
+    return edges;
+  });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  expect(lineEdges.length).toBeGreaterThan(10);
+  expect(Math.max(...lineEdges)).toBeLessThanOrEqual(actionsBox.x + 1);
+});
+
 test("Escape cancels a press before the pointer moves", async ({ page }) => {
   const name = header(page, "name");
   await name.hover();
