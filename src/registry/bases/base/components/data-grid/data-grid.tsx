@@ -882,7 +882,7 @@ function DataGridHeaderImpl<TData extends RowData>({
             data-slot="data-grid-column-drop"
             aria-hidden="true"
             hidden
-            className="pointer-events-none absolute top-0 z-30 w-0.5 -translate-x-1/2 bg-primary"
+            className="pointer-events-none absolute top-0 z-30 w-0.5 -translate-x-1/2 bg-muted-foreground"
           />
           {headerGroups.map((headerGroup, rowIndex) => (
             <div
