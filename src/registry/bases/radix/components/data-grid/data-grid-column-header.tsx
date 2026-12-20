@@ -110,8 +110,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           tabIndex={-1}
           className={cn(
             "flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-[state=open]:bg-accent/40 [&_svg]:size-4",
-            canDrag &&
-              "cursor-grab select-none data-dragging:bg-accent data-dragging:opacity-50",
+            canDrag && "select-none",
             isAnyColumnResizing && "pointer-events-none",
             className,
           )}

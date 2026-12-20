@@ -867,6 +867,18 @@ function DataGridHeaderImpl<TData extends RowData>({
           className="sticky top-0 z-30 grid border-b bg-background data-dragging:cursor-grabbing"
         >
           <div
+            data-slot="data-grid-column-source"
+            aria-hidden="true"
+            hidden
+            className="pointer-events-none absolute top-0 z-20 bg-foreground/5"
+          />
+          <div
+            data-slot="data-grid-column-ghost"
+            aria-hidden="true"
+            hidden
+            className="pointer-events-none absolute top-0 z-20 bg-foreground/10"
+          />
+          <div
             data-slot="data-grid-column-drop"
             aria-hidden="true"
             hidden

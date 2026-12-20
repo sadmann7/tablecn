@@ -6528,6 +6528,8 @@ describe("useDataGrid", () => {
             onPointerDownCapture={grid.onColumnPointerDown}
           >
             <div ref={grid.headerRef}>
+              <div data-slot="data-grid-column-source" hidden />
+              <div data-slot="data-grid-column-ghost" hidden />
               <div data-slot="data-grid-column-drop" hidden />
               <button type="button" data-column-drag="name">
                 Name

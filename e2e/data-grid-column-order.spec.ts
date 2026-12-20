@@ -28,6 +28,35 @@ test("drags between pins without crossing into the scrolling columns", async ({
   await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
+test("a column-sized ghost follows the pointer and the source stays tinted", async ({
+  page,
+}) => {
+  const name = header(page, "name");
+  const ghost = page.locator("[data-slot=data-grid-column-ghost]");
+  const source = page.locator("[data-slot=data-grid-column-source]");
+  const box = await name.boundingBox();
+  const gridBox = await page.getByRole("grid").boundingBox();
+  if (!box || !gridBox) throw new Error("Missing grid or name header");
+
+  await expect(name.getByRole("button")).not.toHaveCSS("cursor", "grab");
+  await page.mouse.move(box.x + 30, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 130, box.y + 60, { steps: 5 });
+
+  await expect
+    .poll(async () => Math.round((await ghost.boundingBox())?.x ?? 0))
+    .toBe(Math.round(box.x + 100));
+  const ghostBox = await ghost.boundingBox();
+  expect(ghostBox?.width).toBeCloseTo(box.width, 0);
+  expect(ghostBox?.height).toBeGreaterThan(gridBox.height - 20);
+  expect((await source.boundingBox())?.x).toBeCloseTo(box.x, 0);
+
+  await page.keyboard.press("Escape");
+  await expect(ghost).toBeHidden();
+  await expect(source).toBeHidden();
+  await page.mouse.up();
+});
+
 test("Escape cancels a press before the pointer moves", async ({ page }) => {
   const name = header(page, "name");
   await name.hover();
