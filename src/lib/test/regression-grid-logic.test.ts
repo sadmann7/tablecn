@@ -206,6 +206,13 @@ describe("getCellEditorPlacement", () => {
       maxWidth: 400,
     },
     {
+      state: "is a little wider than the narrow room between",
+      gridWidth: 400,
+      editorWidth: 260,
+      isBehindPinned: false,
+      maxWidth: 400,
+    },
+    {
       state: "fits the narrow room between",
       gridWidth: 400,
       editorWidth: 180,
@@ -233,7 +240,13 @@ describe("getCellEditorPlacement", () => {
       Object.defineProperty(grid, "clientHeight", { value: 400 });
 
       const editor = document.createElement("div");
-      Object.defineProperty(editor, "offsetWidth", { value: editorWidth });
+      Object.defineProperty(editor, "offsetWidth", {
+        get: () =>
+          editor.style.maxWidth === "none"
+            ? editorWidth
+            : Math.min(editorWidth, Number.parseFloat(editor.style.maxWidth)),
+      });
+      editor.style.maxWidth = "200px";
       expect(
         getCellEditorPlacement({ anchor, editor, overlap: true }),
       ).toMatchObject({ isBehindPinned, maxWidth });

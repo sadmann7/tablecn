@@ -1758,7 +1758,7 @@ export function getCellEditorPlacement({
   const isBehindPinned =
     center !== null &&
     center.right - center.left >=
-      Math.min(editor.offsetWidth, MIN_CELL_EDITOR_ROOM);
+      Math.min(getUncappedWidth(editor), MIN_CELL_EDITOR_ROOM);
   if (isBehindPinned) ({ left, right } = center);
 
   const roomBelow = bottom - (overlap ? cell.top : cell.bottom);
@@ -1783,6 +1783,15 @@ export function getCellEditorPlacement({
     maxWidth: right - left,
     isBehindPinned,
   };
+}
+
+// Measured without the cap from the last placement, which would otherwise keep it.
+function getUncappedWidth(editor: HTMLElement) {
+  const { maxWidth } = editor.style;
+  editor.style.maxWidth = "none";
+  const width = editor.offsetWidth;
+  editor.style.maxWidth = maxWidth;
+  return width;
 }
 
 function getCenterBounds(
