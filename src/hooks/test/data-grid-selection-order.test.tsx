@@ -1,0 +1,207 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import * as React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DataGridFeatures } from "@/lib/data-grid-features";
+
+import { useDataGrid as useBaseDataGrid } from "@/registry/bases/base/hooks/use-data-grid";
+import {
+  useDataGrid as useRadixDataGrid,
+  type UseDataGridProps,
+} from "@/registry/bases/radix/hooks/use-data-grid";
+import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
+
+interface Skater {
+  id: string;
+  name: string;
+  score: number;
+}
+
+const skaters: Skater[] = [
+  { id: "1", name: "a", score: 4 },
+  { id: "2", name: "b", score: 1 },
+  { id: "3", name: "c", score: 3 },
+  { id: "4", name: "d", score: 2 },
+];
+
+const columns: ColumnDef<DataGridFeatures, Skater>[] = [
+  {
+    id: "name",
+    accessorKey: "name",
+    filterFn: (row, columnId, value) => row.getValue(columnId) !== value,
+  },
+  { id: "score", accessorKey: "score", meta: { variant: "number" } },
+];
+
+const byScore = [{ id: "score", desc: false }];
+
+describe.each([
+  ["radix", useRadixDataGrid],
+  ["base", useBaseDataGrid],
+  ["ui-sdk", useUiSdkDataGrid],
+])("selection in a reordered %s grid", (_base, useDataGrid) => {
+  const writeText = vi.fn<(text: string) => Promise<void>>();
+
+  beforeEach(() => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  });
+
+  function renderGrid(options: Partial<UseDataGridProps<Skater>> = {}) {
+    let grid: {
+      table: ReturnType<typeof useDataGrid<Skater>>["table"];
+      data: Skater[];
+      setData: React.Dispatch<React.SetStateAction<Skater[]>>;
+    } | null = null;
+
+    function Grid() {
+      const [data, setData] = React.useState(skaters);
+      const { table, dataGridRef, dataGridBodyProps } = useDataGrid({
+        data,
+        onDataChange: setData,
+        columns,
+        getRowId: (row) => row.id,
+        ...options,
+      });
+      React.useEffect(() => {
+        grid = { table, data, setData };
+      });
+      return (
+        <div ref={dataGridRef} role="grid" tabIndex={0} {...dataGridBodyProps}>
+          {data.map(({ id }) => (
+            <div
+              key={id}
+              data-slot="data-grid-cell"
+              data-row-id={id}
+              data-column-id="name"
+              data-testid={id}
+              tabIndex={-1}
+            />
+          ))}
+        </div>
+      );
+    }
+    render(<Grid />);
+
+    function getGrid() {
+      if (!grid) throw new Error("The grid didn't render");
+      return grid;
+    }
+
+    return {
+      getTable: () => getGrid().table,
+      setData: (data: Skater[]) => act(() => getGrid().setData(data)),
+      sort: () => act(() => getGrid().table.setSorting(byScore)),
+      filterOut: (name: string | null) =>
+        act(() =>
+          getGrid().table.setColumnFilters(
+            name === null ? [] : [{ id: "name", value: name }],
+          ),
+        ),
+      check: (...rowIds: string[]) =>
+        act(() =>
+          getGrid().table.setRowSelection(
+            Object.fromEntries(rowIds.map((id) => [id, true])),
+          ),
+        ),
+      selectNames: (from: string, to: string) => {
+        for (const [rowId, shiftKey] of [
+          [from, false],
+          [to, true],
+        ] as const) {
+          const cell = screen.getByTestId(rowId);
+          fireEvent.mouseDown(cell, { shiftKey });
+          fireEvent.mouseUp(cell, { shiftKey });
+          fireEvent.click(cell, { shiftKey });
+        }
+      },
+      press: (key: string, ctrlKey = false) =>
+        fireEvent.keyDown(screen.getByRole("grid"), { key, ctrlKey }),
+      getNames: () =>
+        getGrid()
+          .data.map(({ id, name }) => `${id}:${name}`)
+          .join(" "),
+      getSelectedRowIds: () => [
+        ...new Set(
+          getGrid()
+            .table.getSelectedCells()
+            .map(({ rowId }) => rowId),
+        ),
+      ],
+    };
+  }
+
+  it("selects only the focused cell after a sort", () => {
+    const onFocusedCellChange = vi.fn();
+    const grid = renderGrid({ onFocusedCellChange });
+    grid.selectNames("2", "1");
+    onFocusedCellChange.mockClear();
+
+    grid.sort();
+
+    expect(grid.getTable().getHasCellRangeSelection()).toBe(false);
+    expect(grid.getTable().getFocusedCell()?.id).toBe("2_name");
+    expect(onFocusedCellChange).not.toHaveBeenCalled();
+    grid.press("Delete");
+    expect(grid.getNames()).toBe("1:a 2: 3:c 4:d");
+  });
+
+  it("leaves a row alone when clearing a filter brings it back", () => {
+    const grid = renderGrid();
+    grid.filterOut("b");
+    grid.selectNames("3", "1");
+
+    grid.filterOut(null);
+    grid.press("Delete");
+
+    expect(grid.getNames()).toBe("1:a 2:b 3: 4:d");
+  });
+
+  it("copies exactly the checked rows after a sort", async () => {
+    const grid = renderGrid();
+    grid.check("1", "2", "3");
+
+    grid.sort();
+
+    expect(grid.getTable().atoms.rowSelection.get()).toEqual({
+      "1": true,
+      "2": true,
+      "3": true,
+    });
+    await act(() => grid.getTable().copySelectedCells());
+    expect(writeText).toHaveBeenLastCalledWith("b\t1\nc\t3\na\t4");
+  });
+
+  it("follows checked rows when sorted data arrives later", () => {
+    const grid = renderGrid({ manualSorting: true });
+    grid.check("1", "2");
+
+    grid.sort();
+    grid.setData(skaters.toSorted((a, b) => a.score - b.score));
+
+    expect(grid.getSelectedRowIds()).toEqual(["2", "1"]);
+  });
+
+  it("keeps the selection through an edit", async () => {
+    const grid = renderGrid();
+    grid.sort();
+    grid.selectNames("2", "4");
+
+    act(() =>
+      grid
+        .getTable()
+        .updateCells({ rowId: "1", columnId: "name", value: "edited" }),
+    );
+
+    await waitFor(() => expect(grid.getNames()).toContain("1:edited"));
+    expect(grid.getSelectedRowIds()).toEqual(["2", "4"]);
+  });
+});
