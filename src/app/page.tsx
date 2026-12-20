@@ -43,17 +43,18 @@ async function TasksTableWrapper(props: PageProps<"/">) {
       ? getRecentTasks().then((data) => ({ data, pageCount: 0 }))
       : getTasks(query);
 
+  const promises = Promise.all([tasksPromise, getEstimatedHoursRange()]);
   const facetInput = {
     filters: query.filters,
     joinOperator: query.joinOperator,
-    isRecentOnly: dataMode === "client",
   };
-
-  const promises = Promise.all([tasksPromise, getEstimatedHoursRange()]);
-  const countsPromise = Promise.all([
-    getTaskStatusCounts(facetInput),
-    getTaskPriorityCounts(facetInput),
-  ]);
+  const countsPromise =
+    dataMode === "client"
+      ? null
+      : Promise.all([
+          getTaskStatusCounts(facetInput),
+          getTaskPriorityCounts(facetInput),
+        ]);
 
   return (
     <TasksTable

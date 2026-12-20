@@ -1,6 +1,6 @@
 "use cache";
 
-import { and, asc, count, desc, inArray, sql } from "drizzle-orm";
+import { asc, count, desc, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 
@@ -13,8 +13,6 @@ import type { tasksTableConfig } from "./validations";
 
 import { filterColumns } from "./filter-columns";
 import { sanitizeEnumFilters } from "./utils";
-
-const RECENT_TASKS_LIMIT = 1000;
 
 export async function getTasks(
   input: InferDataTableQuery<typeof tasksTableConfig>,
@@ -77,19 +75,17 @@ export async function getRecentTasks() {
     return await db
       .select()
       .from(tasks)
-      .orderBy(desc(tasks.createdAt), asc(tasks.id))
-      .limit(RECENT_TASKS_LIMIT);
+      .orderBy(desc(tasks.createdAt))
+      .limit(1000);
   } catch {
     return [];
   }
 }
 
-interface TaskFacetInput extends Pick<
+type TaskFacetInput = Pick<
   InferDataTableQuery<typeof tasksTableConfig>,
   "filters" | "joinOperator"
-> {
-  isRecentOnly: boolean;
-}
+>;
 
 export async function getTaskStatusCounts(input: TaskFacetInput) {
   cacheLife({ revalidate: 1, stale: 1, expire: 60 });
@@ -138,33 +134,22 @@ export async function getEstimatedHoursRange() {
 
 async function getFacetCounts(
   columnId: "status" | "priority",
-  { filters, joinOperator, isRecentOnly }: TaskFacetInput,
+  { filters, joinOperator }: TaskFacetInput,
 ) {
   const column = tasks[columnId];
-  const where = and(
-    filterColumns({
-      table: tasks,
-      filters: sanitizeEnumFilters(filters).filter(
-        (filter) => filter.id !== columnId,
-      ),
-      joinOperator,
-    }),
-    isRecentOnly ? inArray(tasks.id, getRecentTaskIds()) : undefined,
-  );
+  const where = filterColumns({
+    table: tasks,
+    filters: sanitizeEnumFilters(filters).filter(
+      (filter) => filter.id !== columnId,
+    ),
+    joinOperator,
+  });
 
   return db
     .select({ value: column, count: count() })
     .from(tasks)
     .where(where)
     .groupBy(column);
-}
-
-function getRecentTaskIds() {
-  return db
-    .select({ id: tasks.id })
-    .from(tasks)
-    .orderBy(desc(tasks.createdAt), asc(tasks.id))
-    .limit(RECENT_TASKS_LIMIT);
 }
 
 function getCountRecord<TKey extends string>(

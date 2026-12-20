@@ -152,42 +152,46 @@ test("an edit writes params in filter order, in the short form", async ({
     .toContain("estimatedHours=gte.1.5&estimatedHours=lte.8&title=the");
 });
 
-test("status counts apply the priority filter", async ({ page }) => {
-  await page.goto("/?perPage=50");
+for (const dataMode of ["server", "client"]) {
+  test(`status counts apply the priority filter in ${dataMode} mode`, async ({
+    page,
+  }) => {
+    await page.goto(`/?dataMode=${dataMode}&perPage=50`);
 
-  await page
-    .locator("[data-slot=faceted-trigger]", { hasText: "Priority" })
-    .click();
-  await page.getByRole("option", { name: /^High/ }).click();
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/priority=high/);
+    await page
+      .locator("[data-slot=faceted-trigger]", { hasText: "Priority" })
+      .click();
+    await page.getByRole("option", { name: /^High/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/priority=high/);
 
-  const rows = dataRows(page);
-  await expect
-    .poll(() => columnTexts(rows, 4))
-    .toEqual(expect.arrayContaining(["high"]));
-  await expect
-    .poll(async () => new Set(await columnTexts(rows, 4)).size)
-    .toBe(1);
-  const highCount = await rows.count();
+    const rows = dataRows(page);
+    await expect
+      .poll(() => columnTexts(rows, 4))
+      .toEqual(expect.arrayContaining(["high"]));
+    await expect
+      .poll(async () => new Set(await columnTexts(rows, 4)).size)
+      .toBe(1);
+    const highCount = await rows.count();
 
-  await page
-    .locator("[data-slot=faceted-trigger]", { hasText: "Status" })
-    .click();
-  const options = page.getByRole("option");
-  await expect(options.first()).toBeVisible();
-  await expect
-    .poll(async () => sumCounts(await options.allTextContents()))
-    .toBe(highCount);
+    await page
+      .locator("[data-slot=faceted-trigger]", { hasText: "Status" })
+      .click();
+    const options = page.getByRole("option");
+    await expect(options.first()).toBeVisible();
+    await expect
+      .poll(async () => sumCounts(await options.allTextContents()))
+      .toBe(highCount);
 
-  const done = options.filter({ hasText: /^Done/ });
-  const doneCount = sumCounts([await done.textContent()]);
-  await done.click();
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/status=done/);
-  await expect.poll(() => columnTexts(rows, 3)).not.toContain("todo");
-  await expect(rows).toHaveCount(doneCount);
-});
+    const done = options.filter({ hasText: /^Done/ });
+    const doneCount = sumCounts([await done.textContent()]);
+    await done.click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/status=done/);
+    await expect.poll(() => columnTexts(rows, 3)).not.toContain("todo");
+    await expect(rows).toHaveCount(doneCount);
+  });
+}
 
 function columnTexts(rows: Locator, index: number) {
   return rows.evaluateAll(
