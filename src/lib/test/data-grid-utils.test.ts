@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getBooleanCellValue,
@@ -326,13 +326,15 @@ describe("getIsSameCellValue", () => {
   it.each([
     [null, ""],
     [[], undefined],
+    [true, 1],
+    [false, "false"],
     [5, "5.00"],
     [
       ["Ollie", "Heelflip"],
       ["Ollie", "Heelflip"],
     ],
     ["2024-01-15", new Date("2024-01-15")],
-    ["2024-01-15", new Date(2024, 0, 15)],
+    ["2024-01-15", new Date(2024, 0, 15, 9)],
     ["2024-01-15", "2024-01-15T00:00:00.000Z"],
     [new Date("2024-01-15"), new Date("2024-01-15")],
     [{ lat: 1, label: undefined }, { lat: 1 }],
@@ -351,6 +353,8 @@ describe("getIsSameCellValue", () => {
     [5, 6],
     [0, null],
     [false, null],
+    [false, 1],
+    [true, "Mia"],
     ["1", "01"],
     [["Ollie"], ["Heelflip"]],
     ["2024-01-15", "2024-01-16"],
@@ -359,6 +363,24 @@ describe("getIsSameCellValue", () => {
   ])("tells %j and %j apart", (a, b) => {
     expect(getIsSameCellValue(a, b)).toBe(false);
     expect(getIsSameCellValue(b, a)).toBe(false);
+  });
+});
+
+describe("getIsSameCellValue in New York", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "America/New_York");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("tells a saved date from the day before it", () => {
+    expect(getIsSameCellValue("2024-01-15", new Date("2024-01-15"))).toBe(true);
+    expect(getIsSameCellValue("2024-01-15", new Date("2024-01-16"))).toBe(
+      false,
+    );
+    expect(getIsSameCellValue("2024-01-15", new Date(2024, 0, 15))).toBe(true);
   });
 });
 

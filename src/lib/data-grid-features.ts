@@ -1317,9 +1317,13 @@ function pushHistory(
     (entry.timestamp - last.timestamp < HISTORY_MERGE_DELAY_MS ||
       (entry.editingCellKey !== undefined &&
         entry.editingCellKey === last.editingCellKey)) &&
-    entry.changes.every((change) =>
-      byKey.has(getCellKey(change.rowId, change.columnId)),
-    )
+    entry.changes.every((change) => {
+      const existing = byKey.get(getCellKey(change.rowId, change.columnId));
+      return (
+        existing !== undefined &&
+        getIsSameCellValue(existing.newValue, change.previousValue)
+      );
+    })
   ) {
     for (const change of entry.changes) {
       const key = getCellKey(change.rowId, change.columnId);

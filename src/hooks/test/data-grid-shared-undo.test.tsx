@@ -168,6 +168,17 @@ describe.each([
     expect(toast.info).not.toHaveBeenCalled();
   });
 
+  it("returns to another editor's value that landed between quick edits", () => {
+    const grid = renderSharedGrid();
+    grid.edit("1", { trick: "Nollie" });
+    grid.editRemotely("1", { trick: "Nollie, Kickflip" });
+    grid.edit("1", { trick: "Nollie, Kickflip, Heelflip" });
+
+    grid.press("z");
+
+    expect(grid.getSkater("1")?.trick).toBe("Nollie, Kickflip");
+  });
+
   it("skips a cell whose row another editor deleted", () => {
     const grid = renderSharedGrid();
     grid.edit("1", { trick: null });

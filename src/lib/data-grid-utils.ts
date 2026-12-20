@@ -208,6 +208,8 @@ export function getIsSameCellValue(a: unknown, b: unknown): boolean {
       a.every((item, index) => getIsSameCellValue(item, b[index]))
     );
   }
+  if (typeof a === "boolean") return b === Number(a) || b === String(a);
+  if (typeof b === "boolean") return getIsSameCellValue(b, a);
   if (typeof a === "number" || typeof b === "number") {
     const number = getNumberCellValue(a);
     return number !== null && number === getNumberCellValue(b);
@@ -242,7 +244,9 @@ function getDateTime(value: unknown) {
   return Number.isNaN(time) ? null : time;
 }
 
+// Midnight in UTC already names a calendar day, which is the day before in timezones behind UTC.
 function getIsOnDay(time: number, day: unknown) {
+  if (time % 86_400_000 === 0) return false;
   return formatDateToString(new Date(time)) === day;
 }
 
