@@ -67,6 +67,7 @@ import {
   renderDefaultCell,
   revokeFileObjectUrls,
   scrollCellIntoView,
+  stringifyUnknown,
 } from "@/lib/data-grid-utils";
 import { useDirection } from "@/registry/bases/radix/ui/direction";
 
@@ -153,6 +154,12 @@ function useDataGrid<TData extends RowData>({
     ...defaultDataGridMessages,
     ...messages,
   });
+  const rowsViewRef = React.useRef<{
+    rows: readonly { id: string }[];
+    viewKey: string;
+  } | null>(null);
+  const derivedRangesRef = React.useRef<CellSelectionState | null>(null);
+  const resetRangesRef = React.useRef<CellSelectionState | null>(null);
   const isUndoRedoSkipShownRef = React.useRef(false);
   const editSessionRef = React.useRef<EditSession | null>(null);
   const propsRef = useValueAsRef(props);
@@ -582,25 +589,19 @@ function useDataGrid<TData extends RowData>({
     [propsRef, getFocusedCell],
   );
 
-  const onRowSelectionChange = React.useCallback(
-    (updater: Updater<RowSelectionState>) => {
-      const currentTable = tableRef.current;
-      if (!currentTable) return;
-      const newRowSelection = functionalUpdate(
-        updater,
-        currentTable.atoms.rowSelection.get(),
-      );
-
-      const firstColumnId = getNavigableColumnIds()[0];
-      const lastColumnId = getNavigableColumnIds().at(-1);
-      const rows = currentTable.getRowModel().rows;
+  const getCheckedRowRanges = React.useCallback(
+    (rowSelection: RowSelectionState) => {
+      const columnIds = getNavigableColumnIds();
+      const firstColumnId = columnIds[0];
+      const lastColumnId = columnIds.at(-1);
+      const rows = tableRef.current?.getRowModel().rows ?? [];
       const ranges: CellSelectionState = [];
 
       if (firstColumnId && lastColumnId) {
         let runStartRowId: string | null = null;
         for (let rowIndex = 0; rowIndex <= rows.length; rowIndex++) {
           const row = rows[rowIndex];
-          const isSelected = row ? !!newRowSelection[row.id] : false;
+          const isSelected = row ? !!rowSelection[row.id] : false;
 
           if (isSelected && row && runStartRowId === null) {
             runStartRowId = row.id;
@@ -618,8 +619,6 @@ function useDataGrid<TData extends RowData>({
       }
 
       const focusedCell = getFocusedCell();
-      const isUtilityCellFocused =
-        focusedCell !== null && !getIsDataColumnId(focusedCell.columnId);
       // The focused cell stays the active range so selecting rows elsewhere doesn't move focus and scroll to them.
       if (focusedCell) {
         ranges.push({
@@ -629,16 +628,34 @@ function useDataGrid<TData extends RowData>({
           focusColumnId: focusedCell.columnId,
         });
       }
+      return ranges;
+    },
+    [getNavigableColumnIds, getFocusedCell],
+  );
+
+  const onRowSelectionChange = React.useCallback(
+    (updater: Updater<RowSelectionState>) => {
+      const currentTable = tableRef.current;
+      if (!currentTable) return;
+      const newRowSelection = functionalUpdate(
+        updater,
+        currentTable.atoms.rowSelection.get(),
+      );
+
+      const focusedCell = getFocusedCell();
+      const isUtilityCellFocused =
+        focusedCell !== null && !getIsDataColumnId(focusedCell.columnId);
 
       makeStateUpdater("rowSelection", currentTable)(newRowSelection);
-      currentTable.setCellSelection(ranges);
+      derivedRangesRef.current = getCheckedRowRanges(newRowSelection);
+      currentTable.setCellSelection(derivedRangesRef.current);
       if (!isUtilityCellFocused) {
         currentTable.setEditingCell(null);
       }
 
       propsRef.current.onRowSelectionChange?.(updater);
     },
-    [getNavigableColumnIds, getIsDataColumnId, propsRef, getFocusedCell],
+    [getCheckedRowRanges, getIsDataColumnId, propsRef, getFocusedCell],
   );
 
   const defaultColumn: Partial<ColumnDef<DataGridFeatures, TData>> =
@@ -805,6 +822,37 @@ function useDataGrid<TData extends RowData>({
   const table = useTable(tableOptions, selectTableState);
   // Building rows for each new `data` lets the data feature tell a rollback from a pending edit.
   table.getCoreRowModel();
+
+  // Ranges only store their corner rows, so a sort or filter change would stretch them over other rows.
+  useIsoLayoutEffect(() => {
+    const currentTable = tableRef.current;
+    if (!currentTable) return;
+
+    const { rows } = currentTable.getRowModel();
+    const viewKey = `${getSortingKey(currentTable.atoms.sorting.get())}|${stringifyUnknown(currentTable.atoms.columnFilters.get())}`;
+    const previousView = rowsViewRef.current;
+    rowsViewRef.current = { rows, viewKey };
+    if (!previousView) return;
+
+    const isFromCheckedRows =
+      currentTable.getHasRowSelection() &&
+      getIsBuiltFromCheckedRows(
+        currentTable.atoms.cellSelection.get(),
+        derivedRangesRef.current,
+      );
+    const isStretched = isFromCheckedRows
+      ? !getIsSameRowOrder(previousView.rows, rows)
+      : previousView.viewKey !== viewKey &&
+        currentTable.getHasCellRangeSelection();
+    if (!isStretched) return;
+
+    const ranges = getCheckedRowRanges(
+      isFromCheckedRows ? currentTable.atoms.rowSelection.get() : {},
+    );
+    derivedRangesRef.current = isFromCheckedRows ? ranges : null;
+    resetRangesRef.current = ranges;
+    currentTable.setCellSelection(ranges);
+  });
 
   React.useEffect(
     () => () => {
@@ -1671,6 +1719,8 @@ function useDataGrid<TData extends RowData>({
         onFocusedCellChangeRef.current?.(focusedCell);
       }
 
+      if (ranges === resetRangesRef.current) return;
+
       if (isFocusChanged && focusedCell) {
         const shouldScroll = !table.atoms.cellDragAnchor.get();
         if (table.getSearchOpen()) {
@@ -2320,6 +2370,33 @@ function useStableProps<TProps extends object>(
     return stableProps;
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- callbacks read `propsRef`, so only non-function prop changes rebuild
   }, [propsKey]);
+}
+
+// Focusing a checkbox or actions cell replaces only the last range, so the rest still come from the checked rows.
+function getIsBuiltFromCheckedRows(
+  ranges: CellSelectionState,
+  derivedRanges: CellSelectionState | null,
+) {
+  if (ranges === derivedRanges) return true;
+
+  const activeRange = ranges.at(-1);
+  return (
+    !!activeRange &&
+    UTILITY_COLUMN_IDS.has(activeRange.anchorColumnId) &&
+    ranges.length === derivedRanges?.length &&
+    ranges.slice(0, -1).every((range, index) => range === derivedRanges[index])
+  );
+}
+
+function getIsSameRowOrder(
+  previousRows: readonly { id: string }[],
+  rows: readonly { id: string }[],
+) {
+  return (
+    previousRows === rows ||
+    (previousRows.length === rows.length &&
+      rows.every((row, index) => row.id === previousRows[index]?.id))
+  );
 }
 
 function selectTableState(state: TableState<DataGridFeatures>) {
