@@ -1,4 +1,4 @@
-import type { ColumnDef } from "@tanstack/react-table";
+import type { CellSelectionState, ColumnDef } from "@tanstack/react-table";
 
 import {
   act,
@@ -55,7 +55,12 @@ describe.each([
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   });
 
-  function renderGrid(options: Partial<UseDataGridProps<Skater>> = {}) {
+  function renderGrid(
+    options: Partial<UseDataGridProps<Skater>> = {},
+    initialData = skaters,
+    useOptions: () => Partial<UseDataGridProps<Skater>> = () => ({}),
+  ) {
+    const scrollToIndex = vi.fn();
     let grid: {
       table: ReturnType<typeof useDataGrid<Skater>>["table"];
       data: Skater[];
@@ -63,13 +68,21 @@ describe.each([
     } | null = null;
 
     function Grid() {
-      const [data, setData] = React.useState(skaters);
-      const { table, dataGridRef, dataGridBodyProps } = useDataGrid({
-        data,
-        onDataChange: setData,
-        columns,
-        getRowId: (row) => row.id,
-        ...options,
+      const [data, setData] = React.useState(initialData);
+      const { table, dataGridRef, dataGridBodyProps, rowVirtualizerRef } =
+        useDataGrid({
+          data,
+          onDataChange: setData,
+          columns,
+          getRowId: (row) => row.id,
+          ...options,
+          ...useOptions(),
+        });
+      React.useEffect(() => {
+        Reflect.set(rowVirtualizerRef, "current", {
+          scrollToIndex,
+          getVirtualItems: () => [],
+        });
       });
       React.useEffect(() => {
         grid = { table, data, setData };
@@ -97,6 +110,7 @@ describe.each([
     }
 
     return {
+      scrollToIndex,
       getTable: () => getGrid().table,
       setData: (data: Skater[]) => act(() => getGrid().setData(data)),
       sort: () => act(() => getGrid().table.setSorting(byScore)),
@@ -188,6 +202,51 @@ describe.each([
     grid.setData(skaters.toSorted((a, b) => a.score - b.score));
 
     expect(grid.getSelectedRowIds()).toEqual(["2", "1"]);
+  });
+
+  it("doesn't select the checked rows again over a cell picked since", () => {
+    const grid = renderGrid();
+    grid.check("1", "2");
+    fireEvent.contextMenu(screen.getByTestId("4"));
+
+    grid.sort();
+    grid.setData([...skaters, { id: "5", name: "e", score: 0 }]);
+
+    expect(grid.getSelectedRowIds()).toEqual(["4"]);
+    expect(grid.getTable().atoms.rowSelection.get()).toEqual({
+      "1": true,
+      "2": true,
+    });
+  });
+
+  it("leaves focus alone when data loads under preselected rows", () => {
+    const grid = renderGrid(
+      { initialState: { rowSelection: { "1": true } } },
+      [],
+    );
+
+    grid.setData(skaters);
+
+    expect(grid.getTable().getFocusedCell()).toBeUndefined();
+  });
+
+  it("doesn't scroll when a controlled selection clears after a sort", () => {
+    const grid = renderGrid({}, skaters, function useControlledSelection() {
+      const [cellSelection, setCellSelection] =
+        React.useState<CellSelectionState>([]);
+      return {
+        state: { cellSelection },
+        onCellSelectionChange: setCellSelection,
+      };
+    });
+    grid.selectNames("2", "1");
+    expect(grid.getTable().getHasCellRangeSelection()).toBe(true);
+    grid.scrollToIndex.mockClear();
+
+    grid.sort();
+
+    expect(grid.getTable().getHasCellRangeSelection()).toBe(false);
+    expect(grid.scrollToIndex).not.toHaveBeenCalled();
   });
 
   it("keeps the selection through an edit", async () => {

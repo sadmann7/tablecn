@@ -157,7 +157,7 @@ function useDataGrid<TData extends RowData>({
     rows: readonly { id: string }[];
     viewKey: string;
   } | null>(null);
-  const isSelectionSyncingRef = React.useRef(false);
+  const derivedRangesRef = React.useRef<CellSelectionState | null>(null);
   const editSessionRef = React.useRef<EditSession | null>(null);
   const propsRef = useValueAsRef(props);
   const stableProps = useStableProps(props, propsRef);
@@ -644,7 +644,8 @@ function useDataGrid<TData extends RowData>({
         focusedCell !== null && !getIsDataColumnId(focusedCell.columnId);
 
       makeStateUpdater("rowSelection", currentTable)(newRowSelection);
-      currentTable.setCellSelection(getCheckedRowRanges(newRowSelection));
+      derivedRangesRef.current = getCheckedRowRanges(newRowSelection);
+      currentTable.setCellSelection(derivedRangesRef.current);
       if (!isUtilityCellFocused) {
         currentTable.setEditingCell(null);
       }
@@ -815,7 +816,7 @@ function useDataGrid<TData extends RowData>({
   // Building rows for each new `data` lets the data feature tell a rollback from a pending edit.
   table.getCoreRowModel();
 
-  // Ranges only store their corner rows, so a new row order would stretch them over other rows.
+  // Ranges only store their corner rows, so a sort or filter change would stretch them over other rows.
   useIsoLayoutEffect(() => {
     const currentTable = tableRef.current;
     if (!currentTable) return;
@@ -826,22 +827,19 @@ function useDataGrid<TData extends RowData>({
     rowsViewRef.current = { rows, viewKey };
     if (!previousView) return;
 
-    let nextRanges: CellSelectionState | null = null;
-    if (currentTable.getHasRowSelection()) {
-      if (!getIsSameRowOrder(previousView.rows, rows)) {
-        nextRanges = getCheckedRowRanges(currentTable.atoms.rowSelection.get());
-      }
-    } else if (
-      previousView.viewKey !== viewKey &&
-      currentTable.getHasCellRangeSelection()
-    ) {
-      nextRanges = getCheckedRowRanges({});
-    }
-    if (!nextRanges) return;
+    const isFromCheckedRows =
+      currentTable.getHasRowSelection() &&
+      currentTable.atoms.cellSelection.get() === derivedRangesRef.current;
+    const isStretched = isFromCheckedRows
+      ? !getIsSameRowOrder(previousView.rows, rows)
+      : previousView.viewKey !== viewKey &&
+        currentTable.getHasCellRangeSelection();
+    if (!isStretched) return;
 
-    isSelectionSyncingRef.current = true;
-    currentTable.setCellSelection(nextRanges);
-    isSelectionSyncingRef.current = false;
+    derivedRangesRef.current = getCheckedRowRanges(
+      isFromCheckedRows ? currentTable.atoms.rowSelection.get() : {},
+    );
+    currentTable.setCellSelection(derivedRangesRef.current);
   });
 
   React.useEffect(
@@ -1728,7 +1726,7 @@ function useDataGrid<TData extends RowData>({
       if (
         isEdgeChanged &&
         edgeCell &&
-        !isSelectionSyncingRef.current &&
+        ranges !== derivedRangesRef.current &&
         !table.atoms.cellDragAnchor.get() &&
         !table.getHasRowSelection()
       ) {
