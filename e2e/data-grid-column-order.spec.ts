@@ -38,8 +38,8 @@ test("a column-sized ghost follows the pointer and the source stays tinted", asy
   const gridBox = await page.getByRole("grid").boundingBox();
   if (!box || !gridBox) throw new Error("Missing grid or name header");
 
-  await expect(name.getByRole("button")).not.toHaveCSS("cursor", "grab");
   await page.mouse.move(box.x + 30, box.y + 10);
+  expect(await cursorAt(page, box.x + 30, box.y + 10)).toBe("default");
   await page.mouse.down();
   await page.mouse.move(box.x + 130, box.y + 60, { steps: 5 });
 
@@ -50,6 +50,12 @@ test("a column-sized ghost follows the pointer and the source stays tinted", asy
   expect(ghostBox?.width).toBeCloseTo(box.width, 0);
   expect(ghostBox?.height).toBeGreaterThan(gridBox.height - 20);
   expect((await source.boundingBox())?.x).toBeCloseTo(box.x, 0);
+  // Pointer capture makes the header set the cursor for the whole drag.
+  await expect(page.locator("[data-slot=data-grid-header]")).toHaveCSS(
+    "cursor",
+    "auto",
+  );
+  expect(await cursorAt(page, box.x + 30, box.y + 10)).toBe("default");
 
   await page.keyboard.press("Escape");
   await expect(ghost).toBeHidden();
@@ -105,7 +111,12 @@ test.describe("touch", () => {
       .toBeGreaterThan(0);
     await expect(age).toHaveAttribute("aria-colindex", "3");
 
-    await grid.evaluate((node) => {
+    // A press that lands mid-glide only stops the scroll.
+    await grid.evaluate(async (node) => {
+      for (let last = -1; last !== node.scrollLeft;) {
+        last = node.scrollLeft;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
       node.scrollLeft = 0;
     });
     await touch("touchStart", x);
@@ -125,4 +136,14 @@ test.describe("touch", () => {
 
 function header(page: Page, id: string) {
   return page.locator(`[role=columnheader][data-column-id="${id}"]`);
+}
+
+function cursorAt(page: Page, x: number, y: number) {
+  return page.evaluate(
+    ([x, y]) => {
+      const target = document.elementFromPoint(x, y);
+      return target && getComputedStyle(target).cursor;
+    },
+    [x, y] as const,
+  );
 }

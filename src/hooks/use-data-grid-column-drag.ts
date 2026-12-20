@@ -228,6 +228,14 @@ function startDrag<TData extends RowData>(
 
   if (isTouch) {
     holdTimer = win.setTimeout(activate, TOUCH_HOLD_MS);
+    // The browser keeps a touch that lands while the grid is still gliding, and would cancel the drag.
+    trigger.addEventListener(
+      "touchstart",
+      (start) => {
+        if (!start.cancelable) cancel();
+      },
+      { passive: true, signal },
+    );
     // Touch events keep targeting the original trigger even after it scrolls out of the DOM.
     trigger.addEventListener(
       "touchmove",

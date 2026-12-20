@@ -6561,6 +6561,61 @@ describe("useDataGrid", () => {
       }
     });
 
+    it.each([
+      { state: "at rest", cancelable: true },
+      { state: "still gliding", cancelable: false },
+    ])(
+      "a long press on a grid $state picks the column up: $cancelable",
+      ({ cancelable }) => {
+        vi.useFakeTimers();
+        const { result } = renderHook(
+          () => useDataGrid({ data: testData, columns: testColumns }),
+          { wrapper: createWrapper() },
+        );
+        const grid = result.current;
+        const view = render(
+          <div onPointerDownCapture={grid.onColumnPointerDown}>
+            <div ref={grid.headerRef}>
+              <div data-slot="data-grid-column-source" hidden />
+              <div data-slot="data-grid-column-ghost" hidden />
+              <div data-slot="data-grid-column-drop" hidden />
+              <button type="button" data-column-drag="name">
+                Name
+              </button>
+            </div>
+          </div>,
+        );
+        const trigger = view.getByRole("button", { name: "Name" });
+        const header = trigger.parentElement;
+        if (!header) throw new Error("Missing header");
+        trigger.setPointerCapture = vi.fn();
+        trigger.hasPointerCapture = () => true;
+        header.setPointerCapture = vi.fn();
+        document.elementFromPoint = () => null;
+
+        trigger.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            cancelable: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 1,
+            pointerType: "touch",
+          }),
+        );
+        trigger.dispatchEvent(
+          new Event("touchstart", { bubbles: true, cancelable }),
+        );
+        vi.advanceTimersByTime(300);
+
+        expect(trigger.hasAttribute("data-dragging")).toBe(cancelable);
+        trigger.dispatchEvent(
+          new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }),
+        );
+        vi.useRealTimers();
+      },
+    );
+
     it("moves a column one place at a time and stops at the edges", () => {
       const { result } = renderHook(
         () =>
