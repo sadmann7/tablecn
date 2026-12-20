@@ -37,16 +37,22 @@ async function TasksTableWrapper(props: PageProps<"/">) {
   const searchParams = await props.searchParams;
   const { dataMode, dir, filterMode } = searchParamsCache.parse(searchParams);
 
+  const query = tasksTableConfig.parse(searchParams);
   const tasksPromise =
     dataMode === "client"
       ? getRecentTasks().then((data) => ({ data, pageCount: 0 }))
-      : getTasks(tasksTableConfig.parse(searchParams));
+      : getTasks(query);
 
-  const promises = Promise.all([
-    tasksPromise,
-    getTaskStatusCounts(),
-    getTaskPriorityCounts(),
-    getEstimatedHoursRange(),
+  const facetInput = {
+    filters: query.filters,
+    joinOperator: query.joinOperator,
+    isRecentOnly: dataMode === "client",
+  };
+
+  const promises = Promise.all([tasksPromise, getEstimatedHoursRange()]);
+  const countsPromise = Promise.all([
+    getTaskStatusCounts(facetInput),
+    getTaskPriorityCounts(facetInput),
   ]);
 
   return (
@@ -56,6 +62,7 @@ async function TasksTableWrapper(props: PageProps<"/">) {
       dir={dir}
       filterMode={filterMode}
       promises={promises}
+      countsPromise={countsPromise}
     />
   );
 }

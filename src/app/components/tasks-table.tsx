@@ -63,9 +63,13 @@ interface TasksTableProps {
   promises: Promise<
     [
       Awaited<ReturnType<typeof getTasks>>,
+      Awaited<ReturnType<typeof getEstimatedHoursRange>>,
+    ]
+  >;
+  countsPromise: Promise<
+    [
       Awaited<ReturnType<typeof getTaskStatusCounts>>,
       Awaited<ReturnType<typeof getTaskPriorityCounts>>,
-      Awaited<ReturnType<typeof getEstimatedHoursRange>>,
     ]
   >;
 }
@@ -75,15 +79,16 @@ export function TasksTable({
   dir,
   filterMode,
   promises,
+  countsPromise,
 }: TasksTableProps) {
   const enableAdvancedFilter = filterMode !== "plain";
 
-  const [
-    { data, pageCount },
-    statusCounts,
-    priorityCounts,
-    estimatedHoursRange,
-  ] = React.use(promises);
+  const [{ data, pageCount }, estimatedHoursRange] = React.use(promises);
+  // Rendering the deferred promise lets the rows show before the counts load.
+  const deferredCountsPromise = React.useDeferredValue(countsPromise, null);
+  const [statusCounts, priorityCounts] = deferredCountsPromise
+    ? React.use(deferredCountsPromise)
+    : [null, null];
 
   const [rowAction, setRowAction] =
     React.useState<DataTableRowAction<Task> | null>(null);
@@ -150,7 +155,7 @@ export function TasksTable({
             options: tasks.status.enumValues.map((status) => ({
               label: status.charAt(0).toUpperCase() + status.slice(1),
               value: status,
-              count: statusCounts[status],
+              count: statusCounts?.[status],
               icon: getStatusIcon(status),
             })),
             icon: CircleDashed,
@@ -179,7 +184,7 @@ export function TasksTable({
             options: tasks.priority.enumValues.map((priority) => ({
               label: priority.charAt(0).toUpperCase() + priority.slice(1),
               value: priority,
-              count: priorityCounts[priority],
+              count: priorityCounts?.[priority],
               icon: getPriorityIcon(priority),
             })),
             icon: ArrowUpDown,
