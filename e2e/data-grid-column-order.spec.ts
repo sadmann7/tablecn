@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/data-grid?rowCount=10k", { waitUntil: "networkidle" });
@@ -91,6 +91,61 @@ test("the drop line stays out of the pinned columns", async ({ page }) => {
   expect(Math.max(...lineEdges)).toBeLessThanOrEqual(actionsBox.x + 1);
 });
 
+for (const dir of ["ltr", "rtl"] as const) {
+  test(`a column moves past a neighbor once the box covers half of it, whatever their widths (${dir})`, async ({
+    page,
+  }) => {
+    await setDirection(page, dir);
+    const [a, b] = await findUnevenNeighbors(page);
+    const side = dir === "rtl" ? -1 : 1;
+    const passes = [
+      { moved: a, past: b, direction: 1 },
+      { moved: a, past: b, direction: -1 },
+      { moved: b, past: a, direction: -1 },
+      { moved: b, past: a, direction: 1 },
+    ];
+    for (const { moved, past, direction } of passes) {
+      const pastWidth = await getWidth(header(page, past));
+      const before = await getOrder(page);
+      await dragBy(page, moved, side * direction * (pastWidth / 2 - 8));
+      expect(await getOrder(page)).toEqual(before);
+      await dragBy(page, moved, side * direction * (pastWidth / 2 + 8));
+      expect(await getOrder(page)).not.toEqual(before);
+    }
+  });
+
+  test(`small movements near the switch point don't flip the drop line (${dir})`, async ({
+    page,
+  }) => {
+    await setDirection(page, dir);
+    const [a, b] = await findUnevenNeighbors(page);
+    const half = (await getWidth(header(page, b))) / 2;
+    const side = dir === "rtl" ? -1 : 1;
+    const box = await getBox(header(page, a));
+    const drop = page.locator("[data-slot=data-grid-column-drop]");
+    const y = box.y + 10;
+    const x = box.x + box.width / 2;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + side * (half + 6), y, { steps: 10 });
+    await expect(drop).toBeVisible();
+    const line = (await drop.boundingBox())?.x;
+    for (const offset of [half + 1, half - 2, half + 3, half - 1]) {
+      await page.mouse.move(x + side * offset, y);
+      await expect(drop).toBeVisible();
+      expect((await drop.boundingBox())?.x).toBe(line);
+    }
+    await page.mouse.move(x + side * (half - 8), y, { steps: 3 });
+    await expect(drop).toBeHidden();
+
+    const order = await getOrder(page);
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.up();
+    expect(await getOrder(page)).toEqual(order);
+  });
+}
+
 test("Escape cancels a press before the pointer moves", async ({ page }) => {
   const name = header(page, "name");
   await name.hover();
@@ -182,6 +237,67 @@ function cursorAt(page: Page, x: number, y: number) {
     },
     [x, y] as const,
   );
+}
+
+async function setDirection(page: Page, dir: "ltr" | "rtl") {
+  if (dir === "rtl")
+    await page.getByRole("button", { name: "Toggle text direction" }).click();
+  await expect(page.getByRole("grid")).toHaveCSS("direction", dir);
+}
+
+async function dragBy(page: Page, id: string, dx: number) {
+  const box = await getBox(header(page, id));
+  const x = box.x + box.width / 2;
+  const y = box.y + 10;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.locator("[data-slot=data-grid-column-ghost]")).toBeHidden();
+}
+
+// Two neighboring scrolling columns, one at least 60px wider, clear of the pins.
+async function findUnevenNeighbors(page: Page) {
+  const pair = await page.getByRole("grid").evaluate((grid) => {
+    const cells = [
+      ...grid.querySelectorAll<HTMLElement>(
+        "[data-slot=data-grid-header-cell]",
+      ),
+    ].filter((cell) => getComputedStyle(cell).position !== "sticky");
+    const gridBox = grid.getBoundingClientRect();
+    for (let i = 1; i < cells.length; i++) {
+      const a = cells[i - 1];
+      const b = cells[i];
+      if (!a || !b) continue;
+      const boxA = a.getBoundingClientRect();
+      const boxB = b.getBoundingClientRect();
+      if (
+        Math.abs(boxA.width - boxB.width) >= 60 &&
+        Math.min(boxA.left, boxB.left) > gridBox.left + 120 &&
+        Math.max(boxA.right, boxB.right) < gridBox.right - 120
+      )
+        return [a.dataset.columnId, b.dataset.columnId];
+    }
+    return null;
+  });
+  if (!pair?.[0] || !pair[1]) throw new Error("No uneven neighbors");
+  return [pair[0], pair[1]] as const;
+}
+
+function getOrder(page: Page) {
+  return page
+    .locator("[data-slot=data-grid-header-cell]")
+    .evaluateAll((cells) => cells.map((cell) => cell.dataset.columnId));
+}
+
+async function getWidth(target: Locator) {
+  return (await getBox(target)).width;
+}
+
+async function getBox(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("Missing element");
+  return box;
 }
 
 function header(page: Page, id: string) {

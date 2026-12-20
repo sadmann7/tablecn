@@ -15,6 +15,7 @@ const TOUCH_HOLD_MS = 250;
 const GLIDE_END_MS = 150;
 const SCROLL_EDGE = 40;
 const MAX_SCROLL_SPEED = 16;
+const DROP_HYSTERESIS = 4;
 
 interface DragParts {
   indicator: HTMLElement;
@@ -184,6 +185,7 @@ function startDrag<TData extends RowData>(
   let x = startX;
   let y = event.clientY;
   let isDragging = false;
+  let dropStep = 0;
 
   function cancel() {
     controller.abort();
@@ -207,7 +209,7 @@ function startDrag<TData extends RowData>(
     header.setPointerCapture(pointerId);
     header.dataset.dragging = "";
     trigger.dataset.dragging = "";
-    draw(grid.getBoundingClientRect());
+    draw();
   }
 
   function onPointerMove(move: PointerEvent) {
@@ -248,17 +250,16 @@ function startDrag<TData extends RowData>(
       }
     }
 
-    draw(rect);
+    draw();
   }
 
-  function draw(rect: DOMRect) {
+  function draw() {
     const { left, right } = getRegion(column, grid);
     const headerRect = header.getBoundingClientRect();
     const height = `${grid.clientHeight}px`;
 
     ghost.hidden = false;
-    // Past the header's edges the ghost would make the grid scroll further.
-    ghost.style.left = `${Math.max(0, Math.min(x - grabOffset - headerRect.left, headerRect.width - width))}px`;
+    ghost.style.left = `${getGhost(headerRect).left - headerRect.left}px`;
     ghost.style.width = `${width}px`;
     ghost.style.height = height;
 
@@ -273,7 +274,15 @@ function startDrag<TData extends RowData>(
     source.style.width = `${Math.max(0, sourceRight - sourceLeft)}px`;
     source.style.height = height;
 
-    const drop = getDrop(column, header, rect, x, y);
+    const drop = getDrop(
+      column,
+      header,
+      grid,
+      getGhost(headerRect),
+      { x, y },
+      dropStep,
+    );
+    dropStep = drop?.step ?? 0;
     indicator.hidden = !drop;
     if (drop) {
       // A target cell partly under a pinned column would put the line over that column.
@@ -282,16 +291,27 @@ function startDrag<TData extends RowData>(
     }
   }
 
+  // Past the header's edges the ghost would make the grid scroll further.
+  function getGhost(headerRect: DOMRect) {
+    const left =
+      headerRect.left +
+      clamp(x - grabOffset - headerRect.left, 0, headerRect.width - width);
+    return { left, right: left + width };
+  }
+
   function onPointerUp(up: PointerEvent) {
     if (up.pointerId !== pointerId) return;
+    x = up.clientX;
+    y = up.clientY;
     const drop =
       isDragging &&
       getDrop(
         column,
         header,
-        grid.getBoundingClientRect(),
-        up.clientX,
-        up.clientY,
+        grid,
+        getGhost(header.getBoundingClientRect()),
+        { x, y },
+        dropStep,
       );
     cancel();
     if (drop) column.move(drop.step);
@@ -362,42 +382,65 @@ function getHeaderCell(header: HTMLElement, columnId: string) {
   );
 }
 
+// Like a sortable list, the ghost's leading edge passing a column's middle moves
+// it past. A few pixels of give keep a still hand from flipping the spot back.
 function getDrop<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
   header: HTMLElement,
-  rect: DOMRect,
-  x: number,
-  y: number,
+  grid: HTMLElement,
+  ghost: { left: number; right: number },
+  pointer: { x: number; y: number },
+  currentStep: number,
 ) {
-  if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom)
-    return null;
-  const headerRect = header.getBoundingClientRect();
-  const cell = ownerDocument(header)
-    .elementFromPoint(x, headerRect.bottom - 4)
-    ?.closest<HTMLElement>('[data-slot="data-grid-header-cell"]');
-  const id = cell?.dataset.columnId;
-  const target = id ? column.table.getColumn(id) : undefined;
-  const pinned = column.getIsPinned();
+  const rect = grid.getBoundingClientRect();
   if (
-    !cell ||
-    !header.contains(cell) ||
-    !target ||
-    target.getIsPinned() !== pinned ||
-    !target.getCanOrder()
+    pointer.x < rect.left ||
+    pointer.x > rect.right ||
+    pointer.y < rect.top ||
+    pointer.y > rect.bottom
   )
     return null;
-
-  const bounds = cell.getBoundingClientRect();
-  const isRight = x >= bounds.left + bounds.width / 2;
-  const isAfter = isRight !== (column.table.options.dir === "rtl");
+  const { table } = column;
+  const isRtl = table.options.dir === "rtl";
+  const pinned = column.getIsPinned();
   const region = pinned || "center";
   const from = column.getIndex(region);
-  const insertion = target.getIndex(region) + Number(isAfter);
-  const step = insertion - from - Number(insertion > from);
-  if (!column.getCanMove(step)) return null;
+  const visible = getRegion(column, grid);
+  const headerRect = header.getBoundingClientRect();
+  let best: { step: number; left: number } | null = null;
 
-  return {
-    step,
-    left: (isRight ? bounds.right : bounds.left) - headerRect.left,
-  };
+  for (const cell of header.querySelectorAll<HTMLElement>(
+    '[data-slot="data-grid-header-cell"]',
+  )) {
+    const id = cell.dataset.columnId;
+    const target = id ? table.getColumn(id) : undefined;
+    if (
+      !target ||
+      target === column ||
+      target.getIsPinned() !== pinned ||
+      !target.getCanOrder()
+    )
+      continue;
+    const bounds = cell.getBoundingClientRect();
+    const middle = bounds.left + bounds.width / 2;
+    if (middle < visible.left || middle > visible.right) continue;
+
+    const step = target.getIndex(region) - from;
+    const isCurrent =
+      Math.sign(step) === Math.sign(currentStep) &&
+      Math.abs(step) <= Math.abs(currentStep);
+    const give = isCurrent ? DROP_HYSTERESIS : -DROP_HYSTERESIS;
+    const isLeft = step < 0 !== isRtl;
+    const isPassed = isLeft
+      ? ghost.left < middle + give
+      : ghost.right > middle - give;
+    if (!isPassed || Math.abs(step) <= Math.abs(best?.step ?? 0)) continue;
+    if (!column.getCanMove(step)) continue;
+    best = {
+      step,
+      left: (isLeft ? bounds.left : bounds.right) - headerRect.left,
+    };
+  }
+
+  return best;
 }
