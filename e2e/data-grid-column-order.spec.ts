@@ -11,11 +11,7 @@ test("drags between pins without crossing into the scrolling columns", async ({
   const age = header(page, "age");
   const email = header(page, "email");
 
-  for (const column of [name, age]) {
-    await column.getByRole("button").click();
-    await page.getByRole("menuitem", { name: "Pin to left" }).click();
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  }
+  await pinColumns(page, "left", name, age);
 
   const before = { targetPosition: { x: 20, y: 15 } };
   await email.dragTo(name, before);
@@ -23,9 +19,70 @@ test("drags between pins without crossing into the scrolling columns", async ({
   await age.dragTo(name, before);
   await expect(age).toHaveAttribute("aria-colindex", "2");
   await expect(name).toHaveAttribute("aria-colindex", "3");
+
+  const box = await getBox(name);
+  await name.hover();
+  await page.mouse.down();
+  await email.hover();
+  const ghost = page.locator("[data-slot=data-grid-column-ghost]");
+  await expect(ghost).toBeVisible();
+  expect((await getBox(ghost)).x).toBeCloseTo(box.x, 0);
+  await page.mouse.up();
+  await expect(name).toHaveAttribute("aria-colindex", "3");
   await name.getByRole("button").press("Shift+ArrowRight");
   await expect(name).toHaveAttribute("aria-colindex", "3");
   await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("end pins stop the box and can reorder when columns don't fill the grid", async ({
+  page,
+}) => {
+  await page.getByRole("combobox", { name: "Toggle columns" }).click();
+  const options = page.getByRole("option");
+  await expect(options.first()).toBeVisible();
+  for (const option of (await options.all()).slice(4)) await option.click();
+  await page.keyboard.press("Escape");
+
+  const name = header(page, "name");
+  const age = header(page, "age");
+  await pinColumns(page, "right", name, age);
+
+  await header(page, "email").hover();
+  await page.mouse.down();
+  await name.hover();
+  const ghost = page.locator("[data-slot=data-grid-column-ghost]");
+  await expect(ghost).toBeVisible();
+  const box = await getBox(ghost);
+  expect(box.x + box.width).toBeCloseTo(
+    (await getBox(header(page, "actions"))).x,
+    0,
+  );
+  await page.mouse.up();
+
+  await name.dragTo(age);
+  await expect(name).toHaveAttribute("aria-colindex", "6");
+});
+
+test("a drag box wider than the space between pins fills that space", async ({
+  page,
+}) => {
+  await pinColumns(page, "left", header(page, "name"));
+  await page.setViewportSize({ width: 430, height: 844 });
+  const age = await getBox(header(page, "age"));
+  const actions = await getBox(header(page, "actions"));
+  const space = actions.x - age.x;
+  expect(space).toBeLessThan(age.width);
+
+  await page.mouse.move(age.x + 15, age.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(actions.x + 10, age.y + 10);
+  const ghost = page.locator("[data-slot=data-grid-column-ghost]");
+  await expect(ghost).toBeVisible();
+  expect((await getBox(ghost)).x).toBeCloseTo(age.x, 0);
+  expect(await getWidth(ghost)).toBeCloseTo(space, 0);
+  await waitForScrollEdge(page, "end");
+  await page.mouse.up();
+  await expect(header(page, "age")).toHaveAttribute("aria-colindex", "14");
 });
 
 test("a column-sized ghost follows the pointer and the source stays tinted", async ({
@@ -92,6 +149,46 @@ test("the drop line stays out of the pinned columns", async ({ page }) => {
 });
 
 for (const dir of ["ltr", "rtl"] as const) {
+  test(`the drag box stops at both pinned edges (${dir})`, async ({ page }) => {
+    await setDirection(page, dir);
+    const ghost = page.locator("[data-slot=data-grid-column-ghost]");
+    const age = await getBox(header(page, "age"));
+    await header(page, "age").hover();
+    await page.mouse.down();
+    for (const id of ["select", "actions"]) {
+      const pin = await getBox(header(page, id));
+      const isLeft = (id === "select") === (dir === "ltr");
+      await page.mouse.move(pin.x + pin.width / 2, age.y + 10);
+      await expect
+        .poll(async () => (await getBox(ghost)).x)
+        .toBeCloseTo(isLeft ? pin.x + pin.width : pin.x - age.width, 0);
+      expect(await getWidth(ghost)).toBeCloseTo(age.width, 0);
+    }
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  });
+
+  test(`holding over a pin scrolls and drops at the last or first unpinned spot (${dir})`, async ({
+    page,
+  }) => {
+    await setDirection(page, dir);
+    const grid = page.getByRole("grid");
+    const age = header(page, "age");
+    const last = Number(await grid.getAttribute("aria-colcount")) - 1;
+    for (const id of ["actions", "select"]) {
+      const pin = await getBox(header(page, id));
+      await age.hover();
+      await page.mouse.down();
+      await page.mouse.move(pin.x + pin.width / 2, pin.y + 10);
+      await waitForScrollEdge(page, id === "actions" ? "end" : "start");
+      await page.mouse.up();
+      await expect(age).toHaveAttribute(
+        "aria-colindex",
+        id === "actions" ? String(last) : "2",
+      );
+    }
+  });
+
   test(`a column moves past a neighbor once the box covers half of it, whatever their widths (${dir})`, async ({
     page,
   }) => {
@@ -228,6 +325,31 @@ test.describe("touch", () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
 });
+
+async function waitForScrollEdge(page: Page, edge: "start" | "end") {
+  const grid = page.getByRole("grid");
+  const end = await grid.evaluate(
+    (node) => node.scrollWidth - node.clientWidth,
+  );
+  expect(end).toBeGreaterThan(0);
+  await expect
+    .poll(() => grid.evaluate((node) => Math.abs(node.scrollLeft)), {
+      timeout: 15_000,
+    })
+    .toBe(edge === "end" ? end : 0);
+}
+
+async function pinColumns(
+  page: Page,
+  side: "left" | "right",
+  ...columns: Locator[]
+) {
+  for (const column of columns) {
+    await column.getByRole("button").click();
+    await page.getByRole("menuitem", { name: `Pin to ${side}` }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+}
 
 function cursorAt(page: Page, x: number, y: number) {
   return page.evaluate(
