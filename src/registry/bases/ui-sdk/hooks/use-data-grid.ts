@@ -154,9 +154,11 @@ function useDataGrid<TData extends RowData>({
     ...defaultDataGridMessages,
     ...messages,
   });
-  const rowsViewRef = React.useRef<{
+  const gridViewRef = React.useRef<{
     rows: readonly { id: string }[];
     viewKey: string;
+    firstColumnId: string | undefined;
+    lastColumnId: string | undefined;
   } | null>(null);
   const derivedRangesRef = React.useRef<CellSelectionState | null>(null);
   const resetRangesRef = React.useRef<CellSelectionState | null>(null);
@@ -823,15 +825,18 @@ function useDataGrid<TData extends RowData>({
   // Building rows for each new `data` lets the data feature tell a rollback from a pending edit.
   table.getCoreRowModel();
 
-  // Ranges only store their corner rows, so a sort or filter change would stretch them over other rows.
+  // Ranges only store their corner cells, so moving rows or columns changes which cells they cover.
   useIsoLayoutEffect(() => {
     const currentTable = tableRef.current;
     if (!currentTable) return;
 
     const { rows } = currentTable.getRowModel();
     const viewKey = `${getSortingKey(currentTable.atoms.sorting.get())}|${stringifyUnknown(currentTable.atoms.columnFilters.get())}`;
-    const previousView = rowsViewRef.current;
-    rowsViewRef.current = { rows, viewKey };
+    const columnIds = getNavigableColumnIds();
+    const firstColumnId = columnIds[0];
+    const lastColumnId = columnIds.at(-1);
+    const previousView = gridViewRef.current;
+    gridViewRef.current = { rows, viewKey, firstColumnId, lastColumnId };
     if (!previousView) return;
 
     const isFromCheckedRows =
@@ -841,7 +846,9 @@ function useDataGrid<TData extends RowData>({
         derivedRangesRef.current,
       );
     const isStretched = isFromCheckedRows
-      ? !getIsSameRowOrder(previousView.rows, rows)
+      ? !getIsSameRowOrder(previousView.rows, rows) ||
+        previousView.firstColumnId !== firstColumnId ||
+        previousView.lastColumnId !== lastColumnId
       : previousView.viewKey !== viewKey &&
         currentTable.getHasCellRangeSelection();
     if (!isStretched) return;
