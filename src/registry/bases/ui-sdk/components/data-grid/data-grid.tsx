@@ -224,6 +224,11 @@ function DataGridViewport<TData extends RowData>({
   const [editorLayer, setEditorLayer] = React.useState<HTMLDivElement | null>(
     null,
   );
+  const [isEditorBehindPinned, setIsEditorBehindPinned] = React.useState(false);
+  const editorLayerContext = React.useMemo(
+    () => ({ element: editorLayer, setIsEditorBehindPinned }),
+    [editorLayer],
+  );
 
   const isColumnVirtualizationEnabled =
     !stretchColumns && headerGroups.length === 1;
@@ -422,6 +427,8 @@ function DataGridViewport<TData extends RowData>({
         (committedScrollRef.current.isJumping
           ? SCROLL_JUMP_EXIT_ROWS_PER_COMMIT
           : rowVirtualizer.options.overscan * 2);
+  // Pinning the rows transforms them, which would put the editor over the pinned cells.
+  const isRowsPinned = isScrollJumping && !isEditorBehindPinned;
   const deferredIsScrolling = React.useDeferredValue(isScrolling);
 
   useIsoLayoutEffect(() => {
@@ -508,7 +515,8 @@ function DataGridViewport<TData extends RowData>({
   const rowContext = React.useMemo(
     () => ({
       stretchColumns,
-      adjustLayout,
+      // A transformed row would keep its pinned cells under the editor layer.
+      adjustLayout: adjustLayout || isEditorBehindPinned,
       readOnlyColumnIds,
       rowMapRef,
       headerRowCount,
@@ -519,6 +527,7 @@ function DataGridViewport<TData extends RowData>({
     [
       stretchColumns,
       adjustLayout,
+      isEditorBehindPinned,
       readOnlyColumnIds,
       rowMapRef,
       headerRowCount,
@@ -598,18 +607,24 @@ function DataGridViewport<TData extends RowData>({
         role="rowgroup"
         data-slot="data-grid-body"
         {...dataGridBodyProps}
-        className="relative grid"
+        className={cn(
+          "relative grid",
+          // Row borders run under the pinned cells, where the editor would cover them.
+          isEditorBehindPinned &&
+            "[&_[data-pinned]]:shadow-[0_1px_var(--border),0_1px_var(--background)]",
+        )}
         style={{
           ...dataGridBodyProps.style,
+          ...(isEditorBehindPinned && { contain: "none" }),
           height: `${rowVirtualizer.getTotalSize()}px`,
         }}
       >
         <div
           data-slot="data-grid-rows"
-          data-pinned={isScrollJumping ? "" : undefined}
+          data-pinned={isRowsPinned ? "" : undefined}
           className="relative h-0 data-pinned:sticky"
           style={
-            isScrollJumping
+            isRowsPinned
               ? {
                   top: insets.headerHeight,
                   transform: `translateY(${-scrollOffset}px)`,
@@ -618,7 +633,7 @@ function DataGridViewport<TData extends RowData>({
           }
         >
           <DataGridRowContext value={rowContext}>
-            <DataGridEditorLayerContext value={editorLayer}>
+            <DataGridEditorLayerContext value={editorLayerContext}>
               {virtualRows.map((virtualItem) => {
                 const row = rows[virtualItem.index];
                 if (!row) return null;
@@ -641,7 +656,10 @@ function DataGridViewport<TData extends RowData>({
       <div
         ref={setEditorLayer}
         data-slot="data-grid-editor-layer"
-        className="absolute start-0 top-0 z-20 w-full will-change-transform select-text"
+        className={cn(
+          "absolute start-0 top-0 w-full will-change-transform select-text",
+          isEditorBehindPinned ? "z-10" : "z-20",
+        )}
       />
       {hasFooter && (
         <div

@@ -1753,7 +1753,13 @@ function useDataGrid<TData extends RowData>({
     const editingSubscription = table.atoms.editingCell.subscribe(() => {
       const editingCell = table.atoms.editingCell.get();
       const wasEditing = !!prevEditingCell;
+      const isSameCell =
+        editingCell?.rowId === prevEditingCell?.rowId &&
+        editingCell?.columnId === prevEditingCell?.columnId;
       prevEditingCell = editingCell;
+      if (editingCell && !isSameCell) {
+        revealCell(editingCell, { shouldFocus: false, shouldScroll: true });
+      }
       if (!wasEditing || editingCell) return;
 
       const focusedCell = getFocusedCellPosition(

@@ -8,6 +8,7 @@ import type { DataGridColumnMeta } from "@/lib/data-grid-types";
 
 import {
   formatDateToString,
+  getCellEditorPlacement,
   getEmptyCellValue,
   parseLocalDate,
   parseTsv,
@@ -133,6 +134,8 @@ const scrollCaseArbitrary = fc
       containerWidth - startPinnedWidth - endPinnedWidth > cellWidth,
   );
 
+const SCROLLBAR_WIDTH = 15;
+
 describe("scrollCellIntoView", () => {
   it("scrolls a cell clear of the pinned columns on both sides", () => {
     fc.assert(
@@ -157,7 +160,127 @@ describe("scrollCellIntoView", () => {
       }),
     );
   });
+
+  it.each([
+    { isRtl: false, edge: "left", expected: 100 },
+    { isRtl: true, edge: "right", expected: 350 },
+  ] as const)(
+    "shows the start of a cell too wide to fit (rtl: $isRtl)",
+    ({ isRtl, edge, expected }) => {
+      const { container, targetCell, tableRef } = createScrollTarget({
+        containerWidth: 400,
+        startPinnedWidth: isRtl ? 50 : 100,
+        endPinnedWidth: isRtl ? 100 : 50,
+        cellLeft: 200,
+        cellWidth: 500,
+        isRtl,
+      });
+
+      scrollCellIntoView({
+        container,
+        targetCell,
+        tableRef,
+        viewportOffset: 0,
+        isRtl,
+      });
+
+      expect(targetCell.getBoundingClientRect()[edge]).toBe(expected);
+    },
+  );
 });
+
+describe("getCellEditorPlacement", () => {
+  it.each([
+    {
+      state: "fits between",
+      gridWidth: 600,
+      editorWidth: 300,
+      isBehindPinned: true,
+      maxWidth: 440,
+    },
+    {
+      state: "is wider than the room between",
+      gridWidth: 400,
+      editorWidth: 300,
+      isBehindPinned: false,
+      maxWidth: 400,
+    },
+    {
+      state: "is a little wider than the narrow room between",
+      gridWidth: 400,
+      editorWidth: 260,
+      isBehindPinned: false,
+      maxWidth: 400,
+    },
+    {
+      state: "was capped to the narrow room under a wider cell",
+      gridWidth: 400,
+      editorWidth: 240,
+      anchorWidth: 250,
+      isBehindPinned: false,
+      maxWidth: 400,
+    },
+    {
+      state: "fits the narrow room between",
+      gridWidth: 400,
+      editorWidth: 180,
+      isBehindPinned: true,
+      maxWidth: 240,
+    },
+  ])(
+    "an editor that $state the pinned columns goes behind them: $isBehindPinned",
+    ({
+      gridWidth,
+      editorWidth,
+      anchorWidth = 80,
+      isBehindPinned,
+      maxWidth,
+    }) => {
+      const grid = document.createElement("div");
+      grid.setAttribute("role", "grid");
+      const start = createCell({ pinned: "start", left: 0, width: 100 });
+      const anchor = createCell({ left: 100, width: anchorWidth });
+      const end = createCell({
+        pinned: "end",
+        left: gridWidth - 60,
+        width: 60,
+      });
+      const row = document.createElement("div");
+      row.append(start, anchor, end);
+      grid.append(row);
+      document.body.append(grid);
+      grid.getBoundingClientRect = () => new DOMRect(0, 0, gridWidth, 400);
+      Object.defineProperty(grid, "clientWidth", { value: gridWidth });
+      Object.defineProperty(grid, "clientHeight", { value: 400 });
+
+      const editor = document.createElement("div");
+      Object.defineProperty(editor, "offsetWidth", { value: editorWidth });
+      expect(
+        getCellEditorPlacement({ anchor, editor, overlap: true }),
+      ).toMatchObject({ isBehindPinned, maxWidth });
+      expect(
+        getCellEditorPlacement({ anchor: start, editor, overlap: true }),
+      ).toMatchObject({ isBehindPinned: false, maxWidth: gridWidth });
+      grid.remove();
+    },
+  );
+});
+
+function createCell({
+  pinned,
+  left,
+  width,
+}: {
+  pinned?: "start" | "end";
+  left: number;
+  width: number;
+}) {
+  const cell = document.createElement("div");
+  cell.dataset.slot = "data-grid-cell";
+  if (pinned) cell.dataset.pinned = pinned;
+  cell.getBoundingClientRect = () => new DOMRect(left, 0, width, 36);
+  return cell;
+}
 
 function createScrollTarget({
   containerWidth,
@@ -165,6 +288,7 @@ function createScrollTarget({
   endPinnedWidth,
   cellLeft,
   cellWidth,
+  isRtl,
 }: ScrollCase) {
   const container = document.createElement("div");
   const targetCell = document.createElement("div");
@@ -176,12 +300,19 @@ function createScrollTarget({
       scrollLeft = value;
     },
   });
+  const clientLeft = isRtl ? SCROLLBAR_WIDTH : 0;
   container.getBoundingClientRect = () =>
-    ({ left: 0, right: containerWidth }) as DOMRect;
+    ({
+      left: -clientLeft,
+      right: containerWidth + SCROLLBAR_WIDTH - clientLeft,
+    }) as DOMRect;
+  Object.defineProperty(container, "clientLeft", { value: clientLeft });
+  Object.defineProperty(container, "clientWidth", { value: containerWidth });
   targetCell.getBoundingClientRect = () =>
     ({
       left: cellLeft - scrollLeft,
       right: cellLeft - scrollLeft + cellWidth,
+      width: cellWidth,
     }) as DOMRect;
 
   const table = {
