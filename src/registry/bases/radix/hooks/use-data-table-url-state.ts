@@ -117,7 +117,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
         perPage: next.perPage,
         sort: next.sorting,
         joinOperator: next.joinOperator,
-        search: enableGlobalFilter ? next.globalFilter : null,
+        search: enableGlobalFilter ? next.globalFilter : undefined,
       });
     },
     [filterFields, enableGlobalFilter, setValues],
