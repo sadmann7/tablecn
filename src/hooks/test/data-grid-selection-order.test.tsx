@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
+import { getDisplayColumns } from "@/lib/data-grid-utils";
 import { useDataGrid as useBaseDataGrid } from "@/registry/bases/base/hooks/use-data-grid";
 import {
   type UseDataGridProps,
@@ -146,6 +147,10 @@ describe.each([
         getGrid()
           .data.map(({ id, name }) => `${id}:${name}`)
           .join(" "),
+      getColumnIds: () =>
+        getDisplayColumns(getGrid().table)
+          .map(({ id }) => id)
+          .filter((id) => id !== "select" && id !== "actions"),
       getSelectedRowIds: () => [
         ...new Set(
           getGrid()
@@ -302,5 +307,148 @@ describe.each([
 
     await waitFor(() => expect(grid.getNames()).toContain("1:edited"));
     expect(grid.getSelectedRowIds()).toEqual(["2", "4"]);
+  });
+
+  describe("when columns move", () => {
+    const threeColumns: ColumnDef<DataGridFeatures, Skater>[] = [
+      { id: "select" },
+      ...columns,
+      { id: "code", accessorKey: "id" },
+      { id: "actions" },
+    ];
+
+    it.each<[string, { start?: string[]; end?: string[] }]>([
+      ["no pins", {}],
+      ["pins on the first side", { start: ["select", "name", "score"] }],
+      ["pins on the last side", { end: ["score", "code", "actions"] }],
+      [
+        "pins on both sides",
+        { start: ["select", "name"], end: ["score", "code", "actions"] },
+      ],
+    ])(
+      "keeps every cell of a checked row selected with %s",
+      async (_pins, { start = ["select"], end = ["actions"] }) => {
+        const grid = renderGrid({
+          columns: threeColumns,
+          initialState: { columnPinning: { start, end } },
+        });
+        const values = { name: "b", score: "1", code: "2" };
+        grid.check("2");
+
+        let moveCount = 0;
+        for (const [columnId, step] of [
+          ["name", 1],
+          ["name", 1],
+          ["code", -1],
+          ["score", 1],
+          ["name", -1],
+        ] as const) {
+          const column = grid.getTable().getColumn(columnId);
+          if (!column?.getCanMove(step)) continue;
+          act(() => column.move(step));
+          moveCount++;
+
+          const columnIds = grid.getColumnIds();
+          expect(
+            grid
+              .getTable()
+              .getSelectedCells()
+              .map((cell) => cell.columnId),
+          ).toEqual(columnIds);
+          await act(() => grid.getTable().copySelectedCells());
+          expect(writeText).toHaveBeenLastCalledWith(
+            columnIds.map((id) => Reflect.get(values, id)).join("\t"),
+          );
+        }
+        expect(moveCount).toBeGreaterThan(0);
+      },
+    );
+
+    it("keeps every cell of a checked row selected after a pin", () => {
+      const grid = renderGrid({ columns: threeColumns });
+      grid.check("2");
+
+      act(() =>
+        grid.getTable().setColumnPinning({ start: ["score"], end: ["name"] }),
+      );
+
+      expect(
+        grid
+          .getTable()
+          .getSelectedCells()
+          .map(({ columnId }) => columnId),
+      ).toEqual(["score", "code", "name"]);
+    });
+
+    it("keeps a cell added to or removed from checked rows apart from them", () => {
+      const grid = renderGrid({ columns: threeColumns });
+      grid.check("2", "3");
+      for (const rowId of ["4", "2"]) {
+        const cell = screen.getByTestId(rowId);
+        fireEvent.click(cell, { ctrlKey: true });
+      }
+      const getSelection = () => {
+        const { rowsById } = grid.getTable().getRowModel();
+        return ["2", "3", "4"].map((rowId) => {
+          const cells = rowsById[rowId]?.getAllCellsByColumnId();
+          return ["name", "score", "code"].filter((columnId) =>
+            cells?.[columnId]?.getIsSelected(),
+          );
+        });
+      };
+      const selection = [
+        ["score", "code"],
+        ["name", "score", "code"],
+        ["name"],
+      ];
+      expect(getSelection()).toEqual(selection);
+
+      act(() => grid.getTable().getColumn("name")?.move(1));
+      expect(getSelection()).toEqual(selection);
+      act(() => grid.getTable().getColumn("name")?.move(1));
+      expect(getSelection()).toEqual(selection);
+    });
+
+    it("leaves a range picked by hand alone", () => {
+      const grid = renderGrid({ columns: threeColumns });
+      grid.selectNames("1", "2");
+      const ranges = grid.getTable().atoms.cellSelection.get();
+
+      act(() => grid.getTable().getColumn("name")?.move(1));
+
+      expect(grid.getTable().atoms.cellSelection.get()).toBe(ranges);
+    });
+
+    it("doesn't select the checked rows again over a range picked since", () => {
+      const grid = renderGrid({ columns: threeColumns });
+      grid.check("1", "2");
+      fireEvent.contextMenu(screen.getByTestId("4"));
+      const [range] = grid.getTable().atoms.cellSelection.get();
+      if (!range) throw new Error("No cell was picked");
+      act(() =>
+        grid.getTable().setCellSelection([{ ...range, focusRowId: "3" }]),
+      );
+      const ranges = grid.getTable().atoms.cellSelection.get();
+
+      act(() => grid.getTable().getColumn("name")?.move(1));
+      act(() => grid.getTable().getColumn("name")?.move(1));
+
+      expect(grid.getTable().atoms.cellSelection.get()).toBe(ranges);
+    });
+
+    it("keeps focus on the same cell without scrolling to it", () => {
+      const onFocusedCellChange = vi.fn();
+      const grid = renderGrid({ columns: threeColumns, onFocusedCellChange });
+      fireEvent.contextMenu(screen.getByTestId("4"));
+      grid.check("1", "2");
+      onFocusedCellChange.mockClear();
+      grid.scrollToIndex.mockClear();
+
+      act(() => grid.getTable().getColumn("name")?.move(1));
+
+      expect(grid.getTable().getFocusedCell()?.id).toBe("4_name");
+      expect(onFocusedCellChange).not.toHaveBeenCalled();
+      expect(grid.scrollToIndex).not.toHaveBeenCalled();
+    });
   });
 });
