@@ -31,7 +31,9 @@ for (const base of ["radix", "base", "ui-sdk"]) {
         expect(await copyValues(page)).toEqual(values);
 
         await openMenu(page, "age");
-        await page.getByRole("menuitem", { name: `Move ${endSide}` }).click();
+        await page
+          .getByRole("menuitem", { name: `Move ${endSide}` })
+          .press("Enter");
         await expect(header(page, "age")).toHaveAttribute("aria-colindex", "3");
         expect(await copyValues(page)).toEqual(values);
       });
@@ -51,7 +53,7 @@ for (const base of ["radix", "base", "ui-sdk"]) {
           const before = await column.getAttribute("aria-colindex");
           await openMenu(page, id);
           const move = page.getByRole("menuitem", { name: /^Move / });
-          await move.and(page.locator(":not([data-disabled])")).click();
+          await move.and(page.locator(":not([data-disabled])")).press("Enter");
           await expect(column).not.toHaveAttribute(
             "aria-colindex",
             before ?? "",
@@ -68,17 +70,19 @@ for (const base of ["radix", "base", "ui-sdk"]) {
 }
 
 async function checkRow(page: Page) {
-  const checkbox = page
-    .locator('[data-slot=data-grid-row][data-index="2"]')
-    .getByRole("checkbox")
-    .first();
-  await checkbox.click();
-  await expect(checkbox).toBeChecked();
+  const cell = page.locator(
+    '[data-slot=data-grid-row][data-index="2"] [data-slot=data-grid-cell][data-column-id="select"]',
+  );
+  await cell.click();
+  await expect(cell.getByRole("checkbox")).toBeChecked();
+  // Checking a row in the right-to-left Base UI grid scrolls it sideways.
+  await page.getByRole("grid").evaluate((grid) => (grid.scrollLeft = 0));
 }
 
 async function copyValues(page: Page) {
   await page.evaluate(() => navigator.clipboard.writeText(""));
-  await page.getByRole("grid").press("ControlOrMeta+c");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+c");
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .not.toBe("");
@@ -86,8 +90,12 @@ async function copyValues(page: Page) {
   return text.split("\t").sort();
 }
 
+// A pointer press on a header unchecks every row, unlike a click from assistive technology.
 async function openMenu(page: Page, id: string) {
-  await header(page, id).getByRole("button").first().click();
+  await header(page, id)
+    .getByRole("button")
+    .first()
+    .evaluate((button: HTMLElement) => button.click());
   await expect(page.getByRole("menu")).toBeVisible();
 }
 
