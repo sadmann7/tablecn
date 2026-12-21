@@ -53,14 +53,15 @@ test("end pins stop the box and can reorder when columns don't fill the grid", a
   const ghost = page.locator("[data-slot=data-grid-column-ghost]");
   await expect(ghost).toBeVisible();
   const box = await getBox(ghost);
-  expect(box.x + box.width).toBeCloseTo(
-    (await getBox(header(page, "actions"))).x,
-    0,
-  );
+  expect(box.x + box.width).toBeCloseTo((await getBox(age)).x, 0);
   await page.mouse.up();
 
+  await expect(age).toHaveAttribute("aria-colindex", "4");
+  await expect(name).toHaveAttribute("aria-colindex", "5");
   await name.dragTo(age);
-  await expect(name).toHaveAttribute("aria-colindex", "6");
+  await expect(name).toHaveAttribute("aria-colindex", "4");
+  await expect(age).toHaveAttribute("aria-colindex", "5");
+  await expect(header(page, "actions")).toHaveAttribute("aria-colindex", "6");
 });
 
 test("a drag box wider than the space between pins fills that space", async ({
