@@ -1782,14 +1782,13 @@ export function getCellEditorPlacement({
       ? "bottom"
       : "top";
 
-  const overflow = isRtl
-    ? left - (cell.right - editor.offsetWidth)
-    : cell.left + editor.offsetWidth - right;
-  const room = Math.min(
-    isRtl ? right - cell.right : cell.left - left,
-    editor.offsetWidth - cell.width,
-  );
-  const shift = clamp(overflow, 0, Math.max(room, 0));
+  const cellInset = isRtl ? right - cell.right : cell.left - left;
+  const maxInset = Math.max(right - left - editor.offsetWidth, 0);
+  let shift = cellInset - clamp(cellInset, 0, maxInset);
+  // Behind the pins, the editor scrolls with its cell and has to keep covering it.
+  if (isBehindPinned) {
+    shift = clamp(shift, 0, Math.max(editor.offsetWidth - cell.width, 0));
+  }
 
   return {
     side,
