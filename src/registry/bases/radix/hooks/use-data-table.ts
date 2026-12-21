@@ -44,12 +44,6 @@ const SETTLE_MS = 800;
 const TYPED_VARIANTS = new Set<FilterVariant | undefined>(["text", "number"]);
 const EMPTY_ROWS: readonly never[] = [];
 
-interface DataTableAsyncProps {
-  isFetching?: boolean;
-  error?: unknown;
-  onRetry?: () => void;
-}
-
 type InitialTableState = Partial<TableState<DataTableFeatures>>;
 
 type QueryStateKey =
@@ -77,17 +71,15 @@ type ManagedTableOption =
   | "manualPagination"
   | "autoResetPageIndex"
   | "manualSorting"
-  | "status"
-  | "error"
-  | "onRetry";
+  | "status";
 
 type DataTableBaseProps<TData extends RowData> = Omit<
   TableOptions<DataTableFeatures, TData>,
   ManagedTableOption
-> &
-  DataTableAsyncProps & {
-    data: readonly TData[] | undefined;
-  };
+> & {
+  data: readonly TData[] | undefined;
+  isFetching?: boolean;
+};
 
 interface LocalQueryProps {
   config?: undefined;
@@ -188,17 +180,14 @@ function useDataTable<
     }
   }, [columns, configColumns]);
 
-  const [initialTableState] = React.useState<InitialTableState | undefined>(
-    () =>
-      rules
-        ? {
-            ...initialState,
-            sorting: rules.defaultQuery.sorting,
-            pagination: { pageIndex: 0, pageSize: rules.defaultQuery.perPage },
-            joinOperator: rules.defaultQuery.joinOperator,
-          }
-        : initialState,
-  );
+  const initialTableState: InitialTableState | undefined = rules
+    ? {
+        ...initialState,
+        sorting: rules.defaultQuery.sorting,
+        pagination: { pageIndex: 0, pageSize: rules.defaultQuery.perPage },
+        joinOperator: rules.defaultQuery.joinOperator,
+      }
+    : initialState;
 
   const queryKey = queryProp ? getQueryKey(queryProp) : "";
   const [pending, setPending] = React.useState<PendingQuery | null>(null);
@@ -220,28 +209,26 @@ function useDataTable<
     pendingQuery !== null && (typingQuery !== null || settlingPending !== null);
   const query: DataTableQuery | undefined = pendingQuery ?? queryProp;
 
-  const syncRef = React.useRef({ onQueryChange, activePending, queryKey });
+  const latestPendingRef = React.useRef<PendingQuery | null>(null);
+  const latestFiltersRef = React.useRef<ColumnFiltersState | null>(null);
+  const syncRef = React.useRef({ onQueryChange, activePending });
   React.useLayoutEffect(() => {
-    syncRef.current = { onQueryChange, activePending, queryKey };
+    syncRef.current = { onQueryChange, activePending };
+    latestPendingRef.current = null;
+    latestFiltersRef.current = null;
   });
 
   React.useEffect(() => {
     if (!typingQuery) return;
     const timer = setTimeout(() => {
-      const { onQueryChange, activePending, queryKey } = syncRef.current;
+      const { onQueryChange, activePending } = syncRef.current;
       if (activePending?.query !== typingQuery) return;
-      const isSent =
-        activePending.key === getTargetKey(activePending, queryKey);
       setPending({
         ...activePending,
         isSent: true,
-        sentKeys: isSent
-          ? activePending.sentKeys
-          : [...activePending.sentKeys, activePending.key],
+        sentKeys: [...activePending.sentKeys, activePending.key],
       });
-      if (!isSent) {
-        onQueryChange?.(typingQuery as InferDataTableQuery<TConfig>);
-      }
+      onQueryChange?.(typingQuery as InferDataTableQuery<TConfig>);
     }, TYPING_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [typingQuery]);
@@ -277,21 +264,9 @@ function useDataTable<
     filtersDraft?.queryFiltersKey === queryFiltersKey
       ? filtersDraft.filters
       : queryFilters;
-  const getNextColumnFilters = useChainedUpdate(columnFilters);
-
-  const latestRef = React.useRef<{
-    base: DataTableQuery;
-    next: DataTableQuery;
-    pending: PendingQuery | null;
-  } | null>(null);
-
-  React.useLayoutEffect(() => {
-    if (latestRef.current?.base !== query) latestRef.current = null;
-  });
 
   function getLatestQuery(current: DataTableQuery) {
-    const latest = latestRef.current;
-    return latest?.base === current ? latest.next : current;
+    return latestPendingRef.current?.query ?? current;
   }
 
   function updateQuery(
@@ -299,12 +274,12 @@ function useDataTable<
     patch: Partial<DataTableQuery>,
     { isTyped = false, isReorder = false }: QueryChangeKind = {},
   ) {
-    const latest = latestRef.current;
-    const isChained = latest?.base === current;
-    const next = mergeQuery(isChained ? latest.next : current, patch);
-    const previous = isChained ? latest.pending : activePending;
+    const previous = latestPendingRef.current ?? activePending;
     const sentKeys = previous?.sentKeys ?? [];
+    const latest = getLatestQuery(current);
+    const next = mergeQuery(latest, patch);
     const nextKey = getQueryKey(next);
+    if (nextKey === getQueryKey(latest) && !isReorder) return;
     const isAtTarget = nextKey === getTargetKey(previous, queryKey);
     const isSent = isReorder || (!isAtTarget && !isTyped);
     const nextPending: PendingQuery = {
@@ -315,7 +290,7 @@ function useDataTable<
       isSent: isSent || isAtTarget,
       isAnswered: previous?.isAnswered ?? false,
     };
-    latestRef.current = { base: current, next, pending: nextPending };
+    latestPendingRef.current = nextPending;
     setPending(nextPending);
     if (isSent) onQueryChange?.(next as InferDataTableQuery<TConfig>);
   }
@@ -339,17 +314,15 @@ function useDataTable<
     }
 
     function onSortingChange(updater: Updater<SortingState>) {
-      const latest = getLatestQuery(current);
-      const sorting = functionalUpdate(updater, latest.sorting);
-      if (JSON.stringify(sorting) === JSON.stringify(latest.sorting)) return;
-      updateQuery(current, { sorting });
+      const { sorting } = getLatestQuery(current);
+      updateQuery(current, { sorting: functionalUpdate(updater, sorting) });
     }
 
     function onJoinOperatorChange(updater: Updater<JoinOperator>) {
-      const latest = getLatestQuery(current);
-      const joinOperator = functionalUpdate(updater, latest.joinOperator);
-      if (joinOperator === latest.joinOperator) return;
-      updateQuery(current, { joinOperator });
+      const { joinOperator } = getLatestQuery(current);
+      updateQuery(current, {
+        joinOperator: functionalUpdate(updater, joinOperator),
+      });
     }
 
     function onGlobalFilterChange(updater: Updater<unknown>) {
@@ -358,12 +331,15 @@ function useDataTable<
       const value = getGlobalFilterValue(
         functionalUpdate(updater, latest.globalFilter),
       );
-      if (value === latest.globalFilter) return;
       updateQuery(current, { globalFilter: value }, { isTyped: value !== "" });
     }
 
     function onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {
-      const filters = getNextColumnFilters(updater);
+      const filters = functionalUpdate(
+        updater,
+        latestFiltersRef.current ?? columnFilters,
+      );
+      latestFiltersRef.current = filters;
       const activeFilters = getActiveFilters(asFilterItems(filters)).filter(
         (filter) => Object.hasOwn(filterVariants, filter.id),
       );
@@ -474,25 +450,18 @@ function mergeQuery(
   query: DataTableQuery,
   patch: Partial<DataTableQuery>,
 ): DataTableQuery {
+  const next = { ...query, ...patch };
   const resetsPage =
-    patch.page === undefined &&
-    ((patch.filters !== undefined &&
-      getColumnFiltersKey(patch.filters) !==
-        getColumnFiltersKey(query.filters)) ||
-      patch.sorting !== undefined ||
-      patch.joinOperator !== undefined ||
-      patch.globalFilter !== undefined);
-  return {
-    ...query,
-    ...patch,
-    page: resetsPage ? 1 : (patch.page ?? query.page),
-  };
+    patch.page === undefined && getRowsKey(next) !== getRowsKey(query);
+  return resetsPage ? { ...next, page: 1 } : next;
 }
 
 function getQueryKey(query: DataTableQuery) {
+  return JSON.stringify([query.page, query.perPage, getRowsKey(query)]);
+}
+
+function getRowsKey(query: DataTableQuery) {
   return JSON.stringify([
-    query.page,
-    query.perPage,
     query.sorting,
     query.joinOperator,
     query.globalFilter,
@@ -567,21 +536,4 @@ function selectTableState(state: TableState<DataTableFeatures>) {
   };
 }
 
-function useChainedUpdate<TValue>(value: TValue) {
-  const pendingRef = React.useRef<{ base: TValue; next: TValue } | null>(null);
-  React.useLayoutEffect(() => {
-    if (pendingRef.current?.base !== value) pendingRef.current = null;
-  });
-
-  return (updater: Updater<TValue>) => {
-    const pending = pendingRef.current;
-    const next = functionalUpdate(
-      updater,
-      pending?.base === value ? pending.next : value,
-    );
-    pendingRef.current = { base: value, next };
-    return next;
-  };
-}
-
-export { type DataTableAsyncProps, useDataTable, type UseDataTableProps };
+export { useDataTable, type UseDataTableProps };

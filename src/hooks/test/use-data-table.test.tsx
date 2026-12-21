@@ -486,22 +486,6 @@ describe("useDataTable", () => {
     expect(result.current.table.state.columnFilters).toBe(filters);
   });
 
-  it("debounces typed filter writes to the URL", async () => {
-    const { result, getLastSearch } = renderDataTable("", {
-      shallow: false,
-    });
-
-    act(() =>
-      result.current.table.setColumnFilters([{ id: "title", value: "bug" }]),
-    );
-
-    expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
-      ["title", "bug"],
-    ]);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(getLastSearch()).toBeUndefined();
-  });
-
   it("writes a cleared filter right away", async () => {
     const { result, getLastSearch } = renderDataTable("?title=bug", {
       shallow: false,

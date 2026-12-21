@@ -21,11 +21,6 @@ type UseDataTableUrlStateOptions = Pick<
   "history" | "scroll" | "shallow" | "clearOnDefault"
 >;
 
-interface FilterField {
-  id: string;
-  codec: DataTableConfigInternals["filterCodecs"][string];
-}
-
 interface DataTableUrlState<TQuery> {
   query: TQuery;
   onQueryChange: (query: TQuery) => void;
@@ -43,12 +38,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
 ): DataTableUrlState<InferDataTableQuery<TConfig>> {
   const rules = getDataTableConfigInternals(config);
   const parsers = React.useMemo(() => createUrlParsers(rules), [rules]);
-  const filterFields = React.useMemo(
-    () =>
-      Object.entries(rules.filterCodecs).map(([id, codec]) => ({ id, codec })),
-    [rules],
-  );
-  const { urlKeys, enableGlobalFilter } = rules;
+  const { urlKeys, filterCodecs, enableGlobalFilter } = rules;
   const [isPending, startTransition] = React.useTransition();
   const [values, setValues] = useQueryStates(parsers, {
     history,
@@ -65,32 +55,25 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
     getServerLocationSearch,
   );
 
-  const filterOrderKey = getFilterOrderKey(
-    filterFields,
-    urlKeys,
-    locationSearch,
-  );
+  const filterOrderKey = getFilterOrderKey(rules, locationSearch);
   const filterParamsKey = JSON.stringify(
-    filterFields.map(({ id, codec }) =>
+    Object.entries(filterCodecs).map(([id, codec]) =>
       getFilterValues(values, id).map(codec.serialize),
     ),
   );
   const filters = React.useMemo(() => {
     const params: string[][] = JSON.parse(filterParamsKey);
     const filterValues = Object.fromEntries(
-      filterFields.map(({ id, codec }, index) => [
+      Object.entries(filterCodecs).map(([id, codec], index) => [
         id,
         (params[index] ?? []).flatMap((raw) => codec.parse(raw) ?? []),
       ]),
     );
     return sortColumnFiltersByIds(
-      getColumnFilters(
-        filterFields.map(({ id }) => id),
-        filterValues,
-      ),
+      getColumnFilters(Object.keys(filterCodecs), filterValues),
       JSON.parse(filterOrderKey),
     );
-  }, [filterFields, filterParamsKey, filterOrderKey]);
+  }, [filterCodecs, filterParamsKey, filterOrderKey]);
 
   const query = React.useMemo(
     () => ({
@@ -110,7 +93,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
       for (const filter of next.filters) {
         filterParams[filter.id] = [...(filterParams[filter.id] ?? []), filter];
       }
-      for (const { id } of filterFields) filterParams[id] ??= null;
+      for (const id of Object.keys(filterCodecs)) filterParams[id] ??= null;
       void setValues({
         ...filterParams,
         page: next.page,
@@ -120,7 +103,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
         search: enableGlobalFilter ? next.globalFilter : undefined,
       });
     },
-    [filterFields, enableGlobalFilter, setValues],
+    [filterCodecs, enableGlobalFilter, setValues],
   );
 
   return { query, onQueryChange, isPending: !shallow && isPending };
@@ -153,11 +136,12 @@ function createUrlParsers({
 }
 
 function getFilterOrderKey(
-  filterFields: FilterField[],
-  urlKeys: Record<string, string>,
+  { filterCodecs, urlKeys }: DataTableConfigInternals,
   search: string,
 ) {
-  const idsByUrlKey = new Map(filterFields.map(({ id }) => [urlKeys[id], id]));
+  const idsByUrlKey = new Map(
+    Object.keys(filterCodecs).map((id) => [urlKeys[id], id]),
+  );
   const urlKeyOrder = new Set(new URLSearchParams(search).keys());
   return JSON.stringify(
     [...urlKeyOrder].flatMap((key) => idsByUrlKey.get(key) ?? []),

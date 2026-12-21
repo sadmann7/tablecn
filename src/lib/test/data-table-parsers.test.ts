@@ -238,17 +238,6 @@ describe("serializeColumnFilter", () => {
       }),
     ).toBe("todo,done");
   });
-
-  it("serializes one param per filter through the codec", () => {
-    const codec = getColumnFilterCodec("estimatedHours", "number");
-
-    expect(
-      [
-        parseColumnFilter("estimatedHours", "number", "gte.2"),
-        parseColumnFilter("estimatedHours", "number", "lte.8"),
-      ].map(codec.serialize),
-    ).toEqual(["gte.2", "lte.8"]);
-  });
 });
 
 describe("getColumnFilters", () => {

@@ -108,12 +108,7 @@ declare module "@tanstack/react-table" {
 
 type DataTableInstance = Table<DataTableFeatures, RowData>;
 
-const dataTableStatusFeature: TableFeature = {
-  getDefaultTableOptions: () => {
-    const options: TableOptions_DataTableStatus = { status: "idle" };
-    return options;
-  },
-};
+const dataTableStatusFeature: TableFeature = {};
 
 const dataTableFilteringFeature: TableFeature = {
   getInitialState: (initialState) => ({

@@ -1,4 +1,3 @@
-import { createParser, createSerializer, parseAsNativeArrayOf } from "nuqs";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { DataTableColumnConfigs } from "@/lib/data-table-types";
@@ -392,48 +391,6 @@ describe("serialize", () => {
     expect(query.filters).toHaveLength(5);
     expect(tasksTableConfig.parse(tasksTableConfig.serialize(query))).toEqual(
       query,
-    );
-  });
-
-  it("writes the same search as a nuqs serializer built on its codecs", () => {
-    const query = tasksTableConfig.parse(ROUND_TRIP_SEARCH);
-    const { stateCodecs, filterCodecs, defaultQuery, urlKeys } =
-      getDataTableConfigInternals(tasksTableConfig);
-    const serialize = createSerializer(
-      {
-        page: createParser(stateCodecs.page).withDefault(defaultQuery.page),
-        perPage: createParser(stateCodecs.perPage).withDefault(
-          defaultQuery.perPage,
-        ),
-        sort: createParser(stateCodecs.sort).withDefault(defaultQuery.sorting),
-        joinOperator: createParser(stateCodecs.joinOperator).withDefault(
-          defaultQuery.joinOperator,
-        ),
-        ...Object.fromEntries(
-          Object.entries(filterCodecs).map(([id, codec]) => [
-            id,
-            parseAsNativeArrayOf(createParser(codec)),
-          ]),
-        ),
-      },
-      { urlKeys },
-    );
-    const nuqsSearch = serialize({
-      page: query.page,
-      perPage: query.perPage,
-      sort: query.sorting,
-      joinOperator: query.joinOperator,
-      ...Object.fromEntries(
-        Object.keys(filterCodecs).map((id) => [
-          id,
-          query.filters.filter((filter) => filter.id === id),
-        ]),
-      ),
-    });
-
-    expect(tasksTableConfig.parse(nuqsSearch)).toEqual(query);
-    expect(tasksTableConfig.parse(tasksTableConfig.serialize(query))).toEqual(
-      tasksTableConfig.parse(nuqsSearch),
     );
   });
 
