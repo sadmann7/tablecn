@@ -202,10 +202,17 @@ for (const dir of ["ltr", "rtl"] as const) {
     const ghost = await getBox(
       page.locator("[data-slot=data-grid-column-ghost]"),
     );
-    if (dir === "rtl")
-      expect(ghost.x).toBeCloseTo(actions.x + actions.width, 0);
-    else expect(ghost.x + ghost.width).toBeCloseTo(actions.x, 0);
+    const line = await getBox(
+      page.locator("[data-slot=data-grid-column-drop]"),
+    );
+    const edge = dir === "rtl" ? actions.x + actions.width : actions.x;
+    expect(dir === "rtl" ? ghost.x : ghost.x + ghost.width).toBeCloseTo(
+      edge,
+      0,
+    );
+    expect(line.x + line.width / 2).toBeCloseTo(edge, 0);
     await page.mouse.up();
+    await expect(name).toHaveAttribute("aria-colindex", "3");
   });
 
   test(`the drag box stops at both pinned edges (${dir})`, async ({ page }) => {
