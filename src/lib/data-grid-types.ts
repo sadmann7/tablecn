@@ -184,6 +184,12 @@ export interface UndoRedoState {
   canRedo: boolean;
 }
 
+export interface UndoRedoSkip {
+  reason: "undo" | "redo";
+  appliedCount: number;
+  skippedCount: number;
+}
+
 export interface ColumnValueReader<TData extends RowData = RowData> {
   (row: { original: TData; index: number }): unknown;
 }

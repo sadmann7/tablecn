@@ -42,6 +42,7 @@ export interface HistoryChange {
 }
 
 export interface DataGridMessages {
+  columnMoved?: (label: string, position: number) => string;
   sorted: (sorting: SortDescription[]) => string;
   rowSelected: (rowNumber: number) => string;
   rowDeselected: (rowNumber: number) => string;
@@ -84,7 +85,8 @@ export function destroyAnnouncer() {
   announcer = null;
 }
 
-export const defaultDataGridMessages: DataGridMessages = {
+export const defaultDataGridMessages: Required<DataGridMessages> = {
+  columnMoved: (label, position) => `${label} moved to column ${position}`,
   sorted: getSortedMessage,
   rowSelected: (rowNumber) => `Row ${rowNumber} selected`,
   rowDeselected: (rowNumber) => `Row ${rowNumber} deselected`,
@@ -143,15 +145,6 @@ export function getRowSelectionMessage(
       : messages.rowDeselected(changedRowNumber);
   }
   return messages.rowsSelected(selectedCount);
-}
-
-export function getIsSameCellValue(a: unknown, b: unknown) {
-  if (Object.is(a, b)) return true;
-  if (getIsEmptyCellValue(a) && getIsEmptyCellValue(b)) return true;
-  if (!Array.isArray(a) || !Array.isArray(b)) return false;
-  return (
-    a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
-  );
 }
 
 export function getSortingKey(sorting: SortingState) {
@@ -227,13 +220,4 @@ function getSortedMessage(sorting: SortDescription[]) {
 
 function pluralize(count: number, noun: string) {
   return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-function getIsEmptyCellValue(value: unknown) {
-  return (
-    value === null ||
-    value === undefined ||
-    value === "" ||
-    (Array.isArray(value) && value.length === 0)
-  );
 }

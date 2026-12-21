@@ -152,10 +152,63 @@ test("an edit writes params in filter order, in the short form", async ({
     .toContain("estimatedHours=gte.1.5&estimatedHours=lte.8&title=the");
 });
 
-function dataRows(page: Page) {
-  return page.getByRole("row").filter({
-    has: page.getByRole("checkbox", { name: "Select row" }),
+for (const dataMode of ["server", "client"]) {
+  test(`status counts apply the priority filter in ${dataMode} mode`, async ({
+    page,
+  }) => {
+    await page.goto(`/?dataMode=${dataMode}&perPage=50`);
+
+    await page
+      .locator("[data-slot=faceted-trigger]", { hasText: "Priority" })
+      .click();
+    await page.getByRole("option", { name: /^High/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/priority=high/);
+
+    const rows = dataRows(page);
+    await expect
+      .poll(() => columnTexts(rows, 4))
+      .toEqual(expect.arrayContaining(["high"]));
+    await expect
+      .poll(async () => new Set(await columnTexts(rows, 4)).size)
+      .toBe(1);
+    const highCount = await rows.count();
+
+    await page
+      .locator("[data-slot=faceted-trigger]", { hasText: "Status" })
+      .click();
+    const options = page.getByRole("option");
+    await expect(options.first()).toBeVisible();
+    await expect
+      .poll(async () => sumCounts(await options.allTextContents()))
+      .toBe(highCount);
+
+    const done = options.filter({ hasText: /^Done/ });
+    const doneCount = sumCounts([await done.textContent()]);
+    await done.click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/status=done/);
+    await expect.poll(() => columnTexts(rows, 3)).not.toContain("todo");
+    await expect(rows).toHaveCount(doneCount);
   });
+}
+
+function columnTexts(rows: Locator, index: number) {
+  return rows.evaluateAll(
+    (elements, index) =>
+      elements.map(
+        (row) =>
+          row.querySelectorAll("td, th")[index]?.textContent?.trim() ?? "",
+      ),
+    index,
+  );
+}
+
+function sumCounts(texts: (string | null)[]) {
+  return texts.reduce(
+    (sum, text) => sum + Number(text?.match(/(\d+)$/)?.[1] ?? Number.NaN),
+    0,
+  );
 }
 
 function cell(row: Locator, index: number) {
@@ -171,4 +224,10 @@ async function filterColumns(page: Page) {
   return names
     .map((name) => name.trim())
     .filter((name) => COLUMN_LABELS.some((label) => label === name));
+}
+
+function dataRows(page: Page) {
+  return page.getByRole("row").filter({
+    has: page.getByRole("checkbox", { name: "Select row" }),
+  });
 }

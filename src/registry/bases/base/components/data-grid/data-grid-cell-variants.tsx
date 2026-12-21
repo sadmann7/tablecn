@@ -32,6 +32,7 @@ import {
   formatFileSize,
   formatNumberForDisplay,
   getBooleanCellValue,
+  getCalendarLocale,
   getCellEditorPlacement,
   getCellKey,
   getColumnLabel,
@@ -86,9 +87,13 @@ const CELL_EDITOR_COLLISION_AVOIDANCE = {
 const CALENDAR_INITIAL_FOCUS = "[data-day][tabindex='0']";
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0";
 
-const DataGridEditorLayerContext = React.createContext<HTMLElement | null>(
-  null,
-);
+interface DataGridEditorLayerContextValue {
+  element: HTMLElement | null;
+  setIsEditorBehindPinned: (isBehind: boolean) => void;
+}
+
+const DataGridEditorLayerContext =
+  React.createContext<DataGridEditorLayerContextValue | null>(null);
 
 export { DataGridEditorLayerContext };
 
@@ -968,6 +973,7 @@ export function DateCell<TData extends RowData>(
   const cellValue = useCellValue(cell);
   const value = getDateCellValue(cellValue);
   const cellFormat = useCellFormat(cell.table);
+  const calendarLocale = getCalendarLocale(cellFormat.locale);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const calendarRef = React.useRef<HTMLDivElement>(null);
   const isInvalidDate = value !== "" && !parseLocalDate(value);
@@ -1007,6 +1013,8 @@ export function DateCell<TData extends RowData>(
         <div ref={calendarRef} className="contents">
           <Calendar
             captionLayout="dropdown"
+            weekStartsOn={calendarLocale.weekStartsOn}
+            formatters={calendarLocale.formatters}
             mode="single"
             defaultMonth={selectedDate}
             selected={selectedDate}
@@ -1643,7 +1651,7 @@ function CellEditorPopover<TData extends RowData>({
     },
   );
 
-  const editorLayer = React.use(DataGridEditorLayerContext);
+  const editorLayer = React.use(DataGridEditorLayerContext)?.element;
   const [placement, setEditor] = useCellEditorPlacement(containerRef, overlap);
   useHoldScroll(containerRef, open);
   const { onPopoverOpenChange, onFinalFocus } = useCellEditorDismiss({
@@ -1905,6 +1913,9 @@ function useCellEditorPlacement(
   anchorRef: React.RefObject<HTMLElement | null>,
   overlap = false,
 ) {
+  const setIsEditorBehindPinned = React.use(
+    DataGridEditorLayerContext,
+  )?.setIsEditorBehindPinned;
   const [editor, setEditor] = React.useState<HTMLElement | null>(null);
   const [placement, setPlacement] = React.useState(
     DEFAULT_CELL_EDITOR_PLACEMENT,
@@ -1918,6 +1929,7 @@ function useCellEditorPlacement(
 
     const update = () => {
       const next = getCellEditorPlacement({ anchor, editor, overlap });
+      setIsEditorBehindPinned?.(next.isBehindPinned);
       setPlacement((prev) =>
         isSameCellEditorPlacement(prev, next) ? prev : next,
       );
@@ -1932,8 +1944,9 @@ function useCellEditorPlacement(
     return () => {
       observer.disconnect();
       anchor.removeAttribute("aria-owns");
+      setIsEditorBehindPinned?.(false);
     };
-  }, [anchorRef, editor, overlap]);
+  }, [anchorRef, editor, overlap, setIsEditorBehindPinned]);
 
   return [placement, setEditor] as const;
 }

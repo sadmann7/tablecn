@@ -52,6 +52,7 @@ import type {
   RowUpdate,
   StartEditingOptions,
   StopEditingOptions,
+  UndoRedoSkip,
   UndoRedoState,
   UpdateCellsOptions,
 } from "@/lib/data-grid-types";
@@ -74,6 +75,7 @@ import {
   getHasCustomCell,
   getHasCustomCellContent,
   getIsDataColumn,
+  getIsSameCellValue,
   getLineCount,
   getLocaleDecimalMark,
   getPastedDecimalMark,
@@ -84,7 +86,6 @@ import {
   parseTsv,
   serializeCellValue,
   stringifyUnknown,
-  swapItems,
 } from "@/lib/data-grid-utils";
 
 type DataGridInstance = Table<DataGridFeatures, RowData>;
@@ -118,6 +119,10 @@ interface TableOptions_DataGridCellEditing {
 
 interface ColumnDef_DataGridCellEditing {
   enableCellEditing?: boolean;
+}
+
+interface TableOptions_DataGridColumnOrdering {
+  onColumnMove?: (columnId: string, position: number) => void;
 }
 
 interface ColumnDef_DataGridColumnOrdering {
@@ -166,6 +171,8 @@ interface TableOptions_DataGridData<TData extends RowData> {
   enableUndoRedo?: boolean;
   maxHistory?: number;
   onUndoRedoChange?: OnChangeFn<UndoRedoState>;
+  /** Called when undo or redo leaves cells alone because their values changed since the step was recorded. */
+  onUndoRedoSkip?: (skip: UndoRedoSkip) => void;
   uploadFiles?: (params: {
     files: File[];
     rowId: string;
@@ -408,6 +415,7 @@ declare module "@tanstack/react-table" {
   > {
     dataGridRowHeightFeature: TableOptions_DataGridRowHeight;
     dataGridCellEditingFeature: TableOptions_DataGridCellEditing;
+    dataGridColumnOrderingFeature: TableOptions_DataGridColumnOrdering;
     dataGridDataFeature: TableOptions_DataGridData<TData>;
     dataGridNavigationFeature: TableOptions_DataGridNavigation;
     dataGridClipboardFeature: TableOptions_DataGridClipboard;
@@ -665,7 +673,7 @@ const dataGridColumnOrderingFeature: TableFeature = {
       },
       column_getCanMove: {
         fn: (column: DataGridColumnInstance, step: number) =>
-          getMoveTarget(column, step) !== null,
+          getMovePath(column, step) !== null,
       },
       column_move: {
         fn: moveColumn,
@@ -674,41 +682,48 @@ const dataGridColumnOrderingFeature: TableFeature = {
   },
 };
 
-function getMoveTarget(column: DataGridColumnInstance, step: number) {
-  if (!column.getCanOrder()) return null;
+function getMovePath(column: DataGridColumnInstance, step: number) {
+  if (!Number.isInteger(step) || step === 0) return null;
   const position = column.getIsPinned() || "center";
-  const target =
-    column.table.getPinnedVisibleLeafColumns(position)[
-      column.getIndex(position) + step
-    ];
-  return target?.getCanOrder() ? target : null;
+  const columns = column.table.getPinnedVisibleLeafColumns(position);
+  const from = column.getIndex(position);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= columns.length) return null;
+
+  const path = columns.slice(Math.min(from, to), Math.max(from, to) + 1);
+  if (path.some((item) => !item.getCanOrder())) return null;
+  return path;
 }
 
 function moveColumn(column: DataGridColumnInstance, step: number) {
-  const target = getMoveTarget(column, step);
-  if (!target) return;
+  const path = getMovePath(column, step);
+  if (!path) return;
   const { table } = column;
   const position = column.getIsPinned();
+  const index = table.getCellSelectionColumnIndexes()[column.id];
+
+  // Rotate only the visible slots in this region, leaving hidden and pinned columns in place.
+  const replacements = new Map(
+    path.map((item, i) => [
+      item.id,
+      path[i + Math.sign(step)]?.id ?? column.id,
+    ]),
+  );
+  const reorder = (id: string) => replacements.get(id) ?? id;
 
   if (position) {
     table.setColumnPinning((prev) => ({
       ...prev,
-      [position]: swapItems(prev[position] ?? [], column.id, target.id),
+      [position]: prev[position]?.map(reorder),
     }));
-    return;
+  } else {
+    table.setColumnOrder(
+      table.getAllLeafColumns().map(({ id }) => reorder(id)),
+    );
   }
 
-  const leafColumnIds = table.getAllLeafColumns().map(({ id }) => id);
-  table.setColumnOrder((prev) =>
-    swapItems(
-      [
-        ...prev.filter((id) => leafColumnIds.includes(id)),
-        ...leafColumnIds.filter((id) => !prev.includes(id)),
-      ],
-      column.id,
-      target.id,
-    ),
-  );
+  if (index !== undefined)
+    table.options.onColumnMove?.(column.id, index + step + 1);
 }
 
 const DEFAULT_BATCH_UPDATE_DELAY_MS = 500;
@@ -1302,9 +1317,13 @@ function pushHistory(
     (entry.timestamp - last.timestamp < HISTORY_MERGE_DELAY_MS ||
       (entry.editingCellKey !== undefined &&
         entry.editingCellKey === last.editingCellKey)) &&
-    entry.changes.every((change) =>
-      byKey.has(getCellKey(change.rowId, change.columnId)),
-    )
+    entry.changes.every((change) => {
+      const existing = byKey.get(getCellKey(change.rowId, change.columnId));
+      return (
+        existing !== undefined &&
+        getIsSameCellValue(existing.newValue, change.previousValue)
+      );
+    })
   ) {
     for (const change of entry.changes) {
       const key = getCellKey(change.rowId, change.columnId);
@@ -1573,11 +1592,7 @@ function undo(table: DataGridInstance) {
   }
   const entry = store.undoStack.pop();
   if (!entry) return 0;
-  const count = applyHistoryEntry(table, store, entry, true);
-  store.redoStack.push(entry);
-  store.isHistorySealed = true;
-  setUndoRedoState(table, store);
-  return count;
+  return applyHistoryEntry(table, store, entry, "undo");
 }
 
 function getIsHistoryStale(table: DataGridInstance, store: CellUpdateStore) {
@@ -1599,9 +1614,23 @@ function applyHistoryEntry(
   table: DataGridInstance,
   store: CellUpdateStore,
   entry: HistoryEntry,
-  isUndo: boolean,
+  reason: UndoRedoSkip["reason"],
 ) {
-  const applyCells = () =>
+  const isUndo = reason === "undo";
+  const recordedCount = entry.changes.length;
+  const applyCells = () => {
+    const data = getCurrentData(table, store);
+    entry.changes = entry.changes.filter(
+      ({ rowId, columnId, previousValue, newValue }) => {
+        const row = data[getDataIndex(table, data, rowId)] as
+          | RowValues
+          | undefined;
+        return (
+          !!row &&
+          getIsSameCellValue(row[columnId], isUndo ? newValue : previousValue)
+        );
+      },
+    );
     updateCells(
       table,
       entry.changes.map(({ rowId, columnId, previousValue, newValue }) => ({
@@ -1611,6 +1640,7 @@ function applyHistoryEntry(
       })),
       { history: false },
     );
+  };
   const getRowIds = (rows: IndexedRow[]) =>
     rows.map(({ row, index }) => table.getRowId(row, index));
   const getMissingRows = (rows: IndexedRow[]) => {
@@ -1645,9 +1675,20 @@ function applyHistoryEntry(
     applyRows();
     applyCells();
   }
-  return (
-    entry.changes.length + entry.addedRows.length + entry.removedRows.length
-  );
+
+  const appliedCount =
+    entry.changes.length + entry.addedRows.length + entry.removedRows.length;
+  if (appliedCount > 0) {
+    (isUndo ? store.redoStack : store.undoStack).push(entry);
+  }
+  store.isHistorySealed = true;
+  setUndoRedoState(table, store);
+
+  const skippedCount = recordedCount - entry.changes.length;
+  if (skippedCount > 0) {
+    table.options.onUndoRedoSkip?.({ reason, appliedCount, skippedCount });
+  }
+  return appliedCount;
 }
 
 function updateCells(
@@ -1729,11 +1770,7 @@ function redo(table: DataGridInstance) {
   }
   const entry = store.redoStack.pop();
   if (!entry) return 0;
-  const count = applyHistoryEntry(table, store, entry, false);
-  store.undoStack.push(entry);
-  store.isHistorySealed = true;
-  setUndoRedoState(table, store);
-  return count;
+  return applyHistoryEntry(table, store, entry, "redo");
 }
 
 function autoResetHistory(table: DataGridInstance) {

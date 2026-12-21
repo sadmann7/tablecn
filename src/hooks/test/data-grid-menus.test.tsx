@@ -109,6 +109,60 @@ describe.each(bases)(
       ).toContain("Does not contain");
     });
 
+    it.each(["ltr", "rtl"] as const)(
+      "pins columns next to the scrolling region in %s",
+      (dir) => {
+        const { result } = renderHook(() =>
+          useDataGrid({
+            data,
+            dir,
+            columns: [
+              { id: "select" },
+              ...columns,
+              { id: "age", header: "Age" },
+              { id: "email", header: "Email" },
+              { id: "contact", header: "Emergency Contact" },
+              { id: "actions" },
+            ],
+            initialState: {
+              columnPinning: { start: ["select"], end: ["actions"] },
+            },
+          }),
+        );
+        const { table } = result.current;
+        const end = dir === "rtl" ? "left" : "right";
+        const start = dir === "rtl" ? "right" : "left";
+
+        function pin(id: string, side: string) {
+          const header = table
+            .getHeaderGroups()[0]
+            ?.headers.find((item) => item.column.id === id);
+          if (!header) throw new Error("Missing header");
+          const view = render(
+            <DataGridColumnHeader table={table} header={header} />,
+            { wrapper: TooltipProvider },
+          );
+          openMenu(screen.getByRole("button"));
+          fireEvent.click(screen.getByText(`Pin to ${side}`));
+          view.unmount();
+        }
+
+        const pinning = table.atoms.columnPinning;
+        pin("name", end);
+        expect(pinning.get().end).toEqual(["name", "actions"]);
+        pin("age", end);
+        expect(pinning.get().end).toEqual(["age", "name", "actions"]);
+        pin("email", start);
+        pin("contact", start);
+        expect(pinning.get().start).toEqual(["select", "email", "contact"]);
+        pin("email", end);
+        expect(pinning.get()).toEqual({
+          start: ["select", "contact"],
+          end: ["email", "age", "name", "actions"],
+        });
+      },
+    );
+
     it("puts the column first when its header sort is chosen", () => {
       const { result } = renderHook(() =>
         useDataGrid({

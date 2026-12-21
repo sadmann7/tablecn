@@ -7,6 +7,8 @@ const baseURL = `http://localhost:${port}`;
 // The /bases pages only render under `next dev`, so the a11y run asks for it in CI.
 const isDevServer = !isCI || process.env.E2E_DEV_SERVER === "true";
 
+const BASES_SPECS = ["**/a11y.spec.ts", "**/data-grid-editor-pinned.spec.ts"];
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -33,14 +35,14 @@ export default defineConfig({
       name: "chromium",
       testIgnore: [
         "**/record-data-table-launch.spec.ts",
-        "**/a11y.spec.ts",
+        ...BASES_SPECS,
         "**/screen-reader.spec.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "a11y",
-      testMatch: "**/a11y.spec.ts",
+      testMatch: BASES_SPECS,
       timeout: 60_000,
       use: {
         ...devices["Desktop Chrome"],

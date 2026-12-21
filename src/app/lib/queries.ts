@@ -1,6 +1,6 @@
 "use cache";
 
-import { asc, count, desc, gt, sql } from "drizzle-orm";
+import { asc, count, desc, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 
@@ -77,75 +77,36 @@ export async function getRecentTasks() {
   }
 }
 
-export async function getTaskStatusCounts() {
-  cacheLife("hours");
-  cacheTag("task-status-counts");
+type TaskFacetInput = Pick<
+  InferDataTableQuery<typeof tasksTableConfig>,
+  "filters" | "joinOperator"
+>;
+
+export async function getTaskStatusCounts(input: TaskFacetInput) {
+  cacheLife({ revalidate: 1, stale: 1, expire: 60 });
+  cacheTag("tasks");
 
   try {
-    return await db
-      .select({
-        status: tasks.status,
-        count: count(),
-      })
-      .from(tasks)
-      .groupBy(tasks.status)
-      .having(gt(count(tasks.status), 0))
-      .then((res) =>
-        res.reduce(
-          (acc, { status, count }) => {
-            acc[status] = count;
-            return acc;
-          },
-          {
-            todo: 0,
-            "in-progress": 0,
-            done: 0,
-            canceled: 0,
-          },
-        ),
-      );
+    return getCountRecord(
+      tasks.status.enumValues,
+      await getFacetCounts("status", input),
+    );
   } catch {
-    return {
-      todo: 0,
-      "in-progress": 0,
-      done: 0,
-      canceled: 0,
-    };
+    return null;
   }
 }
 
-export async function getTaskPriorityCounts() {
-  cacheLife("hours");
-  cacheTag("task-priority-counts");
+export async function getTaskPriorityCounts(input: TaskFacetInput) {
+  cacheLife({ revalidate: 1, stale: 1, expire: 60 });
+  cacheTag("tasks");
 
   try {
-    return await db
-      .select({
-        priority: tasks.priority,
-        count: count(),
-      })
-      .from(tasks)
-      .groupBy(tasks.priority)
-      .having(gt(count(), 0))
-      .then((res) =>
-        res.reduce(
-          (acc, { priority, count }) => {
-            acc[priority] = count;
-            return acc;
-          },
-          {
-            low: 0,
-            medium: 0,
-            high: 0,
-          },
-        ),
-      );
+    return getCountRecord(
+      tasks.priority.enumValues,
+      await getFacetCounts("priority", input),
+    );
   } catch {
-    return {
-      low: 0,
-      medium: 0,
-      high: 0,
-    };
+    return null;
   }
 }
 
@@ -164,4 +125,33 @@ export async function getEstimatedHoursRange() {
   } catch {
     return { min: 0, max: 0 };
   }
+}
+
+async function getFacetCounts(
+  columnId: "status" | "priority",
+  { filters, joinOperator }: TaskFacetInput,
+) {
+  const column = tasks[columnId];
+  const where = filterColumns({
+    table: tasks,
+    filters: sanitizeEnumFilters(filters).filter(
+      (filter) => filter.id !== columnId,
+    ),
+    joinOperator,
+  });
+
+  return db
+    .select({ value: column, count: count() })
+    .from(tasks)
+    .where(where)
+    .groupBy(column);
+}
+
+function getCountRecord<TKey extends string>(
+  keys: readonly TKey[],
+  rows: { value: string; count: number }[],
+) {
+  return Object.fromEntries(
+    keys.map((key) => [key, rows.find((row) => row.value === key)?.count ?? 0]),
+  ) as Record<TKey, number>;
 }
