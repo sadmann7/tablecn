@@ -372,8 +372,8 @@ function getRegion<TData extends RowData>(
   header: HTMLElement,
   grid: HTMLElement,
 ) {
-  const gridLeft = grid.getBoundingClientRect().left + grid.clientLeft;
-  const gridRight = gridLeft + grid.clientWidth;
+  let gridLeft = grid.getBoundingClientRect().left + grid.clientLeft;
+  let gridRight = gridLeft + grid.clientWidth;
   const { table } = column;
   const isRtl = table.options.dir === "rtl";
   const pinned = column.getIsPinned();
@@ -388,6 +388,15 @@ function getRegion<TData extends RowData>(
     while (pins[last + 1]?.getCanOrder()) last++;
     start = pins[first];
     end = pins[last];
+
+    // End pins paint over start pins when both groups cannot fit.
+    const overlay = pinned === "start" && table.getEndVisibleLeafColumns()[0];
+    const rect =
+      overlay && getHeaderCell(header, overlay.id)?.getBoundingClientRect();
+    if (rect) {
+      if (isRtl) gridLeft = Math.max(gridLeft, rect.right);
+      else gridRight = Math.min(gridRight, rect.left);
+    }
   } else {
     start = table.getStartVisibleLeafColumns().at(-1);
     end = table.getEndVisibleLeafColumns()[0];

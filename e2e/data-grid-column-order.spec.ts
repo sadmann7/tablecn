@@ -188,6 +188,26 @@ for (const dir of ["ltr", "rtl"] as const) {
     }
   });
 
+  test(`an overlapping actions strip stays clear of pinned drags (${dir})`, async ({
+    page,
+  }) => {
+    const name = header(page, "name");
+    await pinColumns(page, "left", name, header(page, "age"));
+    await setDirection(page, dir);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const actions = await getBox(header(page, "actions"));
+    await name.hover();
+    await page.mouse.down();
+    await page.mouse.move(actions.x + actions.width / 2, actions.y + 12);
+    const ghost = await getBox(
+      page.locator("[data-slot=data-grid-column-ghost]"),
+    );
+    if (dir === "rtl")
+      expect(ghost.x).toBeCloseTo(actions.x + actions.width, 0);
+    else expect(ghost.x + ghost.width).toBeCloseTo(actions.x, 0);
+    await page.mouse.up();
+  });
+
   test(`the drag box stops at both pinned edges (${dir})`, async ({ page }) => {
     await setDirection(page, dir);
     const ghost = page.locator("[data-slot=data-grid-column-ghost]");
