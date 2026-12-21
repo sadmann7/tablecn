@@ -839,19 +839,51 @@ function useDataGrid<TData extends RowData>({
     gridViewRef.current = { rows, viewKey, firstColumnId, lastColumnId };
     if (!previousView) return;
 
+    const cellSelection = currentTable.atoms.cellSelection.get();
+    const derivedRanges = derivedRangesRef.current;
+    const isEdgeColumnChanged =
+      previousView.firstColumnId !== firstColumnId ||
+      previousView.lastColumnId !== lastColumnId;
     const isFromCheckedRows =
       currentTable.getHasRowSelection() &&
-      getIsBuiltFromCheckedRows(
-        currentTable.atoms.cellSelection.get(),
-        derivedRangesRef.current,
-      );
+      getIsBuiltFromCheckedRows(cellSelection, derivedRanges);
     const isStretched = isFromCheckedRows
-      ? !getIsSameRowOrder(previousView.rows, rows) ||
-        previousView.firstColumnId !== firstColumnId ||
-        previousView.lastColumnId !== lastColumnId
+      ? !getIsSameRowOrder(previousView.rows, rows) || isEdgeColumnChanged
       : previousView.viewKey !== viewKey &&
         currentTable.getHasCellRangeSelection();
-    if (!isStretched) return;
+
+    if (!isStretched) {
+      if (
+        !isEdgeColumnChanged ||
+        !firstColumnId ||
+        !lastColumnId ||
+        !derivedRanges?.some((range) => cellSelection.includes(range))
+      ) {
+        return;
+      }
+
+      // Cells added to checked rows keep their own ranges, so only the checked rows' ranges get new corners.
+      const movedRanges = new Map(
+        derivedRanges.map((range) => [
+          range,
+          range.anchorColumnId === previousView.firstColumnId &&
+          range.focusColumnId === previousView.lastColumnId
+            ? {
+                ...range,
+                anchorColumnId: firstColumnId,
+                focusColumnId: lastColumnId,
+              }
+            : range,
+        ]),
+      );
+      const ranges = cellSelection.map(
+        (range) => movedRanges.get(range) ?? range,
+      );
+      derivedRangesRef.current = [...movedRanges.values()];
+      resetRangesRef.current = ranges;
+      currentTable.setCellSelection(ranges);
+      return;
+    }
 
     const ranges = getCheckedRowRanges(
       isFromCheckedRows ? currentTable.atoms.rowSelection.get() : {},

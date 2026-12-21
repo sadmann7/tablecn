@@ -317,7 +317,7 @@ describe.each([
       { id: "actions" },
     ];
 
-    it.each([
+    it.each<[string, { start?: string[]; end?: string[] }]>([
       ["no pins", {}],
       ["pins on the first side", { start: ["select", "name", "score"] }],
       ["pins on the last side", { end: ["score", "code", "actions"] }],
@@ -378,6 +378,35 @@ describe.each([
           .getSelectedCells()
           .map(({ columnId }) => columnId),
       ).toEqual(["score", "code", "name"]);
+    });
+
+    it("keeps a cell added to or removed from checked rows apart from them", () => {
+      const grid = renderGrid({ columns: threeColumns });
+      grid.check("2", "3");
+      for (const rowId of ["4", "2"]) {
+        const cell = screen.getByTestId(rowId);
+        fireEvent.click(cell, { ctrlKey: true });
+      }
+      const getSelection = () => {
+        const { rowsById } = grid.getTable().getRowModel();
+        return ["2", "3", "4"].map((rowId) => {
+          const cells = rowsById[rowId]?.getAllCellsByColumnId();
+          return ["name", "score", "code"].filter((columnId) =>
+            cells?.[columnId]?.getIsSelected(),
+          );
+        });
+      };
+      const selection = [
+        ["score", "code"],
+        ["name", "score", "code"],
+        ["name"],
+      ];
+      expect(getSelection()).toEqual(selection);
+
+      act(() => grid.getTable().getColumn("name")?.move(1));
+      expect(getSelection()).toEqual(selection);
+      act(() => grid.getTable().getColumn("name")?.move(1));
+      expect(getSelection()).toEqual(selection);
     });
 
     it("leaves a range picked by hand alone", () => {
