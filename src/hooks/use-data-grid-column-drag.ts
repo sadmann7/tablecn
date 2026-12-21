@@ -209,6 +209,8 @@ function startDrag<TData extends RowData>(
     header.setPointerCapture(pointerId);
     header.dataset.dragging = "";
     trigger.dataset.dragging = "";
+    // Pinned headers stack at 20 and the drop line at 30.
+    ghost.style.zIndex = column.getIsPinned() ? "25" : "";
     draw();
   }
 
@@ -234,8 +236,9 @@ function startDrag<TData extends RowData>(
   function update() {
     frame = 0;
     const rect = grid.getBoundingClientRect();
+    const region = getRegion(column, header, grid);
     if (!column.getIsPinned() && y >= rect.top && y <= rect.bottom) {
-      const { left, right } = getRegion(column, grid);
+      const { left, right } = region;
       const edge = Math.min(SCROLL_EDGE, (right - left) / 2);
       const distance =
         x < left + edge ? x - left - edge : Math.max(0, x - right + edge);
@@ -250,17 +253,32 @@ function startDrag<TData extends RowData>(
       }
     }
 
-    draw();
+    draw(region);
   }
 
-  function draw() {
-    const { left, right } = getRegion(column, grid);
+  function draw(region = getRegion(column, header, grid)) {
+    let { left, right } = region;
+    // End pins can cover start pins without making their drop targets unreachable.
+    if (column.getIsPinned() === "start") {
+      const end = column.table.getEndVisibleLeafColumns()[0];
+      const rect =
+        end && getHeaderCell(header, end.id)?.getBoundingClientRect();
+      if (rect) {
+        if (column.table.options.dir === "rtl")
+          left = Math.max(left, rect.right);
+        else right = Math.min(right, rect.left);
+      }
+    }
     const headerRect = header.getBoundingClientRect();
     const height = `${grid.clientHeight}px`;
 
-    ghost.hidden = false;
-    ghost.style.left = `${getGhost(headerRect).left - headerRect.left}px`;
-    ghost.style.width = `${width}px`;
+    // Keep the full leading edge for drops even when the visible box stops at a pin.
+    const bounds = getGhost(headerRect);
+    const ghostWidth = clamp(right - left, 0, width);
+    const ghostLeft = clamp(bounds.left, left, right - ghostWidth);
+    ghost.hidden = ghostWidth === 0;
+    ghost.style.left = `${ghostLeft - headerRect.left}px`;
+    ghost.style.width = `${ghostWidth}px`;
     ghost.style.height = height;
 
     const sourceRect = getHeaderCell(
@@ -278,9 +296,10 @@ function startDrag<TData extends RowData>(
       column,
       header,
       grid,
-      getGhost(headerRect),
+      bounds,
       { x, y },
       dropStep,
+      region,
     );
     dropStep = drop?.step ?? 0;
     indicator.hidden = !drop;
@@ -361,18 +380,41 @@ function startDrag<TData extends RowData>(
 
 function getRegion<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
+  header: HTMLElement,
   grid: HTMLElement,
 ) {
   const gridLeft = grid.getBoundingClientRect().left + grid.clientLeft;
   const gridRight = gridLeft + grid.clientWidth;
-  if (column.getIsPinned()) return { left: gridLeft, right: gridRight };
   const { table } = column;
   const isRtl = table.options.dir === "rtl";
-  const start = table.getStartTotalSize();
-  const end = table.getEndTotalSize();
+  const pinned = column.getIsPinned();
+  // Pinned headers stay mounted and can grow or stop short of the grid edge.
+  let start;
+  let end;
+  if (pinned) {
+    const pins = table.getPinnedVisibleLeafColumns(pinned);
+    let first = column.getIndex(pinned);
+    let last = first;
+    while (pins[first - 1]?.getCanOrder()) first--;
+    while (pins[last + 1]?.getCanOrder()) last++;
+    start = pins[first];
+    end = pins[last];
+  } else {
+    start = table.getStartVisibleLeafColumns().at(-1);
+    end = table.getEndVisibleLeafColumns()[0];
+  }
+  const left = isRtl ? end : start;
+  const right = isRtl ? start : end;
+  const leftRect =
+    left && getHeaderCell(header, left.id)?.getBoundingClientRect();
+  const rightRect =
+    right && getHeaderCell(header, right.id)?.getBoundingClientRect();
   return {
-    left: gridLeft + (isRtl ? end : start),
-    right: gridRight - (isRtl ? start : end),
+    left: Math.max(gridLeft, leftRect?.[pinned ? "left" : "right"] ?? gridLeft),
+    right: Math.min(
+      gridRight,
+      rightRect?.[pinned ? "right" : "left"] ?? gridRight,
+    ),
   };
 }
 
@@ -391,9 +433,11 @@ function getDrop<TData extends RowData>(
   ghost: { left: number; right: number },
   pointer: { x: number; y: number },
   currentStep: number,
+  visible = getRegion(column, header, grid),
 ) {
   const rect = grid.getBoundingClientRect();
   if (
+    visible.right <= visible.left ||
     pointer.x < rect.left ||
     pointer.x > rect.right ||
     pointer.y < rect.top ||
@@ -405,7 +449,6 @@ function getDrop<TData extends RowData>(
   const pinned = column.getIsPinned();
   const region = pinned || "center";
   const from = column.getIndex(region);
-  const visible = getRegion(column, grid);
   const headerRect = header.getBoundingClientRect();
   let best: { step: number; left: number } | null = null;
 
@@ -423,7 +466,11 @@ function getDrop<TData extends RowData>(
       continue;
     const bounds = cell.getBoundingClientRect();
     const middle = bounds.left + bounds.width / 2;
-    if (middle < visible.left || middle > visible.right) continue;
+    // A wide target's middle can sit behind a pin. Allow for subpixel rounding at the edges.
+    const fillsGap =
+      bounds.left <= visible.left + 0.5 && bounds.right >= visible.right - 0.5;
+    if (!fillsGap && (middle < visible.left || middle > visible.right))
+      continue;
 
     const step = target.getIndex(region) - from;
     const isCurrent =
