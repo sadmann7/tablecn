@@ -149,6 +149,45 @@ test("the drop line stays out of the pinned columns", async ({ page }) => {
 });
 
 for (const dir of ["ltr", "rtl"] as const) {
+  test(`pinned drag boxes cover their headers and stop before fixed columns (${dir})`, async ({
+    page,
+  }) => {
+    const name = header(page, "name");
+    const age = header(page, "age");
+    await pinColumns(page, "left", name);
+    await pinColumns(page, "right", age);
+    await setDirection(page, dir);
+    const ghost = page.locator("[data-slot=data-grid-column-ghost]");
+
+    for (const [column, fixed] of [
+      [name, "select"],
+      [age, "actions"],
+    ] as const) {
+      const box = await getBox(column);
+      const target = await getBox(header(page, fixed));
+      await column.hover();
+      await page.mouse.down();
+      await page.mouse.move(target.x + target.width / 2, box.y + 12);
+      await expect(ghost).toBeVisible();
+      const drag = await getBox(ghost);
+      expect.soft(drag.x).toBeCloseTo(box.x, 0);
+      expect.soft(drag.width).toBeCloseTo(box.width, 0);
+      const onTop = await ghost.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        // Include the pointer-transparent box in the browser's hit test.
+        node.style.pointerEvents = "auto";
+        const top = document.elementFromPoint(
+          rect.x + rect.width / 2,
+          rect.y + 12,
+        );
+        node.style.removeProperty("pointer-events");
+        return top === node;
+      });
+      expect.soft(onTop).toBe(true);
+      await page.mouse.up();
+    }
+  });
+
   test(`the drag box stops at both pinned edges (${dir})`, async ({ page }) => {
     await setDirection(page, dir);
     const ghost = page.locator("[data-slot=data-grid-column-ghost]");

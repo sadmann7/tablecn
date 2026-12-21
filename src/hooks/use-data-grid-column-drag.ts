@@ -209,6 +209,8 @@ function startDrag<TData extends RowData>(
     header.setPointerCapture(pointerId);
     header.dataset.dragging = "";
     trigger.dataset.dragging = "";
+    // Pinned headers stack at 20 and the drop line at 30.
+    ghost.style.zIndex = column.getIsPinned() ? "25" : "";
     draw();
   }
 
@@ -375,10 +377,21 @@ function getRegion<TData extends RowData>(
   const { table } = column;
   const isRtl = table.options.dir === "rtl";
   const pinned = column.getIsPinned();
-  const pins = pinned && table.getPinnedVisibleLeafColumns(pinned);
   // Pinned headers stay mounted and can grow or stop short of the grid edge.
-  const start = pins ? pins[0] : table.getStartVisibleLeafColumns().at(-1);
-  const end = pins ? pins.at(-1) : table.getEndVisibleLeafColumns()[0];
+  let start;
+  let end;
+  if (pinned) {
+    const pins = table.getPinnedVisibleLeafColumns(pinned);
+    let first = column.getIndex(pinned);
+    let last = first;
+    while (pins[first - 1]?.getCanOrder()) first--;
+    while (pins[last + 1]?.getCanOrder()) last++;
+    start = pins[first];
+    end = pins[last];
+  } else {
+    start = table.getStartVisibleLeafColumns().at(-1);
+    end = table.getEndVisibleLeafColumns()[0];
+  }
   const left = isRtl ? end : start;
   const right = isRtl ? start : end;
   const leftRect =
