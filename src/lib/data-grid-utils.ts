@@ -1140,7 +1140,9 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   const { container, targetCell, tableRef, direction, viewportOffset, isRtl } =
     params;
 
-  const containerRect = container.getBoundingClientRect();
+  const containerLeft =
+    container.getBoundingClientRect().left + container.clientLeft;
+  const containerRight = containerLeft + container.clientWidth;
   const cellRect = targetCell.getBoundingClientRect();
 
   const hasNegativeScroll = container.scrollLeft < 0;
@@ -1163,11 +1165,11 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   );
 
   const viewportLeft = isActuallyRtl
-    ? containerRect.left + rightPinnedWidth + viewportOffset
-    : containerRect.left + leftPinnedWidth + viewportOffset;
+    ? containerLeft + rightPinnedWidth + viewportOffset
+    : containerLeft + leftPinnedWidth + viewportOffset;
   const viewportRight = isActuallyRtl
-    ? containerRect.right - leftPinnedWidth - viewportOffset
-    : containerRect.right - rightPinnedWidth - viewportOffset;
+    ? containerRight - leftPinnedWidth - viewportOffset
+    : containerRight - rightPinnedWidth - viewportOffset;
 
   const isFullyVisible =
     cellRect.left >= viewportLeft && cellRect.right <= viewportRight;
@@ -1180,7 +1182,11 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   let scrollDelta = 0;
 
   if (!direction) {
-    if (isClippedRight) {
+    if (cellRect.width > viewportRight - viewportLeft) {
+      scrollDelta = isActuallyRtl
+        ? cellRect.right - viewportRight
+        : cellRect.left - viewportLeft;
+    } else if (isClippedRight) {
       scrollDelta = cellRect.right - viewportRight;
     } else if (isClippedLeft) {
       scrollDelta = cellRect.left - viewportLeft;
@@ -1692,15 +1698,19 @@ function getSizeVar(prefix: string, id: string) {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
 }
 
+const MIN_CELL_EDITOR_ROOM = 288;
+
 export interface CellEditorPlacement {
   side: "top" | "bottom";
   alignOffset: number;
   maxWidth?: number;
+  isBehindPinned: boolean;
 }
 
 export const DEFAULT_CELL_EDITOR_PLACEMENT: CellEditorPlacement = {
   side: "bottom",
   alignOffset: 0,
+  isBehindPinned: false,
 };
 
 export function isSameCellEditorPlacement(
@@ -1739,8 +1749,18 @@ export function getCellEditorPlacement({
     grid.clientTop +
     grid.clientHeight -
     (footer?.getBoundingClientRect().height ?? 0);
-  const left = gridRect.left + grid.clientLeft;
-  const right = left + grid.clientWidth;
+  let left = gridRect.left + grid.clientLeft;
+  let right = left + grid.clientWidth;
+
+  const isRtl = getComputedStyle(grid).direction === "rtl";
+  const center = getCenterBounds(anchor, { left, right }, isRtl);
+  // With less room, the editor would open cut off. It may already be capped to
+  // this room, so an editor as wide as its cell counts the cell instead.
+  const isBehindPinned =
+    center !== null &&
+    center.right - center.left >=
+      Math.min(Math.max(editor.offsetWidth, cell.width), MIN_CELL_EDITOR_ROOM);
+  if (isBehindPinned) ({ left, right } = center);
 
   const roomBelow = bottom - (overlap ? cell.top : cell.bottom);
   const roomAbove = (overlap ? cell.bottom : cell.top) - top;
@@ -1749,7 +1769,6 @@ export function getCellEditorPlacement({
       ? "bottom"
       : "top";
 
-  const isRtl = getComputedStyle(grid).direction === "rtl";
   const overflow = isRtl
     ? left - (cell.right - editor.offsetWidth)
     : cell.left + editor.offsetWidth - right;
@@ -1762,6 +1781,28 @@ export function getCellEditorPlacement({
   return {
     side,
     alignOffset: shift === 0 ? 0 : -Math.round(shift),
-    maxWidth: grid.clientWidth,
+    maxWidth: right - left,
+    isBehindPinned,
   };
+}
+
+function getCenterBounds(
+  cell: HTMLElement,
+  { left, right }: { left: number; right: number },
+  isRtl: boolean,
+) {
+  if (cell.dataset.pinned !== undefined) return null;
+  const pinnedCells = cell.parentElement?.querySelectorAll<HTMLElement>(
+    ':scope > [data-slot="data-grid-cell"][data-pinned]',
+  );
+  if (!pinnedCells?.length) return null;
+  for (const pinnedCell of pinnedCells) {
+    const rect = pinnedCell.getBoundingClientRect();
+    if ((pinnedCell.dataset.pinned === "start") !== isRtl) {
+      left = Math.max(left, rect.right);
+    } else {
+      right = Math.min(right, rect.left);
+    }
+  }
+  return { left, right };
 }

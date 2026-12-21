@@ -402,6 +402,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
       data-row-id={cell.row.id}
       data-column-id={cell.column.id}
       data-focused={isFocused ? "" : undefined}
+      data-pinned={pinned || undefined}
       tabIndex={-1}
       onFocus={onFocus}
       className={cn("h-full px-3 pt-1.75 pb-2 outline-none", {
