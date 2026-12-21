@@ -3,7 +3,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import * as React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
@@ -481,7 +481,7 @@ describe("useDataTable with a controlled query", () => {
 
   it("keeps typed text while the app commits the query later", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { queries, getTable } = renderControlled({}, 100);
+    const { queries, getTable } = renderControlled({}, { commitDelay: 100 });
 
     typeTitle(getTable, "abc");
     act(() => {
@@ -507,7 +507,7 @@ describe("useDataTable with a controlled query", () => {
 
   it("drops a committed change when the app goes back to the query before it", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { getTable, setQuery } = renderControlled({}, 100);
+    const { getTable, setQuery } = renderControlled({}, { commitDelay: 100 });
 
     act(() => getTable().setSorting([{ id: "title", desc: true }]));
     act(() => {
@@ -518,27 +518,12 @@ describe("useDataTable with a controlled query", () => {
     expect(getTable().state.sorting).toEqual(config.defaultQuery.sorting);
   });
 
-  it("goes back a page before the app commits the page change", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { queries, getTable, getQuery } = renderControlled({}, 200);
-
-    act(() => getTable().nextPage());
-    act(() => {
-      vi.advanceTimersByTime(50);
-    });
-    act(() => getTable().previousPage());
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-
-    expect(queries.map((query) => query.page)).toEqual([2, 1]);
-    expect(getQuery().page).toBe(1);
-    expect(getTable().state.pagination.pageIndex).toBe(0);
-  });
-
   it("follows an outside change after the app commits only the last query", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { getTable, setQuery } = renderControlled({}, 100, true);
+    const { getTable, setQuery } = renderControlled(
+      {},
+      { commitDelay: 100, isLatestOnly: true },
+    );
 
     act(() => getTable().nextPage());
     act(() => getTable().previousPage());
@@ -546,22 +531,24 @@ describe("useDataTable with a controlled query", () => {
       vi.advanceTimersByTime(200);
     });
     act(() => setQuery({ ...config.defaultQuery, page: 2 }));
+    advance(1000);
 
     expect(getTable().state.pagination.pageIndex).toBe(1);
   });
 
   it("follows an outside change after a repeated sort", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { getTable, setQuery } = renderControlled({}, 100, true);
+    const { getTable, setQuery } = renderControlled(
+      {},
+      { commitDelay: 100, isLatestOnly: true },
+    );
     const ascending: Query["sorting"] = [{ id: "title", desc: false }];
     const descending: Query["sorting"] = [{ id: "title", desc: true }];
 
     act(() => getTable().setSorting(ascending));
     act(() => getTable().setSorting(descending));
     act(() => getTable().setSorting(ascending));
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
+    advance(1000);
     act(() => setQuery({ ...config.defaultQuery, sorting: descending }));
 
     expect(getTable().state.sorting).toEqual(descending);
@@ -569,7 +556,7 @@ describe("useDataTable with a controlled query", () => {
 
   it("builds a page change on a sort the app has not committed yet", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { queries, getTable } = renderControlled({}, 100);
+    const { queries, getTable } = renderControlled({}, { commitDelay: 100 });
 
     act(() => getTable().setSorting([{ id: "title", desc: true }]));
     act(() => getTable().nextPage());
@@ -675,6 +662,93 @@ describe("useDataTable with a controlled query", () => {
   });
 });
 
+describe.each(bases)(
+  "useDataTable while the app commits late ($name)",
+  ({ hooks }) => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("never shows a page the user already left", () => {
+      const app = renderControlled({}, { hooks, commitDelay: 200 });
+
+      act(() => app.getTable().nextPage());
+      advance(50);
+      act(() => app.getTable().previousPage());
+      advance(2000);
+
+      expect(app.queries.map((query) => query.page)).toEqual([2, 1]);
+      expect(app.getQuery().page).toBe(1);
+      expect(app.shownPages).toEqual([1, 2, 1]);
+    });
+
+    it("stays on the last page picked while earlier ones commit", () => {
+      const app = renderControlled({}, { hooks, commitDelay: 200 });
+
+      act(() => app.getTable().nextPage());
+      advance(50);
+      act(() => app.getTable().nextPage());
+      advance(50);
+      act(() => app.getTable().previousPage());
+      advance(2000);
+
+      expect(app.queries.map((query) => query.page)).toEqual([2, 3, 2]);
+      expect(app.getQuery().page).toBe(2);
+      expect(app.shownPages).toEqual([1, 2, 3, 2]);
+    });
+
+    it("keeps typed text while pages the user left commit", () => {
+      const app = renderControlled({}, { hooks, commitDelay: 1000 });
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().previousPage());
+      act(() => app.getTable().setGlobalFilter("bug"));
+      advance(300);
+      for (let elapsed = 0; elapsed < 3000; elapsed += 100) {
+        advance(100);
+        expect(app.getTable().state.globalFilter).toBe("bug");
+        expect(app.getTable().state.pagination.pageIndex).toBe(0);
+      }
+
+      expect(app.getQuery().globalFilter).toBe("bug");
+    });
+
+    it("follows an app that answers two page changes with an earlier page", () => {
+      const app = renderControlled(
+        {},
+        { hooks, commitDelay: 100, isLatestOnly: true, maxPage: 2 },
+      );
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().nextPage());
+      advance(100);
+      expect(app.getQuery().page).toBe(2);
+      expect(app.getTable().options.status).toBe("refreshing");
+      advance(800);
+
+      expect(app.shownPages).toEqual([1, 2, 3, 2]);
+      expect(app.getTable().options.status).toBe("idle");
+    });
+
+    it("waits for a slow newer commit while the app is fetching", () => {
+      const app = renderControlled(
+        {},
+        { hooks, commitDelay: 2000, isFetching: true },
+      );
+
+      act(() => app.getTable().nextPage());
+      advance(1500);
+      act(() => app.getTable().nextPage());
+      advance(2000);
+      act(() => app.setIsFetching(false));
+      advance(2000);
+
+      expect(app.shownPages).toEqual([1, 2, 3]);
+    });
+  },
+);
+
 describe("useDataTableUrlState with server components", () => {
   it("shows a page past the end without writing a page back to the URL", () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
@@ -765,6 +839,14 @@ describe("useDataTableUrlState with server components", () => {
   });
 });
 
+function advance(ms: number) {
+  for (let elapsed = 0; elapsed < ms; elapsed += 50) {
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+  }
+}
+
 function createDeferred() {
   let resolve = () => {};
   const promise = new Promise<void>((onResolve) => {
@@ -804,20 +886,37 @@ const doneFilter = {
   filterId: "done",
 } as const satisfies Query["filters"][number];
 
+interface ControlledOptions {
+  hooks?: Pick<Base["hooks"], "useDataTable">;
+  commitDelay?: number;
+  isLatestOnly?: boolean;
+  maxPage?: number;
+  isFetching?: boolean;
+}
+
 function renderControlled(
   initialQuery: Partial<Query> = {},
-  commitDelay = 0,
-  isLatestOnly = false,
+  {
+    hooks = radixHooks,
+    commitDelay = 0,
+    isLatestOnly = false,
+    maxPage = Number.POSITIVE_INFINITY,
+    isFetching,
+  }: ControlledOptions = {},
 ) {
   let commitTimer: ReturnType<typeof setTimeout> | undefined;
   const queries: Query[] = [];
+  const shownPages: number[] = [];
   const ref: {
     table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
     query?: Query;
     setQuery?: (query: Query) => void;
+    setIsFetching?: (isFetching: boolean) => void;
   } = {};
 
   function Harness() {
+    const [isAppFetching, setIsFetching] = React.useState(isFetching);
+    ref.setIsFetching = setIsFetching;
     const [query, setQuery] = React.useState<Query>({
       ...config.defaultQuery,
       ...initialQuery,
@@ -825,7 +924,7 @@ function renderControlled(
     const [, setRenderCount] = React.useState(0);
     ref.query = query;
     ref.setQuery = setQuery;
-    const { table } = radixHooks.useDataTable({
+    const { table } = hooks.useDataTable({
       config,
       query: commitDelay > 0 ? config.parse(config.serialize(query)) : query,
       onQueryChange: (next) => {
@@ -833,14 +932,22 @@ function renderControlled(
         if (commitDelay > 0) {
           setRenderCount((count) => count + 1);
           if (isLatestOnly) clearTimeout(commitTimer);
-          commitTimer = setTimeout(() => setQuery(next), commitDelay);
+          commitTimer = setTimeout(
+            () => setQuery({ ...next, page: Math.min(next.page, maxPage) }),
+            commitDelay,
+          );
         } else setQuery(next);
       },
       columns,
       data: tasks.slice(0, 2),
-      rowCount: 6,
+      rowCount: maxPage === Number.POSITIVE_INFINITY ? 6 : undefined,
+      isFetching: isAppFetching,
     });
     ref.table = table;
+    const shownPage = table.state.pagination.pageIndex + 1;
+    React.useEffect(() => {
+      shownPages.push(shownPage);
+    }, [shownPage]);
     return null;
   }
 
@@ -848,6 +955,8 @@ function renderControlled(
 
   return {
     queries,
+    shownPages,
+    setIsFetching: (next: boolean) => ref.setIsFetching?.(next),
     getTable: () => {
       if (!ref.table) throw new Error("Table did not render");
       return ref.table;

@@ -40,6 +40,7 @@ import {
 } from "@/lib/data-table-utils";
 
 const TYPING_DEBOUNCE_MS = 300;
+const SETTLE_MS = 800;
 const TYPED_VARIANTS = new Set<FilterVariant | undefined>(["text", "number"]);
 const EMPTY_ROWS: readonly never[] = [];
 
@@ -129,6 +130,7 @@ interface PendingQuery {
   baseKey: string;
   sentKeys: string[];
   isSent: boolean;
+  isAnswered: boolean;
 }
 
 interface FiltersDraft {
@@ -201,6 +203,14 @@ function useDataTable<
   const pendingQuery = activePending?.query ?? null;
   const typingQuery =
     activePending && !activePending.isSent ? activePending.query : null;
+  // A commit for an earlier change can't be told apart from the app's final
+  // answer, so the table waits a moment for a newer commit before it follows.
+  const settlingPending =
+    activePending?.isSent && activePending.isAnswered ? activePending : null;
+  const isAwaitingRows =
+    typingQuery !== null ||
+    (settlingPending !== null &&
+      getQueryKey(settlingPending.query) !== queryKey);
   const query: DataTableQuery | undefined = pendingQuery ?? queryProp;
 
   const syncRef = React.useRef({ onQueryChange, activePending, queryKey });
@@ -229,10 +239,18 @@ function useDataTable<
     return () => clearTimeout(timer);
   }, [typingQuery]);
 
+  React.useEffect(() => {
+    if (!settlingPending || isFetching) return;
+    const timer = setTimeout(() => {
+      setPending((current) => (current === settlingPending ? null : current));
+    }, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [settlingPending, isFetching]);
+
   const hasError = error !== undefined && error !== null;
   const status = getDataTableStatus({
     hasData: data !== undefined,
-    isFetching: isFetching || (isManual && typingQuery !== null),
+    isFetching: isFetching || (isManual && isAwaitingRows),
     hasError,
   });
 
@@ -277,16 +295,14 @@ function useDataTable<
     const sentKeys = previous?.sentKeys ?? [];
     const nextKey = getQueryKey(next);
     const isAtTarget = nextKey === getTargetKey(previous, queryKey);
-    const isAtQuery = nextKey === queryKey;
-    const isSent = !isAtTarget && (!isTyped || isAtQuery);
-    const nextPending: PendingQuery | null = isAtQuery
-      ? null
-      : {
-          query: next,
-          baseKey: queryKey,
-          sentKeys: isSent ? [...sentKeys, nextKey] : sentKeys,
-          isSent: isSent || isAtTarget,
-        };
+    const isSent = !isAtTarget && !isTyped;
+    const nextPending: PendingQuery = {
+      query: next,
+      baseKey: queryKey,
+      sentKeys: isSent ? [...sentKeys, nextKey] : sentKeys,
+      isSent: isSent || isAtTarget,
+      isAnswered: previous?.isAnswered ?? false,
+    };
     latestRef.current = { base: current, next, pending: nextPending };
     setPending(nextPending);
     if (isSent) onQueryChange?.(next as InferDataTableQuery<TConfig>);
@@ -480,11 +496,16 @@ function getCommittedPending(
   pending: PendingQuery,
   queryKey: string,
 ): PendingQuery | null {
-  const index = pending.sentKeys.lastIndexOf(queryKey);
+  const index = pending.sentKeys.indexOf(queryKey);
   if (index === -1) return null;
   const sentKeys = pending.sentKeys.slice(index + 1);
   if (sentKeys.length === 0 && pending.isSent) return null;
-  return { ...pending, baseKey: queryKey, sentKeys };
+  return {
+    ...pending,
+    baseKey: queryKey,
+    sentKeys,
+    isAnswered: sentKeys.length > 0,
+  };
 }
 
 function getChangedFilterIds(
