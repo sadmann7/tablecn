@@ -62,15 +62,16 @@ type FacetCounts = [
   Awaited<ReturnType<typeof getTaskPriorityCounts>>,
 ];
 
+interface TasksResult extends Partial<Awaited<ReturnType<typeof getTasks>>> {
+  error?: string;
+}
+
 interface TasksTableProps {
   dataMode: DataMode;
   dir: Direction;
   filterMode: FilterMode;
   promises: Promise<
-    [
-      Awaited<ReturnType<typeof getTasks>>,
-      Awaited<ReturnType<typeof getEstimatedHoursRange>>,
-    ]
+    [TasksResult, Awaited<ReturnType<typeof getEstimatedHoursRange>>]
   >;
   countsPromise: Promise<FacetCounts> | null;
 }
@@ -84,7 +85,7 @@ export function TasksTable({
 }: TasksTableProps) {
   const enableAdvancedFilter = filterMode !== "plain";
 
-  const [{ data, rowCount }, estimatedHoursRange] = React.use(promises);
+  const [{ data, rowCount, error }, estimatedHoursRange] = React.use(promises);
   const [counts, setCounts] = React.useState<FacetCounts>([null, null]);
   const [statusCounts, priorityCounts] = counts;
 
@@ -252,6 +253,7 @@ export function TasksTable({
       ? { mode: "client" }
       : { rowCount, isFetching: isPending }),
     data,
+    error,
     columns,
     initialState: {
       columnPinning: { start: ["select"], end: ["actions"] },
