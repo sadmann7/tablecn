@@ -86,6 +86,19 @@ const { table, ...gridProps } = useDataGrid({
 - `enableCut: false` in `useDataGrid` turns cutting off completely: the Ctrl/Cmd+X shortcut, the menu item, and `table.cutSelectedCells()`.
 - Paste shows when `enablePaste` is on.
 
+### Respect reduced motion
+
+The components animate with CSS, and most of that CSS lives in the shadcn/ui files you already own. To finish every animation and transition instantly for people who ask their OS to reduce motion, add one rule to your global stylesheet:
+
+```bash
+npx shadcn@latest add https://tablecn.com/r/reduced-motion.json
+```
+
+- The rule covers your whole app, not only the tables, so it's a separate item and the data table and data grid don't install it for you.
+- Nothing changes for people who haven't asked for reduced motion.
+- Loading spinners stand still while reduced motion is on, so pair them with text.
+- Script animations, such as `element.animate`, need their own `prefers-reduced-motion` check.
+
 ## Tech Stack
 
 - **Framework:** [Next.js](https://nextjs.org)

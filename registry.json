@@ -807,6 +807,26 @@
           "target": "src/components/data-grid/data-grid-skeleton.tsx"
         }
       ]
+    },
+    {
+      "name": "reduced-motion",
+      "type": "registry:item",
+      "title": "Reduced Motion",
+      "description": "Finishes animations and transitions instantly for people who ask their OS to reduce motion",
+      "css": {
+        "@layer base": {
+          "@media (prefers-reduced-motion: reduce)": {
+            "*, ::before, ::after, ::backdrop": {
+              "animation-duration": "0.01ms !important",
+              "animation-delay": "0s !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.01ms !important",
+              "transition-delay": "0s !important",
+              "scroll-behavior": "auto !important"
+            }
+          }
+        }
+      }
     }
   ]
 }

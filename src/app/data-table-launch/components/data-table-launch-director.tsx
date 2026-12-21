@@ -217,6 +217,7 @@ function createLaunchDirector() {
       moveCursor(target);
       window.clearTimeout(hoverTimeout);
       hover(target);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       elements.pointer?.animate(
         [{ scale: "1" }, { scale: "0.9" }, { scale: "1" }],
         { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },

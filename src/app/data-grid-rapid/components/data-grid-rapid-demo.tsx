@@ -98,6 +98,7 @@ const TICK_SHARE_OPTIONS = [0.05, 0.2, 0.5].map((share) => ({
 
 type Trend = "up" | "down";
 
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const FLASH_COOLDOWN_MS = 250;
 const FLASH_OPTIONS: KeyframeAnimationOptions = {
   duration: 700,
@@ -501,6 +502,7 @@ function useTrendFlash<TElement extends HTMLElement>(
     const now = performance.now();
     if (now - flashedAtRef.current < FLASH_COOLDOWN_MS) return;
     flashedAtRef.current = now;
+    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
     element.animate(keyframes, FLASH_OPTIONS);
   }, [state, keyframes]);
 

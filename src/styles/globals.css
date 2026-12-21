@@ -183,6 +183,21 @@
   .cn-font-heading {
     @apply font-heading;
   }
+
+  /* Near-zero durations still fire the end events that popups wait for before they unmount. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @utility container {

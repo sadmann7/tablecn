@@ -123,6 +123,25 @@ describe("registry.json", () => {
     },
   );
 
+  it("ships the reduced motion rule this app uses", () => {
+    const item = registry.items.find(({ name }) => name === "reduced-motion");
+    const css = JSON.stringify(item?.css)
+      .replaceAll(/["\s]/g, "")
+      .replaceAll(":{", "{")
+      .replaceAll(/,(?=[a-z-]+:)/g, ";");
+    const globals = readFileSync(
+      path.join(ROOT, "src/styles/globals.css"),
+      "utf8",
+    );
+    const [rule] =
+      /@media \(prefers-reduced-motion: reduce\) \{[^}]+\}\s*\}/.exec(
+        globals,
+      ) ?? [];
+
+    expect(rule).toBeDefined();
+    expect(css).toContain(rule?.replaceAll(/\s/g, "").replaceAll(";}", "}"));
+  });
+
   it("installs only the ui sdk primitives each item imports", () => {
     const unused = resolveBaseItems(registry, "ui-sdk").flatMap((item) => {
       const contents = (item.files ?? []).map((file) =>

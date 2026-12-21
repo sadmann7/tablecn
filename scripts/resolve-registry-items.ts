@@ -14,6 +14,7 @@ export interface RegistryItem {
   dependencies?: string[];
   registryDependencies?: string[];
   files?: RegistryFile[];
+  css?: Record<string, unknown>;
 }
 
 export interface Registry {

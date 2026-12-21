@@ -577,6 +577,14 @@ const dropAnimation: DropAnimation = {
   }),
 };
 
+// The drop runs as a script animation, which CSS media queries can't turn off.
+function getPrefersReducedMotion() {
+  return (
+    typeof matchMedia === "function" &&
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 interface SortableOverlayProps extends Omit<
   React.ComponentProps<typeof DragOverlay>,
   "children"
@@ -622,7 +630,7 @@ function SortableOverlay(props: SortableOverlayProps) {
       className="inset-auto m-0 size-0 overflow-visible border-0 bg-transparent p-0"
     >
       <DragOverlay
-        dropAnimation={dropAnimation}
+        dropAnimation={getPrefersReducedMotion() ? null : dropAnimation}
         modifiers={context.modifiers}
         className={cn(!context.flatCursor && "cursor-grabbing")}
         {...overlayProps}
