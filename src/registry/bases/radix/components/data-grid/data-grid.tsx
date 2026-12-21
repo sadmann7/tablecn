@@ -864,13 +864,25 @@ function DataGridHeaderImpl<TData extends RowData>({
           role="rowgroup"
           data-slot="data-grid-header"
           ref={headerRef}
-          className="sticky top-0 z-30 grid border-b bg-background data-dragging:cursor-grabbing"
+          className="sticky top-0 z-30 grid border-b bg-background"
         >
+          <div
+            data-slot="data-grid-column-source"
+            aria-hidden="true"
+            hidden
+            className="pointer-events-none absolute top-0 z-20 bg-foreground/5"
+          />
+          <div
+            data-slot="data-grid-column-ghost"
+            aria-hidden="true"
+            hidden
+            className="pointer-events-none absolute top-0 z-20 bg-foreground/10"
+          />
           <div
             data-slot="data-grid-column-drop"
             aria-hidden="true"
             hidden
-            className="pointer-events-none absolute top-0 z-30 w-0.5 -translate-x-1/2 bg-primary before:absolute before:top-0 before:left-1/2 before:size-2 before:-translate-x-1/2 before:rounded-full before:bg-primary"
+            className="pointer-events-none absolute top-0 z-30 w-0.5 -translate-x-1/2 bg-muted-foreground"
           />
           {headerGroups.map((headerGroup, rowIndex) => (
             <div
