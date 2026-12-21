@@ -51,8 +51,6 @@ export async function createTask(input: CreateTaskSchema) {
     });
 
     updateTag("tasks");
-    updateTag("task-status-counts");
-    updateTag("task-priority-counts");
 
     return {
       data: null,
@@ -68,7 +66,7 @@ export async function createTask(input: CreateTaskSchema) {
 
 export async function updateTask(input: UpdateTaskSchema & { id: string }) {
   try {
-    const data = await db
+    await db
       .update(tasks)
       .set({
         title: input.title,
@@ -78,19 +76,10 @@ export async function updateTask(input: UpdateTaskSchema & { id: string }) {
         estimatedHours: input.estimatedHours,
       })
       .where(eq(tasks.id, input.id))
-      .returning({
-        status: tasks.status,
-        priority: tasks.priority,
-      })
+      .returning({ id: tasks.id })
       .then(takeFirstOrThrow);
 
     updateTag("tasks");
-    if (data.status === input.status) {
-      updateTag("task-status-counts");
-    }
-    if (data.priority === input.priority) {
-      updateTag("task-priority-counts");
-    }
 
     return {
       data: null,
@@ -111,7 +100,7 @@ export async function updateTasks(input: {
   priority?: Task["priority"];
 }) {
   try {
-    const data = await db
+    await db
       .update(tasks)
       .set({
         label: input.label,
@@ -119,19 +108,10 @@ export async function updateTasks(input: {
         priority: input.priority,
       })
       .where(inArray(tasks.id, input.ids))
-      .returning({
-        status: tasks.status,
-        priority: tasks.priority,
-      })
+      .returning({ id: tasks.id })
       .then(takeFirstOrThrow);
 
     updateTag("tasks");
-    if (data.status === input.status) {
-      updateTag("task-status-counts");
-    }
-    if (data.priority === input.priority) {
-      updateTag("task-priority-counts");
-    }
 
     return {
       data: null,
@@ -162,8 +142,6 @@ export async function deleteTask(input: { id: string }) {
     });
 
     updateTag("tasks");
-    updateTag("task-status-counts");
-    updateTag("task-priority-counts");
 
     return {
       data: null,
@@ -194,8 +172,6 @@ export async function deleteTasks(input: { ids: string[] }) {
     });
 
     updateTag("tasks");
-    updateTag("task-status-counts");
-    updateTag("task-priority-counts");
 
     return {
       data: null,

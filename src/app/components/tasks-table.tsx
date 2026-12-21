@@ -56,6 +56,11 @@ import { UpdateTaskSheet } from "./update-task-sheet";
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
+type FacetCounts = [
+  Awaited<ReturnType<typeof getTaskStatusCounts>>,
+  Awaited<ReturnType<typeof getTaskPriorityCounts>>,
+];
+
 interface TasksTableProps {
   dataMode: DataMode;
   dir: Direction;
@@ -63,11 +68,10 @@ interface TasksTableProps {
   promises: Promise<
     [
       Awaited<ReturnType<typeof getTasks>>,
-      Awaited<ReturnType<typeof getTaskStatusCounts>>,
-      Awaited<ReturnType<typeof getTaskPriorityCounts>>,
       Awaited<ReturnType<typeof getEstimatedHoursRange>>,
     ]
   >;
+  countsPromise: Promise<FacetCounts> | null;
 }
 
 export function TasksTable({
@@ -75,15 +79,30 @@ export function TasksTable({
   dir,
   filterMode,
   promises,
+  countsPromise,
 }: TasksTableProps) {
   const enableAdvancedFilter = filterMode !== "plain";
 
-  const [
-    { data, pageCount },
-    statusCounts,
-    priorityCounts,
-    estimatedHoursRange,
-  ] = React.use(promises);
+  const [{ data, pageCount }, estimatedHoursRange] = React.use(promises);
+  const [counts, setCounts] = React.useState<FacetCounts>([null, null]);
+  const [statusCounts, priorityCounts] = counts;
+
+  React.useEffect(() => {
+    if (!countsPromise) return;
+
+    let isCurrent = true;
+    void countsPromise.then(
+      (nextCounts) => {
+        if (isCurrent) setCounts(nextCounts);
+      },
+      () => {
+        if (isCurrent) setCounts([null, null]);
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [countsPromise]);
 
   const [rowAction, setRowAction] =
     React.useState<DataTableRowAction<Task> | null>(null);
@@ -150,7 +169,7 @@ export function TasksTable({
             options: tasks.status.enumValues.map((status) => ({
               label: status.charAt(0).toUpperCase() + status.slice(1),
               value: status,
-              count: statusCounts[status],
+              count: statusCounts?.[status],
               icon: getStatusIcon(status),
             })),
             icon: CircleDashed,
@@ -179,7 +198,7 @@ export function TasksTable({
             options: tasks.priority.enumValues.map((priority) => ({
               label: priority.charAt(0).toUpperCase() + priority.slice(1),
               value: priority,
-              count: priorityCounts[priority],
+              count: priorityCounts?.[priority],
               icon: getPriorityIcon(priority),
             })),
             icon: ArrowUpDown,
@@ -230,6 +249,22 @@ export function TasksTable({
     ...(dataMode === "client" ? { mode: "client" } : { pageCount }),
   });
 
+  if (dataMode === "client") {
+    const clientCounts: FacetCounts = [
+      getOptionCounts(
+        tasks.status.enumValues,
+        table.getColumn("status")?.getFacetedUniqueValues(),
+      ),
+      getOptionCounts(
+        tasks.priority.enumValues,
+        table.getColumn("priority")?.getFacetedUniqueValues(),
+      ),
+    ];
+    if (JSON.stringify(clientCounts) !== JSON.stringify(counts)) {
+      setCounts(clientCounts);
+    }
+  }
+
   return (
     <DirectionProvider dir={dir}>
       <DataTable
@@ -268,6 +303,15 @@ export function TasksTable({
       />
     </DirectionProvider>
   );
+}
+
+function getOptionCounts<TValue extends string>(
+  values: readonly TValue[],
+  facetedValues: Map<unknown, number> | undefined,
+) {
+  return Object.fromEntries(
+    values.map((value) => [value, facetedValues?.get(value) ?? 0]),
+  ) as Record<TValue, number>;
 }
 
 interface TaskActionsProps {
