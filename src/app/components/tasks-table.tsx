@@ -91,9 +91,14 @@ export function TasksTable({
     if (!countsPromise) return;
 
     let isCurrent = true;
-    void countsPromise.then((nextCounts) => {
-      if (isCurrent) setCounts(nextCounts);
-    });
+    void countsPromise.then(
+      (nextCounts) => {
+        if (isCurrent) setCounts(nextCounts);
+      },
+      () => {
+        if (isCurrent) setCounts([null, null]);
+      },
+    );
     return () => {
       isCurrent = false;
     };
