@@ -1133,11 +1133,11 @@ describe("DataGrid rendering", () => {
 
     fireEvent.mouseDown(resizer, { clientX: 100 });
     fireEvent.mouseMove(document, { clientX: 120 });
-    expect(resizer.classList.contains("bg-primary")).toBe(true);
+    expect(resizer.classList.contains("bg-muted-foreground")).toBe(true);
 
     fireEvent.mouseUp(document, { clientX: 120 });
     await waitFor(() =>
-      expect(resizer.classList.contains("bg-primary")).toBe(false),
+      expect(resizer.classList.contains("bg-muted-foreground")).toBe(false),
     );
   });
 

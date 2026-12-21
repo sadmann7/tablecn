@@ -6528,6 +6528,8 @@ describe("useDataGrid", () => {
             onPointerDownCapture={grid.onColumnPointerDown}
           >
             <div ref={grid.headerRef}>
+              <div data-slot="data-grid-column-source" hidden />
+              <div data-slot="data-grid-column-ghost" hidden />
               <div data-slot="data-grid-column-drop" hidden />
               <button type="button" data-column-drag="name">
                 Name
@@ -6558,6 +6560,63 @@ describe("useDataGrid", () => {
         view.rerender(<Grid visible={false} />);
       }
     });
+
+    it.each([
+      { state: "at rest", scrolledAgo: null, isIgnored: false },
+      { state: "still gliding", scrolledAgo: 0, isIgnored: true },
+      { state: "done gliding", scrolledAgo: 200, isIgnored: false },
+    ])(
+      "a long press on a grid $state ignores the press: $isIgnored",
+      ({ scrolledAgo, isIgnored }) => {
+        vi.useFakeTimers();
+        const { result } = renderHook(
+          () => useDataGrid({ data: testData, columns: testColumns }),
+          { wrapper: createWrapper() },
+        );
+        const grid = result.current;
+        const view = render(
+          <div onPointerDownCapture={grid.onColumnPointerDown}>
+            <div ref={grid.headerRef}>
+              <div data-slot="data-grid-column-source" hidden />
+              <div data-slot="data-grid-column-ghost" hidden />
+              <div data-slot="data-grid-column-drop" hidden />
+              <button type="button" data-column-drag="name">
+                Name
+              </button>
+            </div>
+          </div>,
+        );
+        const trigger = view.getByRole("button", { name: "Name" });
+        const header = trigger.parentElement;
+        if (!header) throw new Error("Missing header");
+        trigger.setPointerCapture = vi.fn();
+        trigger.hasPointerCapture = () => true;
+        header.setPointerCapture = vi.fn();
+        document.elementFromPoint = () => null;
+        if (scrolledAgo !== null) {
+          view.container.firstElementChild?.dispatchEvent(new Event("scroll"));
+          vi.advanceTimersByTime(scrolledAgo);
+        }
+
+        trigger.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            cancelable: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 1,
+            pointerType: "touch",
+          }),
+        );
+        vi.advanceTimersByTime(300);
+
+        expect(trigger.hasAttribute("data-dragging")).toBe(!isIgnored);
+        trigger.dispatchEvent(
+          new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }),
+        );
+        vi.useRealTimers();
+      },
+    );
 
     it("moves a column one place at a time and stops at the edges", () => {
       const { result } = renderHook(
