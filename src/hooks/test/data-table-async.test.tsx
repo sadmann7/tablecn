@@ -731,6 +731,42 @@ describe.each(bases)(
       expect(app.getTable().options.status).toBe("idle");
     });
 
+    it("keeps typed text when the app returns the filters in another order", () => {
+      const app = renderControlled({}, { hooks, commitDelay: 200 });
+
+      act(() => app.getTable().getColumn("status")?.setFilterValue(["done"]));
+      advance(1000);
+      act(() => app.getTable().getColumn("title")?.setFilterValue("ab"));
+      advance(300);
+      act(() => app.getTable().getColumn("title")?.setFilterValue("abc"));
+      for (let elapsed = 0; elapsed < 1000; elapsed += 100) {
+        advance(100);
+        expect(app.getTable().getColumn("title")?.getFilterValue()).toBe("abc");
+      }
+
+      expect(app.getQuery().filters.map((filter) => filter.value)).toEqual([
+        ["done"],
+        "abc",
+      ]);
+    });
+
+    it("starts from the app's query after the app resets it", () => {
+      const app = renderControlled({}, { hooks });
+
+      act(() => app.getTable().setSorting([{ id: "title", desc: true }]));
+      act(() => app.getTable().getColumn("status")?.setFilterValue(["done"]));
+      act(() => app.setQuery(config.defaultQuery));
+      act(() => app.getTable().nextPage());
+      expect(app.getQuery()).toEqual({ ...config.defaultQuery, page: 2 });
+
+      act(() => app.setQuery(config.defaultQuery));
+      act(() => app.getTable().getColumn("title")?.setFilterValue("bug"));
+      advance(300);
+      expect(app.getQuery().filters.map((filter) => filter.id)).toEqual([
+        "title",
+      ]);
+    });
+
     it("waits for a slow newer commit while the app is fetching", () => {
       const app = renderControlled(
         {},
@@ -750,6 +786,32 @@ describe.each(bases)(
 );
 
 describe("useDataTableUrlState with server components", () => {
+  it("leaves the app's own search param alone without a global filter", async () => {
+    const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+    const plainConfig = createDataTableConfig({ columns: { title: {} } });
+
+    function Harness() {
+      const { query, onQueryChange } = useDataTableUrlState(plainConfig);
+      return (
+        <button onClick={() => onQueryChange({ ...query, page: 2 })}>
+          Next
+        </button>
+      );
+    }
+
+    render(
+      <NuqsTestingAdapter searchParams="?search=mine" onUrlUpdate={onUrlUpdate}>
+        <Harness />
+      </NuqsTestingAdapter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(onUrlUpdate.mock.calls[0]?.[0].queryString).toBe(
+      "?search=mine&page=2",
+    );
+  });
+
   it("shows a page past the end without writing a page back to the URL", () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
 

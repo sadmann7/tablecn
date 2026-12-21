@@ -127,10 +127,16 @@ type UseDataTableProps<
 
 interface PendingQuery {
   query: DataTableQuery;
+  key: string;
   baseKey: string;
   sentKeys: string[];
   isSent: boolean;
   isAnswered: boolean;
+}
+
+interface QueryChangeKind {
+  isTyped?: boolean;
+  isReorder?: boolean;
 }
 
 interface FiltersDraft {
@@ -200,7 +206,10 @@ function useDataTable<
     setPending(getCommittedPending(pending, queryKey));
   }
   const activePending = pending?.baseKey === queryKey ? pending : null;
-  const pendingQuery = activePending?.query ?? null;
+  const pendingQuery =
+    activePending && activePending.key !== queryKey
+      ? activePending.query
+      : null;
   const typingQuery =
     activePending && !activePending.isSent ? activePending.query : null;
   // A commit for an earlier change can't be told apart from the app's final
@@ -208,9 +217,7 @@ function useDataTable<
   const settlingPending =
     activePending?.isSent && activePending.isAnswered ? activePending : null;
   const isAwaitingRows =
-    typingQuery !== null ||
-    (settlingPending !== null &&
-      getQueryKey(settlingPending.query) !== queryKey);
+    pendingQuery !== null && (typingQuery !== null || settlingPending !== null);
   const query: DataTableQuery | undefined = pendingQuery ?? queryProp;
 
   const syncRef = React.useRef({ onQueryChange, activePending, queryKey });
@@ -223,14 +230,14 @@ function useDataTable<
     const timer = setTimeout(() => {
       const { onQueryChange, activePending, queryKey } = syncRef.current;
       if (activePending?.query !== typingQuery) return;
-      const typingKey = getQueryKey(typingQuery);
-      const isSent = typingKey === getTargetKey(activePending, queryKey);
+      const isSent =
+        activePending.key === getTargetKey(activePending, queryKey);
       setPending({
         ...activePending,
         isSent: true,
         sentKeys: isSent
           ? activePending.sentKeys
-          : [...activePending.sentKeys, typingKey],
+          : [...activePending.sentKeys, activePending.key],
       });
       if (!isSent) {
         onQueryChange?.(typingQuery as InferDataTableQuery<TConfig>);
@@ -278,6 +285,10 @@ function useDataTable<
     pending: PendingQuery | null;
   } | null>(null);
 
+  React.useLayoutEffect(() => {
+    if (latestRef.current?.base !== query) latestRef.current = null;
+  });
+
   function getLatestQuery(current: DataTableQuery) {
     const latest = latestRef.current;
     return latest?.base === current ? latest.next : current;
@@ -286,7 +297,7 @@ function useDataTable<
   function updateQuery(
     current: DataTableQuery,
     patch: Partial<DataTableQuery>,
-    isTyped = false,
+    { isTyped = false, isReorder = false }: QueryChangeKind = {},
   ) {
     const latest = latestRef.current;
     const isChained = latest?.base === current;
@@ -295,9 +306,10 @@ function useDataTable<
     const sentKeys = previous?.sentKeys ?? [];
     const nextKey = getQueryKey(next);
     const isAtTarget = nextKey === getTargetKey(previous, queryKey);
-    const isSent = !isAtTarget && !isTyped;
+    const isSent = isReorder || (!isAtTarget && !isTyped);
     const nextPending: PendingQuery = {
       query: next,
+      key: nextKey,
       baseKey: queryKey,
       sentKeys: isSent ? [...sentKeys, nextKey] : sentKeys,
       isSent: isSent || isAtTarget,
@@ -347,7 +359,7 @@ function useDataTable<
         functionalUpdate(updater, latest.globalFilter),
       );
       if (value === latest.globalFilter) return;
-      updateQuery(current, { globalFilter: value }, value !== "");
+      updateQuery(current, { globalFilter: value }, { isTyped: value !== "" });
     }
 
     function onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {
@@ -360,8 +372,9 @@ function useDataTable<
 
       const latestFilters = getLatestQuery(current).filters;
       const changedIds = getChangedFilterIds(latestFilters, activeFilters);
+      const isReorder = changedIds.length === 0;
       if (
-        changedIds.length === 0 &&
+        isReorder &&
         getFilterColumnOrder(activeFilters) ===
           getFilterColumnOrder(latestFilters)
       ) {
@@ -369,14 +382,14 @@ function useDataTable<
       }
 
       const isTyped =
-        changedIds.length > 0 &&
+        !isReorder &&
         activeFilters.length >= latestFilters.length &&
         changedIds.every(
           (id) =>
             TYPED_VARIANTS.has(filterVariants[id]) &&
             getHasSameOperators(latestFilters, activeFilters, id),
         );
-      updateQuery(current, { filters: activeFilters }, isTyped);
+      updateQuery(current, { filters: activeFilters }, { isTyped, isReorder });
     }
 
     return {
@@ -484,7 +497,6 @@ function getQueryKey(query: DataTableQuery) {
     query.joinOperator,
     query.globalFilter,
     getColumnFiltersKey(query.filters),
-    getFilterColumnOrder(query.filters),
   ]);
 }
 
@@ -557,6 +569,9 @@ function selectTableState(state: TableState<DataTableFeatures>) {
 
 function useChainedUpdate<TValue>(value: TValue) {
   const pendingRef = React.useRef<{ base: TValue; next: TValue } | null>(null);
+  React.useLayoutEffect(() => {
+    if (pendingRef.current?.base !== value) pendingRef.current = null;
+  });
 
   return (updater: Updater<TValue>) => {
     const pending = pendingRef.current;
