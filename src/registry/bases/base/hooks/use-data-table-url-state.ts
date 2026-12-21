@@ -42,7 +42,12 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
   }: UseDataTableUrlStateOptions = {},
 ): DataTableUrlState<InferDataTableQuery<TConfig>> {
   const rules = getDataTableConfigInternals(config);
-  const { parsers, filterFields } = getUrlParsers(rules);
+  const parsers = React.useMemo(() => createUrlParsers(rules), [rules]);
+  const filterFields = React.useMemo(
+    () =>
+      Object.entries(rules.filterCodecs).map(([id, codec]) => ({ id, codec })),
+    [rules],
+  );
   const { urlKeys, enableGlobalFilter } = rules;
   const [isPending, startTransition] = React.useTransition();
   const [values, setValues] = useQueryStates(parsers, {
@@ -119,29 +124,6 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
   );
 
   return { query, onQueryChange, isPending: !shallow && isPending };
-}
-
-const urlParsersCache = new WeakMap<
-  DataTableConfigInternals,
-  {
-    parsers: ReturnType<typeof createUrlParsers>;
-    filterFields: FilterField[];
-  }
->();
-
-function getUrlParsers(rules: DataTableConfigInternals) {
-  let entry = urlParsersCache.get(rules);
-  if (!entry) {
-    entry = {
-      parsers: createUrlParsers(rules),
-      filterFields: Object.entries(rules.filterCodecs).map(([id, codec]) => ({
-        id,
-        codec,
-      })),
-    };
-    urlParsersCache.set(rules, entry);
-  }
-  return entry;
 }
 
 function createUrlParsers({

@@ -80,7 +80,6 @@ export interface DataTableStateCodecs {
 export interface DataTableConfigInternals {
   columns: DataTableColumnConfigs;
   filterVariants: Record<string, FilterVariant>;
-  sortableIds: readonly string[];
   urlKeys: Record<string, string>;
   defaultQuery: DataTableQuery;
   pageSizeOptions: readonly number[];
@@ -134,12 +133,11 @@ export function createDataTableConfig<
   }
 
   const sortableIds = getSortableIds<TColumns>(columns);
-  const sortableColumnIds: readonly string[] = sortableIds;
   const maxPageSize = Math.max(defaultPageSize, ...pageSizeOptions);
   const stateCodecs: DataTableStateCodecs = {
     page: getIntegerCodec(1),
     perPage: getIntegerCodec(1, maxPageSize),
-    sort: getSortingCodec(sortableColumnIds),
+    sort: getSortingCodec<string>(sortableIds),
     joinOperator: getOneOfCodec(JOIN_OPERATORS),
     search: { parse: String, serialize: String, eq: Object.is },
   };
@@ -250,7 +248,6 @@ export function createDataTableConfig<
     [configKey]: {
       columns,
       filterVariants,
-      sortableIds,
       urlKeys,
       defaultQuery,
       pageSizeOptions,
