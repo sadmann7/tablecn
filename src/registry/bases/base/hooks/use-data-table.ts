@@ -222,6 +222,7 @@ function useDataTable<
     if (!typingQuery) return;
     const timer = setTimeout(() => {
       const { onQueryChange, activePending } = syncRef.current;
+      if (latestPendingRef.current) return;
       if (activePending?.query !== typingQuery) return;
       setPending({
         ...activePending,

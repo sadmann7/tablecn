@@ -767,6 +767,23 @@ describe.each(bases)(
       ]);
     });
 
+    it("keeps a sort made just before typing is sent", () => {
+      const app = renderControlled({}, { hooks });
+
+      act(() => app.getTable().setGlobalFilter("bug"));
+      act(() => {
+        app.getTable().setSorting([{ id: "title", desc: true }]);
+        vi.advanceTimersByTime(300);
+      });
+      advance(300);
+
+      expect(app.queries).toHaveLength(1);
+      expect(app.getQuery()).toMatchObject({
+        globalFilter: "bug",
+        sorting: [{ id: "title", desc: true }],
+      });
+    });
+
     it("waits for a slow newer commit while the app is fetching", () => {
       const app = renderControlled(
         {},
