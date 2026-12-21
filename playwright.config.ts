@@ -9,6 +9,7 @@ const isDevServer = !isCI || process.env.E2E_DEV_SERVER === "true";
 
 const BASES_SPECS = [
   "**/a11y.spec.ts",
+  "**/data-grid-checked-rows.spec.ts",
   "**/data-grid-editor-pinned.spec.ts",
   "**/reduced-motion.spec.ts",
 ];
