@@ -687,6 +687,19 @@ export function getWindowedColumns<T>(
   return entries;
 }
 
+export function pinColumn<TData extends RowData, TValue>(
+  column: Column<DataGridFeatures, TData, TValue>,
+  position: ColumnPinningPosition,
+) {
+  if (position !== "end") return column.pin(position);
+
+  const ids = column.getLeafColumns().map((leaf) => leaf.id);
+  column.table.setColumnPinning((prev) => ({
+    start: prev.start.filter((id) => !ids.includes(id)),
+    end: [...ids, ...prev.end.filter((id) => !ids.includes(id))],
+  }));
+}
+
 export function getColumnPinningStyle<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
 ): React.CSSProperties {

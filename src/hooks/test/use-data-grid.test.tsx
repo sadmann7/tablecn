@@ -20,6 +20,7 @@ import {
   getFocusedCellPosition,
   getHasCustomCell,
   parseTsv,
+  pinColumn,
   stringifyUnknown,
 } from "@/lib/data-grid-utils";
 import {
@@ -6706,6 +6707,37 @@ describe("useDataGrid", () => {
       act(() => table.getColumn("score")?.move(-2));
       expect(table.atoms.columnOrder.get()).toEqual([]);
       expect(onColumnMove).not.toHaveBeenCalled();
+    });
+
+    it("pins a group in leaf order with one controlled update", () => {
+      const saved = { start: ["trick"], end: ["actions", "score"] };
+      const onColumnPinningChange = vi.fn();
+      const { result } = renderHook(() => {
+        const [columnPinning, setColumnPinning] = useState(saved);
+        return useDataGrid({
+          data: testData,
+          columns: [
+            { id: "details", columns: testColumns.slice(0, 2) },
+            { id: "score" },
+            { id: "actions" },
+          ],
+          state: { columnPinning },
+          onColumnPinningChange: (updater) => {
+            onColumnPinningChange(updater);
+            setColumnPinning(updater);
+          },
+        });
+      });
+      const { table } = result.current;
+      expect(table.state.columnPinning).toEqual(saved);
+      const group = table.getColumn("details");
+      if (!group) throw new Error("Missing group");
+      act(() => pinColumn(group, "end"));
+      expect(onColumnPinningChange).toHaveBeenCalledTimes(1);
+      expect(result.current.table.state.columnPinning).toEqual({
+        start: [],
+        end: ["name", "trick", "actions", "score"],
+      });
     });
 
     it.each(["start", "end"] as const)("reorders only the %s pins", (side) => {

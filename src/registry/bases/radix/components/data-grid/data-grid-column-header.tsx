@@ -23,6 +23,7 @@ import {
   getColumnVariantLabel,
   getIsEventOnScrollbar,
   getIsFileCellData,
+  pinColumn,
 } from "@/lib/data-grid-utils";
 import {
   DropdownMenu,
@@ -265,7 +266,9 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
                 <DropdownMenuItem
                   key={side}
                   className="[&_svg]:text-muted-foreground"
-                  onSelect={() => column.pin(isPinned ? false : position)}
+                  onSelect={() =>
+                    pinColumn(column, isPinned ? false : position)
+                  }
                 >
                   {isPinned ? (
                     <IconPlaceholder
