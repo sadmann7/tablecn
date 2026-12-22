@@ -30,14 +30,19 @@ for (const base of ["radix", "base", "ui-sdk"]) {
       .first();
     const menu = page.getByRole("menu");
 
-    for (const columnId of ["feedback", "name"]) {
+    for (const columnId of ["feedback", "name", "department"]) {
       const cell = page
         .locator(`[role=gridcell][data-column-id="${columnId}"]`)
         .nth(1);
       await cell.click();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("textbox")).toBeFocused();
-      await page.keyboard.type("Edited");
+      const isText = columnId !== "department";
+      if (isText) {
+        await expect(page.getByRole("textbox")).toBeFocused();
+        await page.keyboard.type("Edited");
+      } else {
+        await expect(page.getByRole("listbox")).toBeVisible();
+      }
       await grid.hover();
       await page.mouse.wheel(0, 900);
       await expect
@@ -58,7 +63,7 @@ for (const base of ["radix", "base", "ui-sdk"]) {
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
       await grid.evaluate((node) => node.scrollTo(0, 0));
-      await expect(cell).toContainText("Edited");
+      if (isText) await expect(cell).toContainText("Edited");
     }
   });
 }

@@ -735,6 +735,8 @@ export function MultiSelectCell<TData extends RowData>(
     setDraftValue: onSearchValueChange,
     clearDraft: clearSearch,
   } = useCellDraft({ key: cellKey, fallback: "" });
+  if (!isEditing && searchValue) clearSearch();
+
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const options =

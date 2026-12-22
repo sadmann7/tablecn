@@ -93,7 +93,6 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
     (event: React.PointerEvent<HTMLButtonElement>) => {
       wasOpenOnPressRef.current = isOpen;
       onPointerDown?.(event);
-      if (event.button === 0) commitEditing(table, event.currentTarget);
       if (event.defaultPrevented) return;
 
       if (getIsEventOnScrollbar(event)) {
@@ -126,6 +125,10 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
               getIsEventOnScrollbar(event)
             )
               return;
+            if (table.getEditingCell()) {
+              event.currentTarget.focus({ preventScroll: true });
+              table.stopEditing();
+            }
             const isPress = event.detail > 0;
             if (isPress) table.selectColumnCells(column.id);
 
@@ -176,16 +179,6 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
       )}
     </>
   );
-}
-
-function commitEditing<TData extends RowData>(
-  table: Table<DataGridFeatures, TData>,
-  node: Element,
-) {
-  if (!table.getEditingCell()) return;
-  const element = activeElement(ownerDocument(node));
-  if (element instanceof HTMLElement) element.blur();
-  table.stopEditing();
 }
 
 interface DataGridColumnMenuItemsProps<TData extends RowData, TValue> {
@@ -414,7 +407,11 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
         | React.TouchEvent<HTMLDivElement>,
     ) => {
       if (event.type === "mousedown") event.preventDefault();
-      commitEditing(table, event.currentTarget);
+      if (table.getEditingCell()) {
+        const element = activeElement(ownerDocument(event.currentTarget));
+        if (element instanceof HTMLElement) element.blur();
+        table.stopEditing();
+      }
       header.getResizeHandler()(event);
     },
     [header, table],
