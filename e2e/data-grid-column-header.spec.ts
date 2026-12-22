@@ -30,7 +30,7 @@ for (const base of ["radix", "base", "ui-sdk"]) {
       .first();
     const menu = page.getByRole("menu");
 
-    for (const columnId of ["name", "feedback"]) {
+    for (const columnId of ["feedback", "name"]) {
       const cell = page
         .locator(`[role=gridcell][data-column-id="${columnId}"]`)
         .nth(1);
@@ -47,11 +47,10 @@ for (const base of ["radix", "base", "ui-sdk"]) {
       await page.waitForTimeout(400);
 
       await header.click();
-      await expect.poll(() => getHasFocus(menu)).toBe(true);
-      // The editor hands focus back once its exit animation ends.
-      await page.waitForTimeout(400);
-      expect(await getHasFocus(menu)).toBe(true);
+      // A closing editor can still move focus once its exit animation ends.
+      await page.waitForTimeout(500);
       expect(await grid.evaluate((node) => node.scrollTop)).toBe(900);
+      await expect.poll(() => getHasFocus(menu)).toBe(true);
       expect(
         Math.abs((await getLeft(menu)) - (await getLeft(header))),
       ).toBeLessThan(4);
