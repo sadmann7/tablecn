@@ -106,7 +106,7 @@ interface ControlledQueryProps<
 
 type UseDataTableProps<
   TData extends RowData,
-  TConfig extends AnyDataTableConfig = AnyDataTableConfig,
+  TConfig extends AnyDataTableConfig = AnyDataTableConfig<TData>,
 > = DataTableBaseProps<TData> &
   (
     | LocalQueryProps
@@ -143,7 +143,7 @@ interface FiltersDraft {
 
 function useDataTable<
   TData extends RowData,
-  TConfig extends AnyDataTableConfig = AnyDataTableConfig,
+  TConfig extends AnyDataTableConfig = AnyDataTableConfig<TData>,
 >({
   queryState,
   mode,

@@ -108,7 +108,9 @@ export interface DataTableConfig<
   readonly [configKey]: DataTableConfigInternals;
 }
 
-export interface AnyDataTableConfig {
+export interface AnyDataTableConfig<
+  TData = never,
+> extends DataTableConfigRow<TData> {
   readonly id: string | undefined;
   parse(search: DataTableSearchInput): DataTableQuery;
   readonly [configKey]: DataTableConfigInternals;

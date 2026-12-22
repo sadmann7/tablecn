@@ -1,5 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createColumnHelper } from "@tanstack/react-table";
+import {
+  type ColumnDef,
+  createColumnHelper,
+  type RowData,
+} from "@tanstack/react-table";
 import * as React from "react";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
@@ -8,7 +12,9 @@ import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import { tasksTableConfig } from "@/app/lib/validations";
 import {
+  type AnyDataTableConfig,
   createDataTableConfig,
+  type DataTableQueryState,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
@@ -218,6 +224,24 @@ function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
   >().columns([]);
   // @ts-expect-error The config is for another row type.
   useDataTable({ queryState, columns: ownerColumns, data: ownerRows });
+
+  useAnyTable({ queryState, columns, data: rows });
+  // @ts-expect-error A wrapper's config must fit its rows too.
+  useAnyTable({ queryState, columns: ownerColumns, data: ownerRows });
+}
+
+interface AnyTableOptions<TData extends RowData> {
+  queryState: DataTableQueryState<AnyDataTableConfig<TData>>;
+  columns: ColumnDef<DataTableFeatures, TData>[];
+  data: TData[];
+}
+
+function useAnyTable<TData extends RowData>({
+  queryState,
+  columns,
+  data,
+}: AnyTableOptions<TData>) {
+  return useDataTable({ queryState, columns, data });
 }
 
 interface Order {
