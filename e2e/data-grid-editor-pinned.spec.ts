@@ -1,12 +1,16 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const LONG_TEXT_COLUMN = "feedback";
+const SELECT_COLUMN = "department";
 
 test.use({ viewport: { width: 900, height: 900 } });
 
 for (const base of ["radix", "base", "ui-sdk"]) {
   for (const dir of ["ltr", "rtl"]) {
     test.describe(`${base} ${dir}`, () => {
+      const startSide = dir === "rtl" ? "right" : "left";
+      const endSide = dir === "rtl" ? "left" : "right";
+
       test.beforeEach(async ({ page }) => {
         await page.goto(`/bases/${base}?view=grid&dir=${dir}`, {
           waitUntil: "networkidle",
@@ -72,6 +76,68 @@ for (const base of ["radix", "base", "ui-sdk"]) {
         const editorBox = await getBox(editor(page));
         expect(Math.abs(cellBox.y - editorBox.y)).toBeLessThan(2);
       });
+
+      for (const [pins, startPins, endPins] of [
+        ["start pins", ["name"], []],
+        ["end pins", [], ["name"]],
+        ["pins on both sides", ["age"], ["name"]],
+        ["a pinned cell", [LONG_TEXT_COLUMN], ["name"]],
+      ] as const) {
+        test(`the whole editor shows on a phone over ${pins}`, async ({
+          page,
+        }) => {
+          for (const id of startPins) await pin(page, id, startSide);
+          for (const id of endPins) await pin(page, id, endSide);
+          await cell(page, "age").click();
+          await page.setViewportSize({ width: 390, height: 844 });
+
+          for (const columnId of [LONG_TEXT_COLUMN, SELECT_COLUMN]) {
+            await focusColumn(page, columnId);
+            await page.keyboard.press("Enter");
+            await expect(editor(page)).toBeVisible();
+            await expect.poll(() => getHiddenWidth(page)).toBe(0);
+            await page.keyboard.press("Escape");
+            await expect(editor(page)).toHaveCount(0);
+          }
+        });
+      }
+
+      test("an editor over the pins stays on its cell when it grows after a scroll", async ({
+        page,
+      }) => {
+        await pin(page, "name", startSide);
+        await cell(page, "age").click();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await focusColumn(page, LONG_TEXT_COLUMN);
+        await page.keyboard.press("Enter");
+        await expect.poll(() => getHiddenWidth(page)).toBe(0);
+
+        const target = cell(page, LONG_TEXT_COLUMN);
+        const getOffset = async () =>
+          Math.round((await getBox(editor(page))).x - (await getBox(target)).x);
+        const offset = await getOffset();
+        const { height } = await getBox(editor(page));
+        await scrollBy(page, dir === "rtl" ? -120 : 120);
+        await editor(page)
+          .getByRole("textbox")
+          .evaluate((node: HTMLElement) => {
+            node.style.minHeight = `${node.offsetHeight + 60}px`;
+          });
+        await expect
+          .poll(async () => (await getBox(editor(page))).height)
+          .toBeGreaterThan(height);
+
+        expect(await getOffset()).toBe(offset);
+      });
+
+      test("an open editor stays in view when the grid narrows after a scroll", async ({
+        page,
+      }) => {
+        await openEditor(page, cell(page, LONG_TEXT_COLUMN));
+        await scrollBy(page, dir === "rtl" ? -400 : 400);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(() => getHiddenWidth(page)).toBe(0);
+      });
     });
   }
 }
@@ -84,6 +150,45 @@ function cell(page: Page, columnId: string, rowIndex = 2) {
 
 function editor(page: Page) {
   return page.locator("[data-grid-cell-editor]");
+}
+
+async function pin(page: Page, columnId: string, side: "left" | "right") {
+  await page
+    .locator(`[role=columnheader][data-column-id="${columnId}"] button`)
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: `Pin to ${side}` }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+async function focusColumn(page: Page, columnId: string) {
+  const target = cell(page, columnId);
+  await page.keyboard.press("Home");
+  for (let step = 0; step < 15; step++) {
+    if ((await target.count()) && (await getIsFocused(target))) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+}
+
+function getIsFocused(target: Locator) {
+  return target.evaluate((node) => node === document.activeElement);
+}
+
+function getHiddenWidth(page: Page) {
+  return editor(page).evaluate((node) => {
+    const grid = document.querySelector('[role="grid"]');
+    if (!grid) throw new Error("Missing grid");
+    const gridBox = grid.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    let hidden = 0;
+    for (let x = box.left + 2; x < box.right - 1; x += 4) {
+      const hit = document.elementFromPoint(x, box.top + box.height / 2);
+      const isInGrid = x > gridBox.left && x < gridBox.right;
+      if (!isInGrid || !hit || !node.contains(hit)) hidden += 4;
+    }
+    return hidden;
+  });
 }
 
 async function openEditor(page: Page, target: Locator) {

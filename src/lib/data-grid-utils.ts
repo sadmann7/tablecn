@@ -1737,14 +1737,29 @@ export function isSameCellEditorPlacement(
   );
 }
 
+interface CellEditorOrigin {
+  scrollLeft: number;
+  gridWidth: number;
+}
+
+export function getCellEditorOrigin(
+  grid: HTMLElement | null,
+  previous: CellEditorOrigin | undefined,
+) {
+  if (!grid || previous?.gridWidth === grid.clientWidth) return previous;
+  return { scrollLeft: grid.scrollLeft, gridWidth: grid.clientWidth };
+}
+
 export function getCellEditorPlacement({
   anchor,
   editor,
   overlap,
+  origin,
 }: {
   anchor: HTMLElement;
   editor: HTMLElement;
   overlap: boolean;
+  origin?: CellEditorOrigin;
 }): CellEditorPlacement {
   const grid = anchor.closest<HTMLElement>('[role="grid"]');
   if (!grid) return DEFAULT_CELL_EDITOR_PLACEMENT;
@@ -1782,14 +1797,20 @@ export function getCellEditorPlacement({
       ? "bottom"
       : "top";
 
-  const overflow = isRtl
-    ? left - (cell.right - editor.offsetWidth)
-    : cell.left + editor.offsetWidth - right;
-  const room = Math.min(
-    isRtl ? right - cell.right : cell.left - left,
-    editor.offsetWidth - cell.width,
-  );
-  const shift = clamp(overflow, 0, Math.max(room, 0));
+  const scrolledBy =
+    isBehindPinned ||
+    origin === undefined ||
+    anchor.dataset.pinned !== undefined
+      ? 0
+      : grid.scrollLeft - origin.scrollLeft;
+  const cellInset = isRtl
+    ? right - cell.right - scrolledBy
+    : cell.left - left + scrolledBy;
+  const maxInset = Math.max(right - left - editor.offsetWidth, 0);
+  let shift = cellInset - clamp(cellInset, 0, maxInset);
+  if (isBehindPinned) {
+    shift = clamp(shift, 0, Math.max(editor.offsetWidth - cell.width, 0));
+  }
 
   return {
     side,
