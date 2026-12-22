@@ -19,6 +19,7 @@ import {
   type DragStartEvent,
   type DropAnimation,
   KeyboardSensor,
+  type KeyboardSensorOptions,
   MouseSensor,
   type Over,
   type ScreenReaderInstructions,
@@ -150,9 +151,7 @@ function Sortable<T>(props: SortableProps<T>) {
     useSensor(TouchSensor, {
       activationConstraint: { delay: 250, tolerance: 5 },
     }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
+    useSensor(KeyboardSensor, keyboardSensorOptions),
   );
   const config = React.useMemo(
     () => orientationConfig[orientation],
@@ -570,13 +569,20 @@ const dropAnimation: DropAnimation = {
   }),
 };
 
-// The drop runs as a script animation, which CSS media queries can't turn off.
+// CSS media queries can't turn off motion that starts from a script.
 function getPrefersReducedMotion() {
   return (
     typeof matchMedia === "function" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
+
+const keyboardSensorOptions: KeyboardSensorOptions = {
+  coordinateGetter: sortableKeyboardCoordinates,
+  get scrollBehavior() {
+    return getPrefersReducedMotion() ? "auto" : "smooth";
+  },
+};
 
 interface SortableOverlayProps extends Omit<
   React.ComponentProps<typeof DragOverlay>,

@@ -184,7 +184,8 @@
     @apply font-heading;
   }
 
-  /* Near-zero durations still fire the end events that popups wait for before they unmount. */
+  /* Popups wait for an animation's end event before they unmount, so animations stay near zero.
+     Transitions are zero, or every element would report its old size for a frame. */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -193,7 +194,7 @@
       animation-duration: 0.01ms !important;
       animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
       transition-delay: 0s !important;
       scroll-behavior: auto !important;
     }

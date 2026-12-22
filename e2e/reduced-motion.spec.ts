@@ -65,6 +65,66 @@ for (const base of ["radix", "base", "ui-sdk"]) {
   }
 }
 
+for (const base of ["radix", "base", "ui-sdk"]) {
+  test(`the ${base} grid scrolls to a new row with reduced motion on`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/bases/${base}?view=grid`, { waitUntil: "networkidle" });
+    const grid = page.getByRole("grid");
+    await grid.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await page.waitForTimeout(300);
+    const rowCount = Number(await grid.getAttribute("aria-rowcount"));
+    await page.getByText("Add row", { exact: true }).click();
+    await expect(grid).toHaveAttribute("aria-rowcount", String(rowCount + 1));
+    await page.waitForTimeout(500);
+    const remaining = await grid.evaluate(
+      (element) =>
+        element.scrollHeight - element.clientHeight - element.scrollTop,
+    );
+    expect(remaining).toBeLessThanOrEqual(1);
+  });
+
+  test(`a long ${base} sort list scrolls at once with reduced motion on`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      window.motions = [];
+      for (const name of ["scrollTo", "scrollBy"] as const) {
+        const scroll = Element.prototype[name];
+        Element.prototype[name] = function (...args: unknown[]) {
+          const [options] = args as [ScrollToOptions];
+          window.motions.push(String(options?.behavior));
+          return Reflect.apply(scroll, this, args);
+        };
+      }
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/bases/${base}?view=grid`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^Sort/ }).click();
+    const add = page.getByRole("button", { name: "Add sort" });
+    const handles = page.getByRole("button", { name: /^Reorder .* sort$/ });
+    for (let count = 1; count <= 9; count++) {
+      await add.click();
+      await expect(handles).toHaveCount(count);
+    }
+    await handles.first().focus();
+    await page.evaluate(() => {
+      window.motions = [];
+    });
+    await page.keyboard.press("Space");
+    for (let step = 0; step < 8; step++) {
+      await page.waitForTimeout(150);
+      await page.keyboard.press("ArrowDown");
+    }
+    await page.keyboard.press("Space");
+    const behaviors = await getMotions(page);
+    expect(behaviors).toContain("auto");
+    expect(behaviors).not.toContain("smooth");
+  });
+}
+
 test("prices don't flash with reduced motion on", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await recordMotions(page);

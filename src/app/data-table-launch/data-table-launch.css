@@ -320,12 +320,12 @@ html[data-launch-camera]
   .launch-key,
   .launch-keystroke,
   .launch-glow,
-  .launch-sheen,
   .launch-scene-exit,
   .launch-scene-exit .launch-intro {
     animation: none;
   }
 
+  .launch-sheen,
   .launch-scene-exit {
     display: none;
   }
