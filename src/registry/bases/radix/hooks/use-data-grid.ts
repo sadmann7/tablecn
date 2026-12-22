@@ -1726,13 +1726,14 @@ function useDataGrid<TData extends RowData>({
   }, [getFocusedCell, focusCellElement]);
 
   React.useEffect(() => {
-    let prevFocusKey: string | null = null;
-    let prevEdgeKey: string | null = null;
-    const initialFocusedCell = getFocusedCellPosition(
-      table.atoms.cellSelection.get(),
-    );
-    let reportedFocusKey = initialFocusedCell
+    const initialRanges = table.atoms.cellSelection.get();
+    const initialFocusedCell = getFocusedCellPosition(initialRanges);
+    const initialEdgeCell = getSelectionEdgePosition(initialRanges);
+    let prevFocusKey = initialFocusedCell
       ? getCellKey(initialFocusedCell.rowId, initialFocusedCell.columnId)
+      : null;
+    let prevEdgeKey = initialEdgeCell
+      ? getCellKey(initialEdgeCell.rowId, initialEdgeCell.columnId)
       : null;
     lastFocusedCellRef.current =
       initialFocusedCell ?? lastFocusedCellRef.current;
@@ -1753,10 +1754,7 @@ function useDataGrid<TData extends RowData>({
       prevFocusKey = focusKey;
       prevEdgeKey = edgeKey;
 
-      if (focusKey !== reportedFocusKey) {
-        reportedFocusKey = focusKey;
-        onFocusedCellChangeRef.current?.(focusedCell);
-      }
+      if (isFocusChanged) onFocusedCellChangeRef.current?.(focusedCell);
 
       if (ranges === resetRangesRef.current) return;
 

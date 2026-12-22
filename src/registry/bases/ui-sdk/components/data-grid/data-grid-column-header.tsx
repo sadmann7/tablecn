@@ -93,6 +93,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const onTriggerPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
       onPointerDown?.(event);
+      if (event.button === 0) commitEditing(table, event.currentTarget);
       if (event.defaultPrevented) return;
 
       if (getIsEventOnScrollbar(event)) return;
@@ -184,6 +185,16 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
       )}
     </>
   );
+}
+
+function commitEditing<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  node: Element,
+) {
+  if (!table.getEditingCell()) return;
+  const element = activeElement(ownerDocument(node));
+  if (element instanceof HTMLElement) element.blur();
+  table.stopEditing();
 }
 
 interface DataGridColumnMenuItemsProps<TData extends RowData, TValue> {
@@ -414,11 +425,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
         | React.TouchEvent<HTMLDivElement>,
     ) => {
       if (event.type === "mousedown") event.preventDefault();
-      if (table.getEditingCell()) {
-        const element = activeElement(ownerDocument(event.currentTarget));
-        if (element instanceof HTMLElement) element.blur();
-        table.stopEditing();
-      }
+      commitEditing(table, event.currentTarget);
       header.getResizeHandler()(event);
     },
     [header, table],

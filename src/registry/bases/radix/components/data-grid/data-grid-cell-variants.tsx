@@ -1995,12 +1995,9 @@ function useCellEditorDismiss(
     (event: Event) => {
       event.preventDefault();
       const container = containerRef.current;
-      if (
-        !contains(
-          container?.closest('[role="grid"]'),
-          activeElement(ownerDocument(container)),
-        )
-      ) {
+      const doc = ownerDocument(container);
+      const element = activeElement(doc);
+      if (!element || element === doc.body) {
         container?.focus({ preventScroll: true });
       }
     },
