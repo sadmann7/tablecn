@@ -141,7 +141,7 @@
     "ui/skeleton.tsx": "identical",
     "ui/slider.tsx": "8c741cdf4712",
     "ui/sonner.tsx": "radix-only",
-    "ui/sortable.tsx": "fad51b716d54",
+    "ui/sortable.tsx": "b8a8408b75c5",
     "ui/switch.tsx": "d86c8b04f813",
     "ui/table.tsx": "10170eaaaa4b",
     "ui/textarea.tsx": "a379a9df1796",
