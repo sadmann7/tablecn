@@ -79,6 +79,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   resizingColumnId: string | false;
 }) {
   const [isOpen, setIsOpen] = React.useState(false);
+  const wasOpenOnPressRef = React.useRef(false);
   const column = header.column;
   const isAnyColumnResizing = resizingColumnId !== false;
   const label = getColumnLabel(column);
@@ -90,6 +91,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
 
   const onTriggerPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
+      wasOpenOnPressRef.current = isOpen;
       onPointerDown?.(event);
       if (event.defaultPrevented) return;
 
@@ -100,7 +102,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
 
       if (event.button === 0 && !canDrag) table.selectColumnCells(column.id);
     },
-    [table, column.id, onPointerDown, canDrag],
+    [table, column.id, onPointerDown, canDrag, isOpen],
   );
 
   return (
@@ -123,8 +125,12 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
               getIsEventOnScrollbar(event)
             )
               return;
-            if (event.detail > 0) table.selectColumnCells(column.id);
-            setIsOpen((open) => !open);
+            const isPress = event.detail > 0;
+            if (isPress) table.selectColumnCells(column.id);
+
+            const shouldClose = isPress ? wasOpenOnPressRef.current : isOpen;
+            setIsOpen(!shouldClose);
+            if (shouldClose) event.currentTarget.focus({ preventScroll: true });
           }}
           onPointerDown={onTriggerPointerDown}
           {...props}
