@@ -903,6 +903,67 @@ describe.each(bases)(
       expect(app.getTable().state.globalFilter).toBe("");
     });
 
+    it("follows an outside change while the promise for an undone change is open", () => {
+      const app = renderAnswering(hooks);
+
+      act(() => {
+        app.getTable().nextPage();
+        app.getTable().previousPage();
+      });
+      act(() => app.setQuery({ ...config.defaultQuery, page: 5 }));
+
+      expect(app.getPage()).toBe(5);
+      expect(app.getTable().options.status).toBe("idle");
+    });
+
+    it("settles a change made while the answer to an earlier one renders", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().setSorting([{ id: "title", desc: true }]));
+      act(() => app.getTable().setGlobalFilter("a"));
+      await act(async () => {
+        app.answers[0]?.resolve();
+        await app.answers[0]?.promise;
+        await Promise.resolve();
+        app.getTable().setGlobalFilter("");
+      });
+
+      expect(app.getTable().state.sorting).toEqual([]);
+      expect(app.getTable().options.status).toBe("idle");
+    });
+
+    it("keeps a change the handler makes to the table while saving", () => {
+      const ref: {
+        table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+        query?: Query;
+      } = {};
+
+      function Harness() {
+        const [query, setQuery] = React.useState<Query>(config.defaultQuery);
+        ref.query = query;
+        ref.table = hooks.useDataTable({
+          config,
+          query,
+          onQueryChange: (next) => {
+            setQuery(next);
+            if (next.page === 1) ref.table?.setPageIndex(4);
+          },
+          columns,
+          data: tasks.slice(0, 2),
+          rowCount: 20,
+        }).table;
+        return null;
+      }
+
+      render(<Harness />);
+      act(() => ref.table?.setSorting([{ id: "title", desc: true }]));
+
+      expect(ref.query).toMatchObject({
+        page: 5,
+        sorting: [{ id: "title", desc: true }],
+      });
+    });
+
     it("keeps text typed just before the app answers a page change", async () => {
       const app = renderAnswering(hooks);
 
@@ -1268,6 +1329,7 @@ function renderAnswering(
   return {
     queries,
     shownPages,
+    answers,
     unmount,
     getTable,
     getPage: () => getTable().state.pagination.pageIndex + 1,

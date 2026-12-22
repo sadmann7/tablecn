@@ -189,13 +189,17 @@ const { table } = useDataTable({
 Return a promise from \`onQueryChange\` when the app may answer with another query, such as page 3 for a click to page 4. The table shows the change as refreshing until the promise settles, then follows \`query\`:
 
 \`\`\`tsx
-onQueryChange: async (next) => {
-  setQuery(await saveQuery(next));
-},
+const requestRef = React.useRef(0);
+
+async function onQueryChange(next) {
+  const request = ++requestRef.current;
+  const answer = await saveQuery(next);
+  if (request === requestRef.current) setQuery(answer);
+}
 \`\`\`
 
 - Settle it once \`query\` holds the final answer. TanStack Router's \`navigate\` already returns such a promise. \`useDataTableUrlState\` returns one too.
-- Only the promise for the newest change counts, so older ones can settle in any order.
+- Only the promise for the newest change counts, so older ones can settle in any order. Ignore their answers too, as above, or a slow one replaces a newer \`query\`.
 - A rejection also puts the table back on \`query\`. The table doesn't catch the error, so handle it in \`onQueryChange\`.
 - The table stays on the change while a promise is open, unless \`query\` reaches that change first. A promise that never settles is replaced by the user's next change.
 

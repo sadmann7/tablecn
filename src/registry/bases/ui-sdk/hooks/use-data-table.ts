@@ -95,8 +95,8 @@ interface LocalQueryProps {
 interface ControlledQueryProps<TConfig extends AnyDataTableConfig> {
   config: TConfig;
   query: InferDataTableQuery<TConfig>;
-  /** Saves the query. A returned promise settles once `query` holds the app's final answer. */
-  onQueryChange(query: InferDataTableQuery<TConfig>): void | Promise<unknown>;
+  /** Saves the query. It may return a promise that settles once `query` holds the app's final answer. */
+  onQueryChange(query: InferDataTableQuery<TConfig>): unknown;
   enableGlobalFilter?: never;
   pageSizeOptions?: never;
   initialState?: Omit<InitialTableState, QueryStateKey>;
@@ -218,9 +218,31 @@ function useDataTable<
 
   const latestPendingRef = React.useRef<PendingQuery | null>(null);
   const latestFiltersRef = React.useRef<ColumnFiltersState | null>(null);
-  const syncRef = React.useRef({ onQueryChange, activePending });
+
+  function sendPending(pending: PendingQuery) {
+    const sentPending = getSentPending(pending);
+    latestPendingRef.current = sentPending;
+    setPending(sentPending);
+
+    const answer = onQueryChange?.(
+      sentPending.query as InferDataTableQuery<TConfig>,
+    );
+    if (!(answer instanceof Promise)) return;
+    // The table handles a rejection below, so this reports one the app missed.
+    void answer.then();
+
+    const awaitingPending = { ...sentPending, answer };
+    if (latestPendingRef.current === sentPending) {
+      latestPendingRef.current = awaitingPending;
+    }
+    setPending((current) =>
+      current === sentPending ? awaitingPending : current,
+    );
+  }
+
+  const syncRef = React.useRef({ sendPending, activePending });
   React.useLayoutEffect(() => {
-    syncRef.current = { onQueryChange, activePending };
+    syncRef.current = { sendPending, activePending };
     latestPendingRef.current = null;
     latestFiltersRef.current = null;
   });
@@ -228,13 +250,32 @@ function useDataTable<
   React.useEffect(() => {
     if (!typingQuery) return;
     const timer = setTimeout(() => {
-      const { onQueryChange, activePending } = syncRef.current;
+      const { sendPending, activePending } = syncRef.current;
       if (latestPendingRef.current) return;
       if (activePending?.query !== typingQuery) return;
-      sendPending(activePending, onQueryChange, setPending);
+      sendPending(activePending);
     }, TYPING_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [typingQuery]);
+
+  React.useEffect(() => {
+    if (!activePending?.answer) return;
+    let isCurrent = true;
+    function onSettled() {
+      if (!isCurrent) return;
+      React.startTransition(() => {
+        setPending((current) =>
+          current && current === activePending
+            ? getSettledPending(current)
+            : current,
+        );
+      });
+    }
+    activePending.answer.then(onSettled, onSettled);
+    return () => {
+      isCurrent = false;
+    };
+  }, [activePending]);
 
   React.useEffect(() => {
     if (!settlingPending || isFetching) return;
@@ -293,11 +334,7 @@ function useDataTable<
       answer: previous?.answer ?? null,
     };
     if (isReorder || (!isAtTarget && !isTyped)) {
-      latestPendingRef.current = sendPending(
-        nextPending,
-        onQueryChange,
-        setPending,
-      );
+      sendPending(nextPending);
     } else {
       latestPendingRef.current = nextPending;
       setPending(nextPending);
@@ -482,29 +519,13 @@ function getTargetKey(pending: PendingQuery | null, queryKey: string) {
   return pending?.sentKeys.at(-1) ?? queryKey;
 }
 
-function sendPending(
-  pending: PendingQuery,
-  onQueryChange: ((query: never) => void | Promise<unknown>) | undefined,
-  setPending: React.Dispatch<React.SetStateAction<PendingQuery | null>>,
-) {
-  const answer = onQueryChange?.(pending.query as never) || null;
-  const sentPending: PendingQuery = {
+function getSentPending(pending: PendingQuery): PendingQuery {
+  return {
     ...pending,
     sentKeys: [...pending.sentKeys, pending.key],
     isSent: true,
-    answer,
+    answer: null,
   };
-  setPending(sentPending);
-
-  // A rejection stays unhandled here, so an error the app missed is reported.
-  void answer?.finally(() => {
-    React.startTransition(() => {
-      setPending((current) =>
-        current?.answer === answer ? getSettledPending(current) : current,
-      );
-    });
-  });
-  return sentPending;
 }
 
 function getSettledPending(pending: PendingQuery): PendingQuery | null {
@@ -524,7 +545,8 @@ function getCommittedPending(
 ): PendingQuery | null {
   if (pending.baseKey === null) return { ...pending, baseKey: queryKey };
   const index = pending.sentKeys.indexOf(queryKey);
-  if (index === -1 && !pending.answer) return null;
+  const isAtBase = pending.isSent && pending.key === pending.baseKey;
+  if (index === -1 && (!pending.answer || isAtBase)) return null;
   const sentKeys = pending.sentKeys.slice(index + 1);
   if (sentKeys.length === 0 && pending.isSent) return null;
   return {
