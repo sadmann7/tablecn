@@ -9,6 +9,7 @@ import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import {
   DEFAULT_PAGE_SIZE_OPTIONS,
+  focusDataTableFrame,
   getVisibleSelectedRows,
 } from "@/lib/data-table-utils";
 import { Button } from "@/registry/bases/aria/ui/button";
@@ -97,6 +98,13 @@ function DataTablePaginationContent<TData extends RowData>({
   const canLastPage = canNextPage && knownPageCount >= 0;
   const dir = useDirection();
 
+  const pagerRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (pagerRef.current?.querySelector(":focus:disabled")) {
+      focusDataTableFrame(table);
+    }
+  });
+
   const hiddenSelectedRowCount = selectedRowCount - visibleSelectedRowCount;
   const selectionStatus = `${selectedRowCount.toLocaleString()} ${
     selectedRowCount === 1 ? "row" : "rows"
@@ -157,7 +165,7 @@ function DataTablePaginationContent<TData extends RowData>({
           Page {pageIndex + 1}
           {knownPageCount >= 0 ? ` of ${pageCount}` : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div ref={pagerRef} className="flex items-center gap-2">
           <Button
             aria-label="Go to first page"
             variant="outline"

@@ -659,5 +659,5 @@ export function setDataTableFrame(table: object, frame: HTMLElement | null) {
 }
 
 export function focusDataTableFrame(table: object) {
-  dataTableFrames.get(table)?.focus();
+  dataTableFrames.get(table)?.focus({ preventScroll: true });
 }

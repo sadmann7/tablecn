@@ -12,6 +12,7 @@ import {
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
 import {
+  type DataTableCodec,
   getColumnFilters,
   sortColumnFiltersByIds,
 } from "@/lib/data-table-parsers";
@@ -38,7 +39,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
 ): DataTableUrlState<InferDataTableQuery<TConfig>> {
   const rules = getDataTableConfigInternals(config);
   const parsers = React.useMemo(() => createUrlParsers(rules), [rules]);
-  const { urlKeys, filterCodecs, enableGlobalFilter } = rules;
+  const { urlKeys, stateCodecs, filterCodecs, enableGlobalFilter } = rules;
   const [isPending, startTransition] = React.useTransition();
   const [values, setValues] = useQueryStates(parsers, {
     history,
@@ -87,8 +88,22 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
     [values, filters, enableGlobalFilter],
   ) as InferDataTableQuery<TConfig>;
 
+  const latestQueryRef = React.useRef(query);
+  React.useLayoutEffect(() => {
+    latestQueryRef.current = query;
+  });
+
   const onQueryChange = React.useCallback(
     (next: InferDataTableQuery<TConfig>) => {
+      const latest = latestQueryRef.current;
+      latestQueryRef.current = next;
+      function getChanged<TValue>(
+        codec: DataTableCodec<TValue>,
+        value: TValue,
+        latestValue: TValue,
+      ) {
+        return codec.eq(value, latestValue) ? undefined : value;
+      }
       const filterParams: Record<string, ColumnFilterItem[] | null> = {};
       for (const filter of next.filters) {
         filterParams[filter.id] = [...(filterParams[filter.id] ?? []), filter];
@@ -97,13 +112,23 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
       return setValues({
         ...filterParams,
         page: next.page,
-        perPage: next.perPage,
-        sort: next.sorting,
-        joinOperator: next.joinOperator,
-        search: enableGlobalFilter ? next.globalFilter : undefined,
+        perPage: getChanged(stateCodecs.perPage, next.perPage, latest.perPage),
+        sort: getChanged(stateCodecs.sort, next.sorting, latest.sorting),
+        joinOperator: getChanged(
+          stateCodecs.joinOperator,
+          next.joinOperator,
+          latest.joinOperator,
+        ),
+        search: enableGlobalFilter
+          ? getChanged(
+              stateCodecs.search,
+              next.globalFilter,
+              latest.globalFilter,
+            )
+          : undefined,
       });
     },
-    [filterCodecs, enableGlobalFilter, setValues],
+    [filterCodecs, stateCodecs, enableGlobalFilter, setValues],
   );
 
   return { query, onQueryChange, isPending: !shallow && isPending };

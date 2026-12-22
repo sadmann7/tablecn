@@ -122,6 +122,7 @@ interface PendingQuery {
   query: DataTableQuery;
   key: string;
   baseKey: string | null;
+  sentQuery: DataTableQuery;
   sentKeys: string[];
   isSent: boolean;
   isAnswered: boolean;
@@ -193,8 +194,8 @@ function useDataTable<
 
   const queryKey = queryProp ? getQueryKey(queryProp) : "";
   const [pending, setPending] = React.useState<PendingQuery | null>(null);
-  if (pending && pending.baseKey !== queryKey) {
-    setPending(getCommittedPending(pending, queryKey));
+  if (pending && queryProp && pending.baseKey !== queryKey) {
+    setPending(getCommittedPending(pending, queryProp, queryKey));
   }
   const activePending = pending?.baseKey === queryKey ? pending : null;
   const pendingQuery =
@@ -328,6 +329,7 @@ function useDataTable<
       query: next,
       key: nextKey,
       baseKey: queryKey,
+      sentQuery: previous?.sentQuery ?? current,
       sentKeys: previous?.sentKeys ?? [],
       isSent: isAtTarget,
       isAnswered: previous?.isAnswered ?? false,
@@ -427,7 +429,6 @@ function useDataTable<
       onColumnFiltersChange,
       onJoinOperatorChange,
       onGlobalFilterChange,
-      autoResetPageIndex: false,
     };
   }
 
@@ -445,15 +446,10 @@ function useDataTable<
       onRetry,
       ...(rules && query ? getControlledOptions(query, rules) : undefined),
       pageCount: isManual
-        ? getUnknownTotalPageCount(
-            data?.length ?? 0,
-            rowCount,
-            page,
-            perPage,
-            status,
-          )
+        ? getServerPageCount(data?.length ?? 0, rowCount, page, perPage, status)
         : undefined,
       rowCount: isManual ? rowCount : undefined,
+      autoResetPageIndex: false,
       manualPagination: isManual,
       manualSorting: isManual,
       manualFiltering: isManual,
@@ -481,14 +477,14 @@ function getDataTableStatus({
   return "idle";
 }
 
-function getUnknownTotalPageCount(
+function getServerPageCount(
   rowsOnPage: number,
   rowCount: number | undefined,
   page: number,
   perPage: number,
   status: DataTableStatus,
 ) {
-  if (rowCount !== undefined) return undefined;
+  if (rowCount !== undefined) return Math.ceil(rowCount / perPage);
   return status === "idle" && rowsOnPage < perPage ? page : -1;
 }
 
@@ -522,6 +518,7 @@ function getTargetKey(pending: PendingQuery | null, queryKey: string) {
 function getSentPending(pending: PendingQuery): PendingQuery {
   return {
     ...pending,
+    sentQuery: pending.query,
     sentKeys: [...pending.sentKeys, pending.key],
     isSent: true,
     answer: null,
@@ -530,21 +527,19 @@ function getSentPending(pending: PendingQuery): PendingQuery {
 
 function getSettledPending(pending: PendingQuery): PendingQuery | null {
   if (pending.isSent) return null;
-  return {
-    ...pending,
-    baseKey: null,
-    sentKeys: [],
-    isAnswered: false,
-    answer: null,
-  };
+  return { ...pending, baseKey: null };
 }
 
 function getCommittedPending(
   pending: PendingQuery,
+  query: DataTableQuery,
   queryKey: string,
 ): PendingQuery | null {
-  if (pending.baseKey === null) return { ...pending, baseKey: queryKey };
   const index = pending.sentKeys.indexOf(queryKey);
+  const isOutsideChange = index === -1 && !!pending.answer && !pending.isSent;
+  if (pending.baseKey === null || isOutsideChange) {
+    return getRebasedPending(pending, query, queryKey);
+  }
   const isAtBase = pending.isSent && pending.key === pending.baseKey;
   if (index === -1 && (!pending.answer || isAtBase)) return null;
   const sentKeys = pending.sentKeys.slice(index + 1);
@@ -555,6 +550,49 @@ function getCommittedPending(
     sentKeys,
     isAnswered: sentKeys.length > 0,
   };
+}
+
+function getRebasedPending(
+  pending: PendingQuery,
+  query: DataTableQuery,
+  queryKey: string,
+): PendingQuery | null {
+  const { sentQuery, query: typedQuery } = pending;
+  const next = mergeQuery(query, {
+    filters: getRebasedFilters(sentQuery.filters, typedQuery.filters, query),
+    globalFilter:
+      typedQuery.globalFilter === sentQuery.globalFilter
+        ? query.globalFilter
+        : typedQuery.globalFilter,
+    ...(typedQuery.page !== sentQuery.page && { page: typedQuery.page }),
+  });
+  const key = getQueryKey(next);
+  if (key === queryKey) return null;
+  return {
+    query: next,
+    key,
+    baseKey: queryKey,
+    sentQuery: query,
+    sentKeys: [],
+    isSent: false,
+    isAnswered: false,
+    answer: null,
+  };
+}
+
+function getRebasedFilters(
+  sentFilters: ColumnFilterItem[],
+  typedFilters: ColumnFilterItem[],
+  { filters }: DataTableQuery,
+) {
+  if (getColumnFiltersKey(sentFilters) === getColumnFiltersKey(filters)) {
+    return typedFilters;
+  }
+  const typedIds = new Set(getChangedFilterIds(sentFilters, typedFilters));
+  return [
+    ...filters.filter((filter) => !typedIds.has(filter.id)),
+    ...typedFilters.filter((filter) => typedIds.has(filter.id)),
+  ];
 }
 
 function getChangedFilterIds(

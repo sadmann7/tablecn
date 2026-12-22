@@ -14,16 +14,19 @@ import {
 import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
 import { DataTableToolbar as AriaDataTableToolbar } from "@/registry/bases/aria/components/data-table/data-table-toolbar";
 import * as ariaHooks from "@/registry/bases/aria/hooks/use-data-table";
+import * as ariaUrlHooks from "@/registry/bases/aria/hooks/use-data-table-url-state";
 import { DataTable as BaseDataTable } from "@/registry/bases/base/components/data-table/data-table";
 import { DataTableToolbar as BaseDataTableToolbar } from "@/registry/bases/base/components/data-table/data-table-toolbar";
 import * as baseHooks from "@/registry/bases/base/hooks/use-data-table";
+import * as baseUrlHooks from "@/registry/bases/base/hooks/use-data-table-url-state";
 import { DataTable as RadixDataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { DataTableToolbar as RadixDataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import * as radixHooks from "@/registry/bases/radix/hooks/use-data-table";
-import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+import * as radixUrlHooks from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import * as uiSdkHooks from "@/registry/bases/ui-sdk/hooks/use-data-table";
+import * as uiSdkUrlHooks from "@/registry/bases/ui-sdk/hooks/use-data-table-url-state";
 
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
@@ -50,6 +53,7 @@ const bases = [
     DataTable: RadixDataTable,
     DataTableToolbar: RadixDataTableToolbar,
     hooks: radixHooks,
+    urlHooks: radixUrlHooks,
     tableRole: "table",
   },
   {
@@ -57,6 +61,7 @@ const bases = [
     DataTable: BaseDataTable,
     DataTableToolbar: BaseDataTableToolbar,
     hooks: baseHooks,
+    urlHooks: baseUrlHooks,
     tableRole: "table",
   },
   {
@@ -64,6 +69,7 @@ const bases = [
     DataTable: UiSdkDataTable,
     DataTableToolbar: UiSdkDataTableToolbar,
     hooks: uiSdkHooks,
+    urlHooks: uiSdkUrlHooks,
     tableRole: "table",
   },
   {
@@ -71,6 +77,7 @@ const bases = [
     DataTable: AriaDataTable,
     DataTableToolbar: AriaDataTableToolbar,
     hooks: ariaHooks,
+    urlHooks: ariaUrlHooks,
     tableRole: "grid",
   },
 ] as const;
@@ -232,6 +239,19 @@ describe.each(bases)("useDataTable async states ($name)", (ui) => {
     expect(document.activeElement?.contains(getTable(ui))).toBe(true);
   });
 
+  it("moves focus to the table frame when a failed page change disables Next", () => {
+    const rows = tasks.slice(0, 2);
+    const { rerender } = renderAsync(ui, { data: rows, rowCount: 6 });
+    getPagerButton("Go to next page").focus();
+
+    rerender({ data: undefined, error: new Error("Server is down.") });
+
+    expect(getIsDisabled(getPagerButton("Go to next page"))).toBe(true);
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-slot="data-table-frame"]'),
+    );
+  });
+
   it.each([
     ["inside", true],
     ["outside", false],
@@ -325,6 +345,54 @@ describe.each(bases)(
   },
 );
 
+describe.each(bases)("useDataTable without a config ($name)", ({ hooks }) => {
+  it("stays on the page when a row is edited or deleted", async () => {
+    const app = renderLocal(hooks);
+    act(() => app.getTable().setPageIndex(1));
+
+    app.setData(tasks.map((task) => ({ ...task, title: `${task.title}!` })));
+    await flushMicrotasks();
+    expect(app.getTable().state.pagination.pageIndex).toBe(1);
+
+    app.setData(tasks.slice(1));
+    await flushMicrotasks();
+    expect(app.getTable().state.pagination.pageIndex).toBe(1);
+  });
+
+  it("keeps the next page when the app rebuilds the rows on every render", async () => {
+    const app = renderLocal(hooks, { isRebuilt: true });
+
+    act(() => app.getTable().nextPage());
+    await flushMicrotasks();
+
+    expect(app.getTable().state.pagination.pageIndex).toBe(1);
+  });
+
+  it("goes back to page 1 when sorting or filters change the rows", async () => {
+    const app = renderLocal(hooks);
+    const changes = [
+      () => app.getTable().setSorting([{ id: "title", desc: true }]),
+      () => app.getTable().setColumnFilters([{ id: "title", value: "Task" }]),
+      () => app.getTable().setGlobalFilter("Task"),
+      () => app.getTable().setJoinOperator("or"),
+    ];
+
+    for (const change of changes) {
+      act(() => app.getTable().setPageIndex(1));
+      act(change);
+      await flushMicrotasks();
+      expect(app.getTable().state.pagination.pageIndex).toBe(0);
+    }
+  });
+
+  it("keeps the first page an app starts on", async () => {
+    const app = renderLocal(hooks, { pageIndex: 2 });
+    await flushMicrotasks();
+
+    expect(app.getTable().state.pagination.pageIndex).toBe(2);
+  });
+});
+
 describe("useDataTable with a controlled query", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -355,7 +423,8 @@ describe("useDataTable with a controlled query", () => {
     } = {};
 
     function Harness() {
-      const { query, onQueryChange } = useDataTableUrlState(config);
+      const { query, onQueryChange } =
+        radixUrlHooks.useDataTableUrlState(config);
       const { table } = radixHooks.useDataTable({
         config,
         query,
@@ -468,7 +537,15 @@ describe("useDataTable with a controlled query", () => {
     expect(getTable().state.pagination.pageIndex).toBe(2);
   });
 
-  it("shows a page past the end as it is and goes back one page from it", () => {
+  it.each(bases)("keeps setPageIndex within the last page ($name)", (ui) => {
+    const { queries, getTable } = renderControlled({}, { hooks: ui.hooks });
+
+    act(() => getTable().setPageIndex(998));
+
+    expect(queries.map((query) => query.page)).toEqual([3]);
+  });
+
+  it("shows a page past the end as it is and goes back to the last page", () => {
     const { queries, getTable } = renderControlled({ page: 9 });
 
     expect(getTable().state.pagination.pageIndex).toBe(8);
@@ -476,7 +553,7 @@ describe("useDataTable with a controlled query", () => {
 
     act(() => getTable().previousPage());
 
-    expect(queries.map((query) => query.page)).toEqual([8]);
+    expect(queries.map((query) => query.page)).toEqual([3]);
   });
 
   it("keeps typed text while the app commits the query later", () => {
@@ -980,6 +1057,62 @@ describe.each(bases)(
       });
     });
 
+    it("sends typed text without the change the app refused", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().setColumnFilters([doneFilter]));
+      act(() =>
+        app
+          .getTable()
+          .setColumnFilters([doneFilter, { id: "title", value: "bug" }]),
+      );
+      act(() => app.getTable().setGlobalFilter("grid"));
+      await collectUnhandledRejections(async () => {
+        await app.reject(0, new Error("Offline."));
+      });
+      expect(app.getTable().state.globalFilter).toBe("grid");
+      advance(300);
+
+      expect(app.queries).toHaveLength(2);
+      expect(app.queries[1]).toMatchObject({
+        globalFilter: "grid",
+        filters: [{ id: "title", value: "bug" }],
+      });
+    });
+
+    it("goes back to page 1 when typing ends on the text already sent", async () => {
+      const app = renderAnswering(hooks, { globalFilter: "bug" });
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().setGlobalFilter("bugs"));
+      act(() => app.getTable().setGlobalFilter("bug"));
+      act(() =>
+        app.setQuery({ ...config.defaultQuery, page: 2, globalFilter: "bug" }),
+      );
+      await app.settle(0);
+
+      expect(app.getPage()).toBe(1);
+      expect(app.getTable().state.globalFilter).toBe("bug");
+    });
+
+    it("sends typed text on top of an outside change made while a promise is open", () => {
+      const app = renderAnswering(hooks);
+      const sorting = [{ id: "title" as const, desc: true }];
+
+      act(() => app.getTable().setSorting(sorting));
+      act(() => app.getTable().setGlobalFilter("bug"));
+      act(() => app.setQuery({ ...config.defaultQuery, sorting }));
+      act(() => app.setQuery(config.defaultQuery));
+      expect(app.getTable().state.globalFilter).toBe("bug");
+      expect(app.getTable().state.sorting).toEqual([]);
+      advance(300);
+
+      expect(app.queries.at(-1)).toEqual({
+        ...config.defaultQuery,
+        globalFilter: "bug",
+      });
+    });
+
     it("does nothing when it unmounts before the promise settles", async () => {
       const onError = vi.spyOn(console, "error");
       const app = renderAnswering(hooks);
@@ -995,6 +1128,26 @@ describe.each(bases)(
   },
 );
 
+describe.each(bases)("useDataTableUrlState ($name)", ({ urlHooks }) => {
+  it("writes only the page on a page change when defaults stay in the URL", async () => {
+    const app = renderUrlState(urlHooks);
+
+    app.change({ page: 2 });
+    await vi.waitFor(() => expect(app.getSearch()).toBe("?page=2"));
+
+    app.change({ perPage: 10, page: 1 });
+    await vi.waitFor(() => expect(app.getSearch()).toBe("?page=1&perPage=10"));
+  });
+
+  it("writes the last of two changes made in one event", async () => {
+    const app = renderUrlState(urlHooks);
+
+    app.change({ page: 2 }, { page: 1 });
+
+    await vi.waitFor(() => expect(app.getSearch()).toBe("?page=1"));
+  });
+});
+
 describe("useDataTableUrlState with server components", () => {
   it("follows an outside change at once after a page change is undone in one event", async () => {
     const ref: {
@@ -1003,7 +1156,8 @@ describe("useDataTableUrlState with server components", () => {
     } = {};
 
     function Harness() {
-      const { query, onQueryChange } = useDataTableUrlState(config);
+      const { query, onQueryChange } =
+        radixUrlHooks.useDataTableUrlState(config);
       ref.onQueryChange = onQueryChange;
       ref.table = radixHooks.useDataTable({
         config,
@@ -1038,7 +1192,8 @@ describe("useDataTableUrlState with server components", () => {
     const plainConfig = createDataTableConfig({ columns: { title: {} } });
 
     function Harness() {
-      const { query, onQueryChange } = useDataTableUrlState(plainConfig);
+      const { query, onQueryChange } =
+        radixUrlHooks.useDataTableUrlState(plainConfig);
       return (
         <button onClick={() => onQueryChange({ ...query, page: 2 })}>
           Next
@@ -1063,9 +1218,10 @@ describe("useDataTableUrlState with server components", () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
 
     function Harness() {
-      const { query, onQueryChange, isPending } = useDataTableUrlState(config, {
-        shallow: false,
-      });
+      const { query, onQueryChange, isPending } =
+        radixUrlHooks.useDataTableUrlState(config, {
+          shallow: false,
+        });
       const { table } = radixHooks.useDataTable({
         config,
         query,
@@ -1103,9 +1259,10 @@ describe("useDataTableUrlState with server components", () => {
     }
 
     function Harness() {
-      const { query, onQueryChange, isPending } = useDataTableUrlState(config, {
-        shallow: false,
-      });
+      const { query, onQueryChange, isPending } =
+        radixUrlHooks.useDataTableUrlState(config, {
+          shallow: false,
+        });
       const { table } = radixHooks.useDataTable({
         config,
         query,
@@ -1342,6 +1499,89 @@ function renderAnswering(
     reject: (index: number, error: Error) =>
       act(async () => answers[index]?.reject(error)),
   };
+}
+
+const localColumns = columnHelper.columns([
+  columnHelper.accessor("title", {
+    id: "title",
+    header: "Title",
+    meta: { variant: "text" },
+  }),
+  columnHelper.accessor("status", { id: "status", header: "Status" }),
+]);
+
+function renderLocal(
+  hooks: Pick<Base["hooks"], "useDataTable">,
+  { isRebuilt = false, pageIndex = 0 } = {},
+) {
+  const ref: {
+    table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+    setData?: (data: Task[]) => void;
+  } = {};
+
+  function Harness() {
+    const [data, setData] = React.useState(tasks);
+    ref.setData = setData;
+    ref.table = hooks.useDataTable({
+      columns: localColumns,
+      data: isRebuilt ? data.map((task) => ({ ...task })) : data,
+      enableGlobalFilter: true,
+      initialState: { pagination: { pageIndex, pageSize: 2 } },
+    }).table;
+    ref.table.getRowModel();
+    return null;
+  }
+
+  render(<Harness />);
+
+  return {
+    getTable: () => {
+      if (!ref.table) throw new Error("Table did not render");
+      return ref.table;
+    },
+    setData: (data: Task[]) => act(() => ref.setData?.(data)),
+  };
+}
+
+function renderUrlState(
+  urlHooks: Pick<Base["urlHooks"], "useDataTableUrlState">,
+) {
+  let search = "";
+  let onQueryChange: ((query: Query) => unknown) | undefined;
+
+  function Harness() {
+    onQueryChange = urlHooks.useDataTableUrlState(config, {
+      clearOnDefault: false,
+    }).onQueryChange;
+    return null;
+  }
+
+  render(
+    <NuqsTestingAdapter
+      hasMemory
+      onUrlUpdate={(event) => {
+        search = event.queryString;
+      }}
+    >
+      <Harness />
+    </NuqsTestingAdapter>,
+  );
+
+  return {
+    getSearch: () => search,
+    change: (...changes: Partial<Query>[]) =>
+      act(() => {
+        for (const change of changes) {
+          onQueryChange?.({ ...config.defaultQuery, ...change });
+        }
+      }),
+  };
+}
+
+async function flushMicrotasks() {
+  await act(async () => {
+    await Promise.resolve();
+  });
 }
 
 async function collectUnhandledRejections(run: () => Promise<void>) {

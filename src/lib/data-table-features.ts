@@ -46,6 +46,7 @@ import {
 } from "@/lib/data-table-filters";
 import {
   asFilterItems,
+  getActiveFiltersKey,
   getFilterVariant,
   getIsPlainFilter,
   getPlainFilterValue,
@@ -120,10 +121,29 @@ const dataTableFilteringFeature: TableFeature = {
     filterFn: dataTableFilterFn,
   }),
   getDefaultTableOptions: (table) => {
-    const options: TableOptions_DataTableFiltering = {
-      onJoinOperatorChange: makeStateUpdater("joinOperator", table),
+    const instance = asDataTable(table);
+
+    // Defaults for state the table keeps itself. The hook turns off
+    // `autoResetPageIndex`, which would also reset the page when `data` changes.
+    function getRowsStateUpdater(
+      key: "sorting" | "columnFilters" | "globalFilter" | "joinOperator",
+    ) {
+      const setState = makeStateUpdater(key, table);
+      return (updater: Updater<unknown>) => {
+        const previousKey = getRowsStateKey(instance);
+        setState(updater);
+        if (getRowsStateKey(instance) !== previousKey) {
+          instance.setPageIndex(0);
+        }
+      };
+    }
+
+    return {
+      onSortingChange: getRowsStateUpdater("sorting"),
+      onColumnFiltersChange: getRowsStateUpdater("columnFilters"),
+      onGlobalFilterChange: getRowsStateUpdater("globalFilter"),
+      onJoinOperatorChange: getRowsStateUpdater("joinOperator"),
     };
-    return options;
   },
   assignColumnPrototype: (prototype, table) => {
     const instance = asDataTable(table);
@@ -212,6 +232,15 @@ const dataTableFilteringFeature: TableFeature = {
 // registered in `dataTableFeatures`, so its hooks can use that table's types.
 function asDataTable(table: object) {
   return table as DataTableInstance;
+}
+
+function getRowsStateKey({ atoms }: DataTableInstance) {
+  return JSON.stringify([
+    atoms.sorting.get(),
+    atoms.globalFilter.get(),
+    atoms.joinOperator.get(),
+    getActiveFiltersKey(asFilterItems(atoms.columnFilters.get())),
+  ]);
 }
 
 function getPlainFilter(columnId: string, filters: ColumnFilterItem[]) {
