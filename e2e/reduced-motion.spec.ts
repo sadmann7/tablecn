@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 declare global {
   interface Window {
@@ -30,6 +30,41 @@ for (const [base, view] of [
   });
 }
 
+for (const base of ["radix", "base", "ui-sdk"]) {
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    test(`dropping a ${base} sort ${reducedMotion === "reduce" ? "doesn't animate" : "animates"} with reduced motion set to ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await recordMotions(page);
+      await page.goto(`/bases/${base}?view=grid`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /^Sort/ }).click();
+      const add = page.getByRole("button", { name: "Add sort" });
+      await add.click();
+      await add.click();
+      const handle = page.getByRole("button", { name: "Reorder Name sort" });
+      await expect(
+        page.getByRole("button", { name: /^Reorder .* sort$/ }),
+      ).toHaveCount(2);
+      const { x, y } = await getCenter(handle);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 20, { steps: 5 });
+      await page.mouse.move(x, y + 50, { steps: 8 });
+      await page.waitForTimeout(200);
+      await page.mouse.up();
+      await page.waitForTimeout(500);
+      await expect(
+        page.getByRole("button", { name: /^Reorder .* sort$/ }).last(),
+      ).toHaveAccessibleName("Reorder Name sort");
+      const drops = (await getMotions(page)).filter((motion) =>
+        motion.startsWith("animate "),
+      );
+      expect(drops.length > 0).toBe(reducedMotion === "no-preference");
+    });
+  }
+}
+
 test("prices don't flash with reduced motion on", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await recordMotions(page);
@@ -56,8 +91,17 @@ async function usePopups(page: Page, base: string, view: "table" | "grid") {
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
   }
-  await page.getByRole("checkbox").nth(1).press("Space");
+  // React Aria and the grids cover the checkbox, so a locator click is blocked.
+  const { x, y } = await getCenter(page.getByRole("checkbox").nth(1));
+  await page.mouse.click(x, y);
   await expect(page.getByRole("checkbox").nth(1)).toBeChecked();
+}
+
+async function getCenter(locator: Locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("The element isn't on screen.");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 // Records every animation and transition that lasts long enough to see.
