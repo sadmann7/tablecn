@@ -129,6 +129,15 @@ for (const base of ["radix", "base", "ui-sdk"]) {
 
         expect(await getOffset()).toBe(offset);
       });
+
+      test("an open editor stays in view when the grid narrows after a scroll", async ({
+        page,
+      }) => {
+        await openEditor(page, cell(page, LONG_TEXT_COLUMN));
+        await scrollBy(page, dir === "rtl" ? -400 : 400);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(() => getHiddenWidth(page)).toBe(0);
+      });
     });
   }
 }

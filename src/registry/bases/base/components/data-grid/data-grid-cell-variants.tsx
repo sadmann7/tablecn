@@ -33,6 +33,7 @@ import {
   formatNumberForDisplay,
   getBooleanCellValue,
   getCalendarLocale,
+  getCellEditorOrigin,
   getCellEditorPlacement,
   getCellKey,
   getColumnLabel,
@@ -1928,13 +1929,13 @@ function useCellEditorPlacement(
     anchor.setAttribute("aria-owns", editor.id);
 
     const grid = anchor.closest<HTMLElement>('[role="grid"]');
-    let openScrollLeft: number | undefined;
+    let origin: ReturnType<typeof getCellEditorOrigin>;
     const update = () => {
       const next = getCellEditorPlacement({
         anchor,
         editor,
         overlap,
-        openScrollLeft,
+        origin,
       });
       setIsEditorBehindPinned?.(next.isBehindPinned);
       setPlacement((prev) =>
@@ -1945,7 +1946,7 @@ function useCellEditorPlacement(
     update();
     // The first call comes once the cell has scrolled into view.
     const observer = new ResizeObserver(() => {
-      openScrollLeft ??= grid?.scrollLeft;
+      origin = getCellEditorOrigin(grid, origin);
       update();
     });
     observer.observe(editor);

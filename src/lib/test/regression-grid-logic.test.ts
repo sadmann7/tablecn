@@ -8,6 +8,7 @@ import type { DataGridColumnMeta } from "@/lib/data-grid-types";
 
 import {
   formatDateToString,
+  getCellEditorOrigin,
   getCellEditorPlacement,
   getEmptyCellValue,
   parseLocalDate,
@@ -332,15 +333,21 @@ describe("getCellEditorPlacement", () => {
           anchor,
           editor,
           overlap: true,
-          openScrollLeft: 0,
+          origin,
         }).alignOffset;
+      let origin = getCellEditorOrigin(grid, undefined);
       const openOffset = place();
 
       cellLeft -= 300;
       grid.scrollLeft = isRtl ? -300 : 300;
+      origin = getCellEditorOrigin(grid, origin);
 
       expect(openOffset).toBe(-178);
       expect(place()).toBe(openOffset);
+
+      Object.defineProperty(grid, "clientWidth", { value: 275 });
+      origin = getCellEditorOrigin(grid, origin);
+      expect(origin?.scrollLeft).toBe(grid.scrollLeft);
       grid.remove();
     },
   );
@@ -354,7 +361,10 @@ function createGrid(width: number, cells: HTMLElement[]) {
   grid.append(row);
   document.body.append(grid);
   grid.getBoundingClientRect = () => new DOMRect(0, 0, width, 400);
-  Object.defineProperty(grid, "clientWidth", { value: width });
+  Object.defineProperty(grid, "clientWidth", {
+    value: width,
+    configurable: true,
+  });
   Object.defineProperty(grid, "clientHeight", { value: 400 });
   return grid;
 }

@@ -1737,16 +1737,30 @@ export function isSameCellEditorPlacement(
   );
 }
 
+interface CellEditorOrigin {
+  scrollLeft: number;
+  gridWidth: number;
+}
+
+// A grid that changes width needs a new origin, or the old scroll could push the editor out of it.
+export function getCellEditorOrigin(
+  grid: HTMLElement | null,
+  previous: CellEditorOrigin | undefined,
+) {
+  if (!grid || previous?.gridWidth === grid.clientWidth) return previous;
+  return { scrollLeft: grid.scrollLeft, gridWidth: grid.clientWidth };
+}
+
 export function getCellEditorPlacement({
   anchor,
   editor,
   overlap,
-  openScrollLeft,
+  origin,
 }: {
   anchor: HTMLElement;
   editor: HTMLElement;
   overlap: boolean;
-  openScrollLeft?: number;
+  origin?: CellEditorOrigin;
 }): CellEditorPlacement {
   const grid = anchor.closest<HTMLElement>('[role="grid"]');
   if (!grid) return DEFAULT_CELL_EDITOR_PLACEMENT;
@@ -1787,10 +1801,10 @@ export function getCellEditorPlacement({
   // Over the pins, the shift stays what it was on open, so an editor that resizes after a scroll doesn't jump off its cell.
   const scrolledBy =
     isBehindPinned ||
-    openScrollLeft === undefined ||
+    origin === undefined ||
     anchor.dataset.pinned !== undefined
       ? 0
-      : grid.scrollLeft - openScrollLeft;
+      : grid.scrollLeft - origin.scrollLeft;
   const cellInset = isRtl
     ? right - cell.right - scrolledBy
     : cell.left - left + scrolledBy;

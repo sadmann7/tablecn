@@ -42,6 +42,7 @@ import {
   formatNumberForDisplay,
   getBooleanCellValue,
   getCalendarLocale,
+  getCellEditorOrigin,
   getCellEditorPlacement,
   getCellFocusTarget,
   getCellKey,
@@ -1926,7 +1927,7 @@ function useCellEditorPosition(
     anchor.setAttribute("aria-owns", editor.id);
 
     const grid = anchor.closest<HTMLElement>('[role="grid"]');
-    let openScrollLeft: number | undefined;
+    let origin: ReturnType<typeof getCellEditorOrigin>;
     let placement = DEFAULT_CELL_EDITOR_PLACEMENT;
     const position = () => {
       const origin = editor.offsetParent?.getBoundingClientRect();
@@ -1969,7 +1970,7 @@ function useCellEditorPosition(
         anchor,
         editor,
         overlap,
-        openScrollLeft,
+        origin,
       });
       setIsEditorBehindPinned?.(placement.isBehindPinned);
       position();
@@ -1978,7 +1979,7 @@ function useCellEditorPosition(
     place();
     // The first call comes once the cell has scrolled into view.
     const resizeObserver = new ResizeObserver(() => {
-      openScrollLeft ??= grid?.scrollLeft;
+      origin = getCellEditorOrigin(grid, origin);
       place();
     });
     resizeObserver.observe(editor);
