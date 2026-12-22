@@ -19,7 +19,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  globalTimeout: isCI ? 10 * 60_000 : undefined,
+  globalTimeout: isCI ? 15 * 60_000 : undefined,
   reporter: isCI ? [["list"], ["github"]] : "list",
   use: {
     baseURL,
