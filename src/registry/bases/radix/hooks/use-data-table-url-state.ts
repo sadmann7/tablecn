@@ -23,7 +23,7 @@ type UseDataTableUrlStateOptions = Pick<
 
 interface DataTableUrlState<TQuery> {
   query: TQuery;
-  onQueryChange: (query: TQuery) => void;
+  onQueryChange: (query: TQuery) => Promise<unknown>;
   isPending: boolean;
 }
 
@@ -94,7 +94,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
         filterParams[filter.id] = [...(filterParams[filter.id] ?? []), filter];
       }
       for (const id of Object.keys(filterCodecs)) filterParams[id] ??= null;
-      void setValues({
+      return setValues({
         ...filterParams,
         page: next.page,
         perPage: next.perPage,

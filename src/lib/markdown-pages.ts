@@ -161,7 +161,7 @@ const { table } = useDataTable({
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
 - Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once.
 - The table shows its latest change until \`query\` catches up, so a router that commits a step later doesn't undo typed text or a sort. Pass every query back through \`query\`; the table keeps showing a change the app drops.
-- When the app commits a different query than the last one it was sent, such as a clamped page, the table follows it. If that query matches an earlier change, the table first waits 0.8 seconds for a newer one. Pass \`isFetching\` while a slow router is still working, and the wait starts when it ends.
+- When the app commits a different query than the last one it was sent, such as a clamped page, the table follows it. If that query matches an earlier change, the table first waits 0.8 seconds for a newer one. Pass \`isFetching\` while a slow router is still working, and the wait starts when it ends. To skip the guess, return a promise from \`onQueryChange\`, as below.
 - The table shows the page in \`query\` even past the last page, with the pager to step back. Clamp the page on the server if a stale link should land on the last page instead.
 
 ### Other places to keep the query
@@ -183,6 +183,23 @@ const { table } = useDataTable({
   ...
 });
 \`\`\`
+
+### When the app has the last word
+
+Return a promise from \`onQueryChange\` when the app may answer with another query, such as page 3 for a click to page 4. The table shows the change as refreshing until the promise settles, then follows \`query\`:
+
+\`\`\`tsx
+onQueryChange: async (next) => {
+  setQuery(await saveQuery(next));
+},
+\`\`\`
+
+- Settle it once \`query\` holds the final answer. TanStack Router's \`navigate\` already returns such a promise. \`useDataTableUrlState\` returns one too.
+- Only the promise for the newest change counts, so older ones can settle in any order.
+- A rejection also puts the table back on \`query\`. The table doesn't catch the error, so handle it in \`onQueryChange\`.
+- The table stays on the change while a promise is open, unless \`query\` reaches that change first. A promise that never settles is replaced by the user's next change.
+
+### Server and client tables
 
 - A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
 - With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.

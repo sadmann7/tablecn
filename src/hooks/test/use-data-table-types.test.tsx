@@ -89,7 +89,7 @@ function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
   useDataTable({
     config: tasksTableConfig,
     query: tasksTableConfig.parse(searchParams),
-    onQueryChange: (next) => void tasksTableConfig.serialize(next),
+    onQueryChange: async (next) => tasksTableConfig.serialize(next),
     columns,
     data: rows,
   });

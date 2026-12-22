@@ -802,7 +802,176 @@ describe.each(bases)(
   },
 );
 
+describe.each(bases)(
+  "useDataTable when onQueryChange returns a promise ($name)",
+  ({ hooks }) => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("goes back to page 3 when the app answers page 4 with page 3", async () => {
+      const app = renderAnswering(hooks, { page: 3 });
+
+      act(() => app.getTable().nextPage());
+      advance(5000);
+      expect(app.getPage()).toBe(4);
+      expect(app.getTable().options.status).toBe("refreshing");
+
+      await app.settle(0);
+      expect(app.getPage()).toBe(3);
+      expect(app.getTable().options.status).toBe("idle");
+    });
+
+    it("keeps the last change past other commits until its own promise settles", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().nextPage());
+      act(() => app.setQuery({ ...config.defaultQuery, page: 2 }));
+      advance(5000);
+      expect(app.getPage()).toBe(3);
+      act(() => app.setQuery({ ...config.defaultQuery, page: 5 }));
+      expect(app.getPage()).toBe(3);
+
+      await app.settle(1, 2);
+      expect(app.shownPages).toEqual([1, 2, 3, 2]);
+    });
+
+    it("ignores an older promise and follows the newest one, in either order", async () => {
+      const app = renderAnswering(hooks, { page: 3 });
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().nextPage());
+      await app.settle(0);
+      expect(app.getPage()).toBe(5);
+      await app.settle(1);
+      expect(app.getPage()).toBe(3);
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().nextPage());
+      await app.settle(3);
+      expect(app.getPage()).toBe(3);
+      await app.settle(2);
+      expect(app.getPage()).toBe(3);
+      expect(app.shownPages).toEqual([3, 4, 5, 3, 4, 5, 3]);
+    });
+
+    it("follows the app's query after a rejection and leaves the error to the app", async () => {
+      const app = renderAnswering(hooks);
+      const errors = await collectUnhandledRejections(async () => {
+        act(() => app.getTable().setSorting([{ id: "title", desc: true }]));
+        await app.reject(0, new Error("Offline."));
+      });
+
+      expect(app.getTable().state.sorting).toEqual([]);
+      expect(errors).toEqual([new Error("Offline.")]);
+    });
+
+    it("keeps working when a promise never settles", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().nextPage());
+      act(() => app.setQuery({ ...config.defaultQuery, page: 2 }));
+      expect(app.getTable().options.status).toBe("idle");
+      act(() => app.setQuery(config.defaultQuery));
+      expect(app.getPage()).toBe(1);
+
+      act(() => app.getTable().nextPage());
+      advance(60_000);
+      expect(app.getPage()).toBe(2);
+      act(() => app.getTable().nextPage());
+      await app.settle(2);
+      expect(app.getPage()).toBe(1);
+    });
+
+    it("keeps text typed while an earlier search settles", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().setGlobalFilter("ab"));
+      advance(300);
+      act(() => app.getTable().setGlobalFilter("abc"));
+      await app.settle(0);
+      expect(app.getTable().state.globalFilter).toBe("abc");
+      advance(300);
+      expect(app.queries.map((query) => query.globalFilter)).toEqual([
+        "ab",
+        "abc",
+      ]);
+
+      await app.settle(1);
+      expect(app.getTable().state.globalFilter).toBe("");
+    });
+
+    it("keeps text typed just before the app answers a page change", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().nextPage());
+      act(() => app.getTable().setGlobalFilter("bug"));
+      await app.settle(1, 5);
+      expect(app.getTable().state.globalFilter).toBe("bug");
+      advance(300);
+
+      expect(app.queries.at(-1)).toMatchObject({
+        page: 1,
+        globalFilter: "bug",
+      });
+    });
+
+    it("does nothing when it unmounts before the promise settles", async () => {
+      const onError = vi.spyOn(console, "error");
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().nextPage());
+      app.unmount();
+      await app.settle(0);
+
+      expect(app.shownPages).toEqual([1, 2]);
+      expect(onError).not.toHaveBeenCalled();
+      onError.mockRestore();
+    });
+  },
+);
+
 describe("useDataTableUrlState with server components", () => {
+  it("follows an outside change at once after a page change is undone in one event", async () => {
+    const ref: {
+      table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+      onQueryChange?: (query: Query) => Promise<unknown>;
+    } = {};
+
+    function Harness() {
+      const { query, onQueryChange } = useDataTableUrlState(config);
+      ref.onQueryChange = onQueryChange;
+      ref.table = radixHooks.useDataTable({
+        config,
+        query,
+        onQueryChange,
+        columns,
+        data: tasks.slice(0, 2),
+        rowCount: 6,
+      }).table;
+      return null;
+    }
+
+    render(
+      <NuqsTestingAdapter hasMemory>
+        <Harness />
+      </NuqsTestingAdapter>,
+    );
+    act(() => {
+      ref.table?.nextPage();
+      ref.table?.previousPage();
+    });
+    await wait(100);
+    await act(async () => {
+      await ref.onQueryChange?.({ ...config.defaultQuery, page: 2 });
+    });
+
+    expect(ref.table?.state.pagination.pageIndex).toBe(1);
+  });
+
   it("leaves the app's own search param alone without a global filter", async () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
     const plainConfig = createDataTableConfig({ columns: { title: {} } });
@@ -928,10 +1097,12 @@ function advance(ms: number) {
 
 function createDeferred() {
   let resolve = () => {};
-  const promise = new Promise<void>((onResolve) => {
+  let reject: (error: Error) => void = () => {};
+  const promise = new Promise<void>((onResolve, onReject) => {
     resolve = onResolve;
+    reject = onReject;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function renderAsync(ui: Base, props: AsyncProps) {
@@ -1046,6 +1217,81 @@ function renderControlled(
     },
     setQuery: (query: Query) => ref.setQuery?.(query),
   };
+}
+
+function renderAnswering(
+  hooks: Pick<Base["hooks"], "useDataTable">,
+  initialQuery: Partial<Query> = {},
+) {
+  const queries: Query[] = [];
+  const shownPages: number[] = [];
+  const answers: ReturnType<typeof createDeferred>[] = [];
+  const ref: {
+    table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+    setQuery?: (query: Query) => void;
+  } = {};
+
+  function Harness() {
+    const [query, setQuery] = React.useState<Query>({
+      ...config.defaultQuery,
+      ...initialQuery,
+    });
+    const { table } = hooks.useDataTable({
+      config,
+      query,
+      onQueryChange: (next) => {
+        const answer = createDeferred();
+        queries.push(next);
+        answers.push(answer);
+        return answer.promise;
+      },
+      columns,
+      data: tasks.slice(0, 2),
+      rowCount: 20,
+    });
+    ref.table = table;
+    ref.setQuery = setQuery;
+    const shownPage = table.state.pagination.pageIndex + 1;
+    React.useEffect(() => {
+      shownPages.push(shownPage);
+    }, [shownPage]);
+    return null;
+  }
+
+  const { unmount } = render(<Harness />);
+
+  function getTable() {
+    if (!ref.table) throw new Error("Table did not render");
+    return ref.table;
+  }
+
+  return {
+    queries,
+    shownPages,
+    unmount,
+    getTable,
+    getPage: () => getTable().state.pagination.pageIndex + 1,
+    setQuery: (query: Query) => ref.setQuery?.(query),
+    settle: (index: number, page?: number) =>
+      act(async () => {
+        if (page) ref.setQuery?.({ ...config.defaultQuery, page });
+        answers[index]?.resolve();
+      }),
+    reject: (index: number, error: Error) =>
+      act(async () => answers[index]?.reject(error)),
+  };
+}
+
+async function collectUnhandledRejections(run: () => Promise<void>) {
+  const errors: unknown[] = [];
+  const listeners = process.listeners("unhandledRejection");
+  process.removeAllListeners("unhandledRejection");
+  process.on("unhandledRejection", (error) => errors.push(error));
+  await run();
+  await new Promise((resolve) => setImmediate(resolve));
+  process.removeAllListeners("unhandledRejection");
+  for (const listener of listeners) process.on("unhandledRejection", listener);
+  return errors;
 }
 
 function typeTitle(
