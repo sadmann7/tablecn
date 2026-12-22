@@ -33,6 +33,7 @@ import {
   formatNumberForDisplay,
   getBooleanCellValue,
   getCalendarLocale,
+  getCellEditorOrigin,
   getCellEditorPlacement,
   getCellKey,
   getColumnLabel,
@@ -1906,8 +1907,15 @@ function useCellEditorPlacement(
     // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
+    const grid = anchor.closest<HTMLElement>('[role="grid"]');
+    let origin: ReturnType<typeof getCellEditorOrigin>;
     const update = () => {
-      const next = getCellEditorPlacement({ anchor, editor, overlap });
+      const next = getCellEditorPlacement({
+        anchor,
+        editor,
+        overlap,
+        origin,
+      });
       setIsEditorBehindPinned?.(next.isBehindPinned);
       setPlacement((prev) =>
         isSameCellEditorPlacement(prev, next) ? prev : next,
@@ -1915,10 +1923,12 @@ function useCellEditorPlacement(
     };
 
     update();
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => {
+      origin = getCellEditorOrigin(grid, origin);
+      update();
+    });
     observer.observe(editor);
     observer.observe(anchor);
-    const grid = anchor.closest<HTMLElement>('[role="grid"]');
     if (grid) observer.observe(grid);
     return () => {
       observer.disconnect();

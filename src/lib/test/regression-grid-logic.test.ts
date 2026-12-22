@@ -8,6 +8,7 @@ import type { DataGridColumnMeta } from "@/lib/data-grid-types";
 
 import {
   formatDateToString,
+  getCellEditorOrigin,
   getCellEditorPlacement,
   getEmptyCellValue,
   parseLocalDate,
@@ -236,8 +237,6 @@ describe("getCellEditorPlacement", () => {
       isBehindPinned,
       maxWidth,
     }) => {
-      const grid = document.createElement("div");
-      grid.setAttribute("role", "grid");
       const start = createCell({ pinned: "start", left: 0, width: 100 });
       const anchor = createCell({ left: 100, width: anchorWidth });
       const end = createCell({
@@ -245,13 +244,7 @@ describe("getCellEditorPlacement", () => {
         left: gridWidth - 60,
         width: 60,
       });
-      const row = document.createElement("div");
-      row.append(start, anchor, end);
-      grid.append(row);
-      document.body.append(grid);
-      grid.getBoundingClientRect = () => new DOMRect(0, 0, gridWidth, 400);
-      Object.defineProperty(grid, "clientWidth", { value: gridWidth });
-      Object.defineProperty(grid, "clientHeight", { value: 400 });
+      const grid = createGrid(gridWidth, [start, anchor, end]);
 
       const editor = document.createElement("div");
       Object.defineProperty(editor, "offsetWidth", { value: editorWidth });
@@ -264,7 +257,117 @@ describe("getCellEditorPlacement", () => {
       grid.remove();
     },
   );
+
+  it.each([
+    { state: "past the right edge", pins: [180, 60], cellLeft: 180 },
+    { state: "under end pins", pins: [100, 170], cellLeft: 100 },
+    { state: "under pins on both sides", pins: [120, 120], cellLeft: 120 },
+    { state: "beyond pins wider than the grid", pins: [300, 0], cellLeft: 300 },
+    { state: "left of the grid", pins: [40, 300], cellLeft: -60 },
+  ])(
+    "an editor over the pins stays whole when its cell is $state",
+    ({ pins: [startWidth = 0, endWidth = 0], cellLeft }) => {
+      const gridWidth = 276;
+      const cellWidth = 200;
+      for (const isRtl of [false, true]) {
+        const mirror = (left: number, width: number) =>
+          isRtl ? gridWidth - left - width : left;
+        const anchor = createCell({
+          left: mirror(cellLeft, cellWidth),
+          width: cellWidth,
+        });
+        const grid = createGrid(gridWidth, [
+          createCell({
+            pinned: "start",
+            left: mirror(0, startWidth),
+            width: startWidth,
+          }),
+          anchor,
+          createCell({
+            pinned: "end",
+            left: mirror(gridWidth - endWidth, endWidth),
+            width: endWidth,
+          }),
+        ]);
+        grid.style.direction = isRtl ? "rtl" : "ltr";
+        for (const editorWidth of [220, 274]) {
+          const editor = document.createElement("div");
+          Object.defineProperty(editor, "offsetWidth", { value: editorWidth });
+
+          const { alignOffset, isBehindPinned } = getCellEditorPlacement({
+            anchor,
+            editor,
+            overlap: true,
+          });
+
+          const editorStart = cellLeft + alignOffset;
+          expect(isBehindPinned).toBe(false);
+          expect(editorStart).toBeGreaterThanOrEqual(0);
+          expect(editorStart + editorWidth).toBeLessThanOrEqual(gridWidth);
+        }
+        grid.remove();
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "an editor over the pins keeps its place on its cell after a scroll (rtl: %s)",
+    (isRtl) => {
+      const mirror = (left: number, width: number) =>
+        isRtl ? 276 - left - width : left;
+      let cellLeft = 180;
+      const anchor = createCell({ left: 0, width: 200 });
+      anchor.getBoundingClientRect = () =>
+        new DOMRect(mirror(cellLeft, 200), 0, 200, 36);
+      const start = createCell({
+        pinned: "start",
+        left: mirror(0, 180),
+        width: 180,
+      });
+      const grid = createGrid(276, [start, anchor]);
+      grid.style.direction = isRtl ? "rtl" : "ltr";
+      const editor = document.createElement("div");
+      Object.defineProperty(editor, "offsetWidth", { value: 274 });
+      const place = () =>
+        getCellEditorPlacement({
+          anchor,
+          editor,
+          overlap: true,
+          origin,
+        }).alignOffset;
+      let origin = getCellEditorOrigin(grid, undefined);
+      const openOffset = place();
+
+      cellLeft -= 300;
+      grid.scrollLeft = isRtl ? -300 : 300;
+      origin = getCellEditorOrigin(grid, origin);
+
+      expect(openOffset).toBe(-178);
+      expect(place()).toBe(openOffset);
+
+      Object.defineProperty(grid, "clientWidth", { value: 275 });
+      origin = getCellEditorOrigin(grid, origin);
+      expect(origin?.scrollLeft).toBe(grid.scrollLeft);
+      grid.remove();
+    },
+  );
 });
+
+function createGrid(width: number, cells: HTMLElement[]) {
+  const grid = document.createElement("div");
+  grid.setAttribute("role", "grid");
+  const row = document.createElement("div");
+  row.append(...cells);
+  grid.append(row);
+  document.body.append(grid);
+  grid.getBoundingClientRect = () => new DOMRect(0, 0, width, 400);
+  Object.defineProperty(grid, "clientWidth", {
+    value: width,
+    configurable: true,
+  });
+  Object.defineProperty(grid, "clientHeight", { value: 400 });
+  return grid;
+}
 
 function createCell({
   pinned,
