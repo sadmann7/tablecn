@@ -228,7 +228,7 @@ async function onQueryChange(next) {
 
 ### Server and client tables
 
-- The rows in \`data\` need every field of the config's row type, and can have more. A component that takes any config for its rows types it as \`AnyDataTableConfig<TData>\`.
+- The rows in \`data\` need every field of the config's row type, and can have more. A component that takes any config for its rows adds a type parameter, \`TConfig extends AnyDataTableConfig<TData>\`, and types \`queryState\` as \`DataTableQueryState<TConfig>\`.
 - A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
 - With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.
 - A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`queryState\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, or moves to the last page if its own is gone, and goes back to page 1 when sorting or filters do.

@@ -226,21 +226,32 @@ function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
   useDataTable({ queryState, columns: ownerColumns, data: ownerRows });
 
   useAnyTable({ queryState, columns, data: rows });
+  useAnyTable({
+    queryState: {
+      config: tasksTableConfig,
+      query: localQuery,
+      onQueryChange: setLocalQuery,
+    },
+    columns,
+    data: rows,
+  });
   // @ts-expect-error A wrapper's config must fit its rows too.
   useAnyTable({ queryState, columns: ownerColumns, data: ownerRows });
 }
 
-interface AnyTableOptions<TData extends RowData> {
-  queryState: DataTableQueryState<AnyDataTableConfig<TData>>;
+interface AnyTableOptions<
+  TData extends RowData,
+  TConfig extends AnyDataTableConfig<TData>,
+> {
+  queryState: DataTableQueryState<TConfig>;
   columns: ColumnDef<DataTableFeatures, TData>[];
   data: TData[];
 }
 
-function useAnyTable<TData extends RowData>({
-  queryState,
-  columns,
-  data,
-}: AnyTableOptions<TData>) {
+function useAnyTable<
+  TData extends RowData,
+  TConfig extends AnyDataTableConfig<TData>,
+>({ queryState, columns, data }: AnyTableOptions<TData, TConfig>) {
   return useDataTable({ queryState, columns, data });
 }
 
