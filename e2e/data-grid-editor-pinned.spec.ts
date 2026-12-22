@@ -175,7 +175,6 @@ function getIsFocused(target: Locator) {
   return target.evaluate((node) => node === document.activeElement);
 }
 
-// How much of the editor falls outside the grid or under something else.
 function getHiddenWidth(page: Page) {
   return editor(page).evaluate((node) => {
     const grid = document.querySelector('[role="grid"]');

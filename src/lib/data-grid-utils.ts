@@ -1742,7 +1742,6 @@ interface CellEditorOrigin {
   gridWidth: number;
 }
 
-// A grid that changes width needs a new origin, or the old scroll could push the editor out of it.
 export function getCellEditorOrigin(
   grid: HTMLElement | null,
   previous: CellEditorOrigin | undefined,
@@ -1798,7 +1797,6 @@ export function getCellEditorPlacement({
       ? "bottom"
       : "top";
 
-  // Over the pins, the shift stays what it was on open, so an editor that resizes after a scroll doesn't jump off its cell.
   const scrolledBy =
     isBehindPinned ||
     origin === undefined ||
@@ -1810,7 +1808,6 @@ export function getCellEditorPlacement({
     : cell.left - left + scrolledBy;
   const maxInset = Math.max(right - left - editor.offsetWidth, 0);
   let shift = cellInset - clamp(cellInset, 0, maxInset);
-  // Behind the pins, the editor has to keep covering its cell wherever it scrolls.
   if (isBehindPinned) {
     shift = clamp(shift, 0, Math.max(editor.offsetWidth - cell.width, 0));
   }

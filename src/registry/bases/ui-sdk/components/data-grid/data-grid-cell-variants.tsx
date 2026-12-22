@@ -1977,7 +1977,6 @@ function useCellEditorPosition(
     };
 
     place();
-    // The first call comes once the cell has scrolled into view.
     const resizeObserver = new ResizeObserver(() => {
       origin = getCellEditorOrigin(grid, origin);
       place();
