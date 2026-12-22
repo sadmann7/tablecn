@@ -108,7 +108,7 @@ const data: Task[] = [
   { id: "2", title: "Fix bug" },
 ];
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { title: {} },
   enableGlobalFilter: true,
 });

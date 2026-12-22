@@ -1,10 +1,7 @@
-import type {
-  PaginationState,
-  ReactTable,
-  SortingState,
-} from "@tanstack/react-table";
+import type { PaginationState, ReactTable } from "@tanstack/react-table";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
+import type { ColumnSortItem } from "@/lib/data-table-types";
 import type { DataMode, FilterMode } from "@/lib/flag";
 
 import { type DataTableLaunchTask, queryLaunchTasks } from "./data";
@@ -15,7 +12,9 @@ export type DataTableLaunchTable = ReactTable<
   unknown
 >;
 
-export const INITIAL_SORTING: SortingState = [{ id: "createdAt", desc: true }];
+export const INITIAL_SORTING: ColumnSortItem<"createdAt">[] = [
+  { id: "createdAt", desc: true },
+];
 export const INITIAL_PAGINATION: PaginationState = {
   pageIndex: 0,
   pageSize: 10,

@@ -1,7 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import type { DataTableColumnConfigs } from "@/lib/data-table-types";
-
 import { tasksTableConfig } from "@/app/lib/validations";
 import {
   applyColumnConfig,
@@ -22,13 +20,16 @@ const TASK_COLUMNS = {
 interface Task {
   id: string;
   code: string;
+  title: string;
   status: "todo" | "done";
+  priority: "low" | "high";
   estimatedHours: number;
+  createdAt: Date;
 }
 
 describe("createDataTableConfig", () => {
   it("applies defaults and keeps plain URL keys without an id", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       columns: { title: { variant: "text" } },
     });
 
@@ -47,7 +48,7 @@ describe("createDataTableConfig", () => {
   });
 
   it("namespaces every URL key with the id", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       id: "tasks",
       columns: { title: { variant: "text" }, code: { enableSorting: false } },
     });
@@ -64,16 +65,16 @@ describe("createDataTableConfig", () => {
 
   it("rejects a filterable column named after a built-in key", () => {
     expect(() =>
-      createDataTableConfig({
+      createDataTableConfig<Task, "search">()({
         columns: { search: { variant: "text" } },
       }),
     ).toThrow('column id "search" is reserved');
   });
 
   it("rejects unknown column config keys", () => {
-    createDataTableConfig({
+    createDataTableConfig<Task>()({
       columns: {
-        hours: {
+        estimatedHours: {
           variant: "number",
           // @ts-expect-error the widget follows from the variant
           filter: "slider",
@@ -85,35 +86,37 @@ describe("createDataTableConfig", () => {
   });
 
   it("filters columns with a variant and sorts unless opted out", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       columns: {
-        name: { variant: "text" },
-        age: { variant: "number", enableSorting: false },
+        title: { variant: "text" },
+        estimatedHours: { variant: "number", enableSorting: false },
         id: { enableSorting: false },
         createdAt: {},
       },
     });
 
     expect(getDataTableConfigInternals(table).filterVariants).toEqual({
-      name: "text",
-      age: "number",
+      title: "text",
+      estimatedHours: "number",
     });
     expect(
-      table.parse("?sort=name.asc,createdAt.desc").sorting.map(({ id }) => id),
-    ).toEqual(["name", "createdAt"]);
-    expect(table.parse("?sort=age.asc").sorting).toEqual([]);
+      table.parse("?sort=title.asc,createdAt.desc").sorting.map(({ id }) => id),
+    ).toEqual(["title", "createdAt"]);
+    expect(table.parse("?sort=estimatedHours.asc").sorting).toEqual([]);
     expect(table.parse("?sort=id.asc").sorting).toEqual([]);
   });
 
   it("allows a built-in key for a column without a filter", () => {
     expect(() =>
-      createDataTableConfig({ columns: { page: { enableSorting: false } } }),
+      createDataTableConfig<Task, "page">()({
+        columns: { page: { enableSorting: false } },
+      }),
     ).not.toThrow();
   });
 
   it("rejects an empty id", () => {
     expect(() =>
-      createDataTableConfig({
+      createDataTableConfig<Task>()({
         id: "",
         columns: { title: { variant: "text" } },
       }),
@@ -164,7 +167,7 @@ describe("parse", () => {
   });
 
   it("passes the global filter through when it is on", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       columns: TASK_COLUMNS,
       enableGlobalFilter: true,
     });
@@ -174,7 +177,7 @@ describe("parse", () => {
   });
 
   it("reads custom defaults and a record of search params", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       columns: TASK_COLUMNS,
       defaultPageSize: 25,
     });
@@ -187,11 +190,11 @@ describe("parse", () => {
   });
 
   it("reads only the keys of its own id", () => {
-    const first = createDataTableConfig({
+    const first = createDataTableConfig<Task>()({
       id: "a",
       columns: TASK_COLUMNS,
     });
-    const second = createDataTableConfig({
+    const second = createDataTableConfig<Task>()({
       id: "b",
       columns: TASK_COLUMNS,
       enableGlobalFilter: true,
@@ -212,11 +215,11 @@ describe("parse", () => {
 
   it("reads the same columns under different ids", () => {
     const search = "?open.page=2&open.status=todo&closed.page=3&page=9";
-    const openTable = createDataTableConfig({
+    const openTable = createDataTableConfig<Task>()({
       id: "open",
       columns: TASK_COLUMNS,
     });
-    const closedTable = createDataTableConfig({
+    const closedTable = createDataTableConfig<Task>()({
       id: "closed",
       columns: TASK_COLUMNS,
     });
@@ -235,7 +238,7 @@ describe("parse", () => {
   });
 
   it("ignores out-of-range pages and page sizes", () => {
-    const table = createDataTableConfig({ columns: TASK_COLUMNS });
+    const table = createDataTableConfig<Task>()({ columns: TASK_COLUMNS });
 
     for (const search of [
       "?page=0",
@@ -253,7 +256,7 @@ describe("parse", () => {
   });
 
   it("reads only a search record's own keys", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task, "constructor">()({
       columns: { constructor: { variant: "text" } },
     });
 
@@ -261,7 +264,7 @@ describe("parse", () => {
   });
 
   it("uses the config's join operator and global filter settings", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       columns: TASK_COLUMNS,
       defaultJoinOperator: "or",
       enableGlobalFilter: false,
@@ -276,17 +279,6 @@ describe("parse", () => {
     expect(table.parse("?perPage=20").perPage).toBe(10);
   });
 
-  it("checks column keys against the row type", () => {
-    createDataTableConfig({
-      // @ts-expect-error the typo widens the variant, so the config rejects it too
-      columns: {
-        code: { variant: "text" },
-        // @ts-expect-error the row has no titel field
-        titel: { variant: "text" },
-      } satisfies DataTableColumnConfigs<Task>,
-    });
-  });
-
   it("types filters and sorting by column id", () => {
     type Query = InferDataTableQuery<typeof tasksTableConfig>;
 
@@ -297,33 +289,6 @@ describe("parse", () => {
       "title" | "status" | "priority" | "estimatedHours" | "createdAt"
     >();
     expectTypeOf(tasksTableConfig.defaultQuery).toEqualTypeOf<Query>();
-  });
-});
-
-interface Owned {
-  id: string;
-  code: string;
-  owner: { name: string; email: string };
-}
-
-describe("DataTableColumnConfigs", () => {
-  it("configures nested and computed columns by column id", () => {
-    const nested = {
-      owner_name: { variant: "text" },
-    } satisfies DataTableColumnConfigs<Owned>;
-    const dotted = {
-      // @ts-expect-error nested columns are configured by their derived id
-      "owner.name": {},
-    } satisfies DataTableColumnConfigs<Owned>;
-    const computed = {
-      codeLength: {},
-    } satisfies DataTableColumnConfigs<Owned, "codeLength">;
-    const unlisted = {
-      // @ts-expect-error computed ids must be listed
-      codeLength: {},
-    } satisfies DataTableColumnConfigs<Owned>;
-
-    expect([nested, dotted, computed, unlisted]).toHaveLength(4);
   });
 });
 
@@ -414,7 +379,7 @@ describe("serialize", () => {
   });
 
   it("writes the search only when the global filter is on", () => {
-    const table = createDataTableConfig({
+    const table = createDataTableConfig<Task>()({
       columns: TASK_COLUMNS,
       enableGlobalFilter: true,
     });

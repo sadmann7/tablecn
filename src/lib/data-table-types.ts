@@ -49,27 +49,25 @@ export type DataTableColumnId<TData> = DataTableColumnPathId<
   DeepKeys<TData> & string
 >;
 
-export type DataTableColumnConfigs<
-  TData = never,
-  TComputedId extends string = never,
-> = [TData] extends [never]
-  ? Record<string, DataTableColumnConfig>
-  : { [K in DataTableColumnId<TData> | TComputedId]?: DataTableColumnConfig };
-
-type KeysWhere<TRecord, TValue> = {
-  [K in keyof TRecord]: TRecord[K] extends TValue ? K : never;
-}[keyof TRecord] &
+export type FilterableColumnId<TColumns> = {
+  [K in keyof TColumns]-?: NonNullable<TColumns[K]> extends {
+    variant?: infer TVariant;
+  }
+    ? [Extract<TVariant, FilterVariant>] extends [never]
+      ? never
+      : K
+    : never;
+}[keyof TColumns] &
   string;
 
-export type FilterableColumnId<TColumns extends DataTableColumnConfigs> =
-  string extends keyof TColumns
-    ? string
-    : KeysWhere<TColumns, { variant: FilterVariant }>;
-
-export type SortableColumnId<TColumns extends DataTableColumnConfigs> = Exclude<
-  keyof TColumns & string,
-  KeysWhere<TColumns, { enableSorting: false }>
->;
+export type SortableColumnId<TColumns> = {
+  [K in keyof TColumns]-?: NonNullable<TColumns[K]> extends {
+    enableSorting: false;
+  }
+    ? never
+    : K;
+}[keyof TColumns] &
+  string;
 
 export type FilterVariant = (typeof FILTER_VARIANTS)[number];
 export type FilterOperator = keyof typeof FILTER_OPERATORS;

@@ -74,7 +74,7 @@ const columns = columnHelper.columns([
   }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     done: { variant: "boolean" },
     dueAt: { variant: "date" },

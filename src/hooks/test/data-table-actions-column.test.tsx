@@ -48,7 +48,7 @@ const data: Task[] = Array.from({ length: 3 }, (_, index) => ({
   title: `Task ${index}`,
 }));
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { title: {} },
   enableGlobalFilter: true,
 });

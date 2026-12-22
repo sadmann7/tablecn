@@ -115,7 +115,7 @@ describe.each(bases.map((base) => ({ name: base[0], base })))(
     });
 
     it("resets the join operator to the config default", () => {
-      const orConfig = createDataTableConfig({
+      const orConfig = createDataTableConfig<Task>()({
         columns: {
           title: { variant: "text" },
           status: { variant: "select" },
@@ -293,7 +293,7 @@ const data: Task[] = [
   { id: "3", title: "Ship it", status: "todo", done: false },
 ];
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     status: { variant: "select" },

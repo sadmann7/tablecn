@@ -54,12 +54,12 @@ const columns = columnHelper.columns([
   columnHelper.accessor("title", { id: "title", header: "Title" }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { title: {} },
   enableGlobalFilter: true,
 });
 
-const configWithoutSearch = createDataTableConfig({
+const configWithoutSearch = createDataTableConfig<Task>()({
   columns: { title: {} },
   enableGlobalFilter: false,
 });

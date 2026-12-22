@@ -48,7 +48,7 @@ const data: Task[] = [
   { id: "3", hours: 20 },
 ];
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { hours: { variant: "number" } },
   enableGlobalFilter: true,
 });

@@ -90,7 +90,7 @@ const tasks: Task[] = Array.from({ length: 6 }, (_, index) => ({
   status: index % 2 === 0 ? "todo" : "done",
 }));
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     status: { variant: "select" },
@@ -266,9 +266,7 @@ describe.each(bases)("useDataTable async states ($name)", (ui) => {
       function Harness() {
         const [query, setQuery] = React.useState<Query>(config.defaultQuery);
         const { table } = hooks.useDataTable({
-          config,
-          query,
-          onQueryChange: setQuery,
+          queryState: { config, query, onQueryChange: setQuery },
           columns,
           data: tasks.slice(0, 2),
           rowCount: 6,
@@ -439,9 +437,7 @@ describe("useDataTable with a controlled query", () => {
       const { query, onQueryChange } =
         radixUrlHooks.useDataTableUrlState(config);
       const { table } = radixHooks.useDataTable({
-        config,
-        query,
-        onQueryChange,
+        queryState: { config, query, onQueryChange },
         columns,
         data: tasks.slice(0, 2),
         rowCount: 6,
@@ -738,12 +734,14 @@ describe("useDataTable with a controlled query", () => {
       renders++;
       const [search, setSearch] = React.useState("?page=2");
       const { table } = radixHooks.useDataTable({
-        config,
-        query: config.parse(search),
-        onQueryChange: (next) => {
-          const nextSearch = config.serialize(next);
-          searches.push(nextSearch);
-          setSearch(nextSearch);
+        queryState: {
+          config,
+          query: config.parse(search),
+          onQueryChange: (next) => {
+            const nextSearch = config.serialize(next);
+            searches.push(nextSearch);
+            setSearch(nextSearch);
+          },
         },
         columns,
         data: tasks.slice(0, 2),
@@ -1049,11 +1047,13 @@ describe.each(bases)(
         const [query, setQuery] = React.useState<Query>(config.defaultQuery);
         ref.query = query;
         ref.table = hooks.useDataTable({
-          config,
-          query,
-          onQueryChange: (next) => {
-            setQuery(next);
-            if (next.page === 1) ref.table?.setPageIndex(4);
+          queryState: {
+            config,
+            query,
+            onQueryChange: (next) => {
+              setQuery(next);
+              if (next.page === 1) ref.table?.setPageIndex(4);
+            },
           },
           columns,
           data: tasks.slice(0, 2),
@@ -1208,9 +1208,7 @@ describe("useDataTableUrlState with server components", () => {
         radixUrlHooks.useDataTableUrlState(config);
       ref.onQueryChange = onQueryChange;
       ref.table = radixHooks.useDataTable({
-        config,
-        query,
-        onQueryChange,
+        queryState: { config, query, onQueryChange },
         columns,
         data: tasks.slice(0, 2),
         rowCount: 6,
@@ -1237,7 +1235,9 @@ describe("useDataTableUrlState with server components", () => {
 
   it("leaves the app's own search param alone without a global filter", async () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
-    const plainConfig = createDataTableConfig({ columns: { title: {} } });
+    const plainConfig = createDataTableConfig<Task>()({
+      columns: { title: {} },
+    });
 
     function Harness() {
       const { query, onQueryChange } =
@@ -1271,9 +1271,7 @@ describe("useDataTableUrlState with server components", () => {
           shallow: false,
         });
       const { table } = radixHooks.useDataTable({
-        config,
-        query,
-        onQueryChange,
+        queryState: { config, query, onQueryChange },
         isFetching: isPending,
         columns,
         data: tasks.slice(0, 2),
@@ -1312,9 +1310,7 @@ describe("useDataTableUrlState with server components", () => {
           shallow: false,
         });
       const { table } = radixHooks.useDataTable({
-        config,
-        query,
-        onQueryChange,
+        queryState: { config, query, onQueryChange },
         isFetching: isPending,
         columns,
         data: tasks.slice(0, 2),
@@ -1377,9 +1373,7 @@ function renderAsync(ui: Base, props: AsyncProps) {
   function Harness(harnessProps: AsyncProps) {
     const [query, setQuery] = React.useState<Query>(config.defaultQuery);
     const { table } = hooks.useDataTable({
-      config,
-      query,
-      onQueryChange: setQuery,
+      queryState: { config, query, onQueryChange: setQuery },
       columns,
       getRowId: (row) => row.id,
       ...harnessProps,
@@ -1441,18 +1435,20 @@ function renderControlled(
     ref.query = query;
     ref.setQuery = setQuery;
     const { table } = hooks.useDataTable({
-      config,
-      query: commitDelay > 0 ? config.parse(config.serialize(query)) : query,
-      onQueryChange: (next) => {
-        queries.push(next);
-        if (commitDelay > 0) {
-          setRenderCount((count) => count + 1);
-          if (isLatestOnly) clearTimeout(commitTimer);
-          commitTimer = setTimeout(
-            () => setQuery({ ...next, page: Math.min(next.page, maxPage) }),
-            commitDelay,
-          );
-        } else setQuery(next);
+      queryState: {
+        config,
+        query: commitDelay > 0 ? config.parse(config.serialize(query)) : query,
+        onQueryChange: (next) => {
+          queries.push(next);
+          if (commitDelay > 0) {
+            setRenderCount((count) => count + 1);
+            if (isLatestOnly) clearTimeout(commitTimer);
+            commitTimer = setTimeout(
+              () => setQuery({ ...next, page: Math.min(next.page, maxPage) }),
+              commitDelay,
+            );
+          } else setQuery(next);
+        },
       },
       columns,
       data: tasks.slice(0, 2),
@@ -1503,13 +1499,15 @@ function renderAnswering(
       ...initialQuery,
     });
     const { table } = hooks.useDataTable({
-      config,
-      query,
-      onQueryChange: (next) => {
-        const answer = createDeferred();
-        queries.push(next);
-        answers.push(answer);
-        return answer.promise;
+      queryState: {
+        config,
+        query,
+        onQueryChange: (next) => {
+          const answer = createDeferred();
+          queries.push(next);
+          answers.push(answer);
+          return answer.promise;
+        },
       },
       columns,
       data: tasks.slice(0, 2),

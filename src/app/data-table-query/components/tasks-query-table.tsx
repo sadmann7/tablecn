@@ -13,7 +13,8 @@ import { fetchTasks } from "../../lib/fetch-tasks";
 import { tasksTableConfig } from "../../lib/validations";
 
 export function TasksQueryTable() {
-  const { query, onQueryChange } = useDataTableUrlState(tasksTableConfig);
+  const queryState = useDataTableUrlState(tasksTableConfig);
+  const { query } = queryState;
   const tasks = useQuery({
     queryKey: ["tasks", query],
     queryFn: ({ signal }) => fetchTasks(query, { signal }),
@@ -22,9 +23,7 @@ export function TasksQueryTable() {
   });
 
   const { table } = useDataTable({
-    config: tasksTableConfig,
-    query,
-    onQueryChange,
+    queryState,
     columns: tasksApiColumns,
     data: tasks.data?.rows,
     rowCount: tasks.data?.rowCount,

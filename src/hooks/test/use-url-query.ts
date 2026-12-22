@@ -1,13 +1,11 @@
 import {
   type AnyDataTableConfig,
-  type InferDataTableQuery,
+  type DataTableQueryState,
 } from "@/lib/data-table-config";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 interface UrlQueryProps<TConfig extends AnyDataTableConfig> {
-  config: TConfig;
-  query: InferDataTableQuery<TConfig>;
-  onQueryChange: (query: InferDataTableQuery<TConfig>) => void;
+  queryState: DataTableQueryState<TConfig>;
 }
 
 export function useUrlQuery<TConfig extends AnyDataTableConfig>(
@@ -25,6 +23,5 @@ export function useUrlQuery<TConfig extends AnyDataTableConfig>(
   config: TConfig,
   mode?: "client" | "server",
 ): UrlQueryProps<TConfig> & { mode?: "client" | "server" } {
-  const { query, onQueryChange } = useDataTableUrlState(config);
-  return { config, query, onQueryChange, mode };
+  return { queryState: useDataTableUrlState(config), mode };
 }

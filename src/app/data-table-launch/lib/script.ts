@@ -132,18 +132,16 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
       description:
         "Paging, sorting, and filters go through the URL to your database.",
       code: [
-        "const { query, onQueryChange } =",
+        "const queryState =",
         "  useDataTableUrlState(config);",
         "",
         "const { table } = useDataTable({",
-        "  config,",
-        "  query,",
-        "  onQueryChange,",
+        "  queryState,",
         "  data,",
         "  rowCount,",
         "});",
       ],
-      highlightedLines: [1, 4, 5, 6],
+      highlightedLines: [1, 4],
     },
     steps: [
       ...urlSteps(700, "?status=todo"),
@@ -160,18 +158,16 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
       description:
         "Pass every row once. Sorting, filtering, and paging run locally.",
       code: [
-        "const { query, onQueryChange } =",
+        "const queryState =",
         "  useDataTableUrlState(config);",
         "",
         "const { table } = useDataTable({",
-        "  config,",
-        "  query,",
-        "  onQueryChange,",
+        "  queryState,",
         '  mode: "client",',
         "  data,",
         "});",
       ],
-      highlightedLines: [7],
+      highlightedLines: [5],
     },
     steps: [
       {

@@ -24,6 +24,8 @@ import {
   applyColumnConfig,
   applyLocalColumnRules,
   type DataTableConfigInternals,
+  type DataTableConfigRow,
+  type DataTableQueryState,
   getColumnRuleWarnings,
   getDataTableConfigInternals,
   type InferDataTableQuery,
@@ -82,9 +84,7 @@ type DataTableBaseProps<TData extends RowData> = Omit<
 };
 
 interface LocalQueryProps {
-  config?: undefined;
-  query?: undefined;
-  onQueryChange?: undefined;
+  queryState?: undefined;
   mode?: undefined;
   rowCount?: undefined;
   enableGlobalFilter?: boolean;
@@ -92,11 +92,13 @@ interface LocalQueryProps {
   initialState?: InitialTableState;
 }
 
-interface ControlledQueryProps<TConfig extends AnyDataTableConfig> {
-  config: TConfig;
-  query: InferDataTableQuery<TConfig>;
-  /** Saves the query. It may return a promise that settles once `query` holds the app's final answer. */
-  onQueryChange(query: InferDataTableQuery<TConfig>): unknown;
+interface ControlledQueryProps<
+  TData extends RowData,
+  TConfig extends AnyDataTableConfig,
+> {
+  queryState: DataTableQueryState<TConfig> & {
+    config: DataTableConfigRow<NoInfer<TData>>;
+  };
   enableGlobalFilter?: never;
   pageSizeOptions?: never;
   initialState?: Omit<InitialTableState, QueryStateKey>;
@@ -108,11 +110,11 @@ type UseDataTableProps<
 > = DataTableBaseProps<TData> &
   (
     | LocalQueryProps
-    | (ControlledQueryProps<TConfig> & {
+    | (ControlledQueryProps<TData, TConfig> & {
         mode?: "server";
         rowCount?: number;
       })
-    | (ControlledQueryProps<TConfig> & {
+    | (ControlledQueryProps<TData, TConfig> & {
         mode: "client";
         rowCount?: never;
       })
@@ -143,9 +145,7 @@ function useDataTable<
   TData extends RowData,
   TConfig extends AnyDataTableConfig = AnyDataTableConfig,
 >({
-  config,
-  query: queryProp,
-  onQueryChange,
+  queryState,
   mode,
   rowCount,
   data,
@@ -158,7 +158,10 @@ function useDataTable<
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   ...props
 }: UseDataTableProps<TData, TConfig>) {
-  const rules = config ? getDataTableConfigInternals(config) : undefined;
+  const queryProp = queryState?.query;
+  const rules = queryState
+    ? getDataTableConfigInternals(queryState.config)
+    : undefined;
   const isManual = rules !== undefined && mode !== "client";
   const configColumns = rules?.columns;
 
@@ -225,7 +228,7 @@ function useDataTable<
     latestPendingRef.current = sentPending;
     setPending(sentPending);
 
-    const answer = onQueryChange?.(
+    const answer = queryState?.onQueryChange(
       sentPending.query as InferDataTableQuery<TConfig>,
     );
     if (!(answer instanceof Promise)) return;

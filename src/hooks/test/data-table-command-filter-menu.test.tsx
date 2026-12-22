@@ -258,7 +258,7 @@ const data: Task[] = [
   { id: "3", title: "Ship it", status: "todo", done: false },
 ];
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     status: { variant: "select" },

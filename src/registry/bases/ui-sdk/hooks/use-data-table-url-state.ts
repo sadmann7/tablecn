@@ -8,6 +8,7 @@ import type { ColumnFilterItem } from "@/lib/data-table-types";
 import {
   type AnyDataTableConfig,
   type DataTableConfigInternals,
+  type DataTableQueryState,
   getDataTableConfigInternals,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
@@ -22,9 +23,10 @@ type UseDataTableUrlStateOptions = Pick<
   "history" | "scroll" | "shallow" | "clearOnDefault"
 >;
 
-interface DataTableUrlState<TQuery> {
-  query: TQuery;
-  onQueryChange: (query: TQuery) => Promise<unknown>;
+interface DataTableUrlState<
+  TConfig extends AnyDataTableConfig,
+> extends DataTableQueryState<TConfig> {
+  onQueryChange(query: InferDataTableQuery<TConfig>): Promise<unknown>;
   isPending: boolean;
 }
 
@@ -36,7 +38,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
     shallow = true,
     clearOnDefault,
   }: UseDataTableUrlStateOptions = {},
-): DataTableUrlState<InferDataTableQuery<TConfig>> {
+): DataTableUrlState<TConfig> {
   const rules = getDataTableConfigInternals(config);
   const parsers = React.useMemo(() => createUrlParsers(rules), [rules]);
   const { urlKeys, stateCodecs, filterCodecs, enableGlobalFilter } = rules;
@@ -131,7 +133,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
     [filterCodecs, stateCodecs, enableGlobalFilter, setValues],
   );
 
-  return { query, onQueryChange, isPending: !shallow && isPending };
+  return { config, query, onQueryChange, isPending: !shallow && isPending };
 }
 
 function createUrlParsers({

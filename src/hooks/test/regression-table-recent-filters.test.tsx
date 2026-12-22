@@ -29,7 +29,7 @@ interface Task {
   status: string;
 }
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { hours: { variant: "number" }, status: { variant: "select" } },
   enableGlobalFilter: true,
 });

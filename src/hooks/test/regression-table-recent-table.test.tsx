@@ -141,7 +141,7 @@ const columns = columnHelper.columns([
   }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { title: {}, status: { variant: "select" } },
   enableGlobalFilter: true,
 });

@@ -212,7 +212,7 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { title: {}, status: {} },
   enableGlobalFilter: true,
 });

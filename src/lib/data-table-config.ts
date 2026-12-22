@@ -5,7 +5,7 @@ import type {
   ColumnFilterItem,
   ColumnSortItem,
   DataTableColumnConfig,
-  DataTableColumnConfigs,
+  DataTableColumnId,
   DataTableQuery,
   FilterableColumnId,
   FilterVariant,
@@ -39,14 +39,15 @@ const configKey = Symbol("dataTableConfig");
 
 type DataTableKey = (typeof DATA_TABLE_KEYS)[number];
 
-type KnownColumnConfigs<TColumns> = {
-  [K in keyof TColumns]: Record<
-    Exclude<keyof TColumns[K], keyof DataTableColumnConfig>,
-    never
-  >;
+type ColumnConfigs = Record<string, DataTableColumnConfig>;
+
+type CheckedColumnConfigs<TColumns, TColumnId extends string> = {
+  [K in keyof TColumns]: K extends TColumnId
+    ? Record<Exclude<keyof TColumns[K], keyof DataTableColumnConfig>, never>
+    : `"${K & string}" is not a column of the row type.`;
 };
 
-type ConfigQuery<TColumns extends DataTableColumnConfigs> = DataTableQuery<
+type ConfigQuery<TColumns> = DataTableQuery<
   FilterableColumnId<TColumns>,
   SortableColumnId<TColumns>
 >;
@@ -58,10 +59,11 @@ export type DataTableSearchInput =
   | Record<string, string | readonly string[] | undefined>;
 
 export interface DataTableConfigOptions<
-  TColumns extends DataTableColumnConfigs,
+  TColumns,
+  TColumnId extends string = string,
 > {
   id?: string;
-  columns: TColumns & KnownColumnConfigs<TColumns>;
+  columns: TColumns & CheckedColumnConfigs<TColumns, TColumnId>;
   defaultSorting?: ColumnSortItem<NoInfer<SortableColumnId<TColumns>>>[];
   defaultPageSize?: number;
   pageSizeOptions?: readonly number[];
@@ -78,7 +80,7 @@ export interface DataTableStateCodecs {
 }
 
 export interface DataTableConfigInternals {
-  columns: DataTableColumnConfigs;
+  columns: ColumnConfigs;
   filterVariants: Record<string, FilterVariant>;
   urlKeys: Record<string, string>;
   defaultQuery: DataTableQuery;
@@ -88,9 +90,17 @@ export interface DataTableConfigInternals {
   filterCodecs: Record<string, DataTableCodec<ColumnFilterItem>>;
 }
 
+declare const rowType: unique symbol;
+
+export interface DataTableConfigRow<TData> {
+  // A parameter, so rows can have more fields than the config's row type.
+  readonly [rowType]?: (row: TData) => void;
+}
+
 export interface DataTableConfig<
-  TColumns extends DataTableColumnConfigs = DataTableColumnConfigs,
-> {
+  TData,
+  TColumns = ColumnConfigs,
+> extends DataTableConfigRow<TData> {
   readonly id: string | undefined;
   readonly defaultQuery: ConfigQuery<TColumns>;
   parse(search: DataTableSearchInput): ConfigQuery<TColumns>;
@@ -108,9 +118,139 @@ export type InferDataTableQuery<
   TConfig extends { parse: (search: never) => unknown },
 > = ReturnType<TConfig["parse"]>;
 
+export interface DataTableQueryState<TConfig extends AnyDataTableConfig> {
+  config: TConfig;
+  query: InferDataTableQuery<TConfig>;
+  /** Saves the query. It may return a promise that settles once `query` holds the app's final answer. */
+  onQueryChange(query: InferDataTableQuery<TConfig>): unknown;
+}
+
+type CreateDataTableConfig<
+  TData,
+  TColumnId extends string,
+> = unknown extends TData
+  ? { error: "Name the row type: createDataTableConfig<Task>()" }
+  : <const TColumns extends { [K in TColumnId]?: DataTableColumnConfig }>(
+      options: DataTableConfigOptions<TColumns, TColumnId>,
+    ) => DataTableConfig<TData, TColumns>;
+
 export function createDataTableConfig<
-  const TColumns extends DataTableColumnConfigs,
->({
+  TData = unknown,
+  TComputedId extends string = never,
+>() {
+  return createConfig as CreateDataTableConfig<
+    TData,
+    DataTableColumnId<TData> | TComputedId
+  >;
+}
+
+export function getDataTableConfigInternals(
+  config: AnyDataTableConfig,
+): DataTableConfigInternals {
+  return config[configKey];
+}
+
+export function applyColumnConfig<TData extends RowData>(
+  column: ColumnDef<DataTableFeatures, TData>,
+  configs: ColumnConfigs,
+): ColumnDef<DataTableFeatures, TData> {
+  if (getIsGroupColumn(column)) {
+    return {
+      ...column,
+      columns: column.columns.map((child) => applyColumnConfig(child, configs)),
+    };
+  }
+
+  const columnId = getColumnId(column);
+  const config =
+    columnId !== undefined && Object.hasOwn(configs, columnId)
+      ? configs[columnId]
+      : undefined;
+  if (!config) {
+    return { ...column, enableColumnFilter: false, enableSorting: false };
+  }
+  const { enableSorting, ...meta } = config;
+
+  return {
+    ...column,
+    enableColumnFilter: config.variant !== undefined,
+    enableSorting: enableSorting !== false,
+    meta: { ...column.meta, ...meta },
+  };
+}
+
+export function applyLocalColumnRules<TData extends RowData>(
+  column: ColumnDef<DataTableFeatures, TData>,
+): ColumnDef<DataTableFeatures, TData> {
+  if (getIsGroupColumn(column)) {
+    return { ...column, columns: column.columns.map(applyLocalColumnRules) };
+  }
+  return { ...column, enableColumnFilter: getIsLocalFilterColumn(column) };
+}
+
+export function getColumnRuleWarnings<TData extends RowData>(
+  columns: readonly ColumnDef<DataTableFeatures, TData>[],
+  configColumns: ColumnConfigs | undefined,
+) {
+  const warnings: { key: string; message: string }[] = [];
+
+  if (configColumns) {
+    const unmatchedIds = getUnmatchedConfigIds(configColumns, columns);
+    if (unmatchedIds.length > 0) {
+      warnings.push({
+        key: `unmatched:${unmatchedIds.join(",")}`,
+        message: `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`,
+      });
+    }
+  }
+
+  for (const column of getLeafColumns(columns)) {
+    const columnId = getColumnId(column);
+    if (columnId === undefined) continue;
+    const variant = column.meta?.variant;
+
+    if (!configColumns) {
+      if (column.enableColumnFilter === true && variant === undefined) {
+        warnings.push({
+          key: `no-variant:${columnId}`,
+          message: `useDataTable: "${columnId}" sets enableColumnFilter without meta.variant, so it filters as text. Set meta.variant instead.`,
+        });
+      }
+      continue;
+    }
+
+    if (variant !== undefined) {
+      warnings.push({
+        key: `variant:${columnId}`,
+        message: `useDataTable: "${columnId}" sets meta.variant, but the config decides filters. Move variant: "${variant}" to the config's columns.`,
+      });
+    }
+    if (
+      !Object.hasOwn(configColumns, columnId) &&
+      getHasAccessor(column) &&
+      column.enableSorting !== false
+    ) {
+      warnings.push({
+        key: `unlisted:${columnId}`,
+        message: `useDataTable: "${columnId}" isn't in the config, so it can't be sorted or filtered. Add ${columnId}: {} to the config's columns, or set enableSorting: false on the column.`,
+      });
+    }
+  }
+
+  return warnings;
+}
+
+export function getUnmatchedConfigIds<TData extends RowData>(
+  configs: ColumnConfigs,
+  columns: readonly ColumnDef<DataTableFeatures, TData>[],
+) {
+  const columnIds = new Set(
+    getLeafColumns(columns).map((column) => getColumnId(column)),
+  );
+  return Object.keys(configs).filter((columnId) => !columnIds.has(columnId));
+}
+
+function createConfig<TColumns extends ColumnConfigs>({
   id,
   columns,
   defaultSorting = [],
@@ -118,14 +258,14 @@ export function createDataTableConfig<
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   defaultJoinOperator = "and",
   enableGlobalFilter = false,
-}: DataTableConfigOptions<TColumns>): DataTableConfig<TColumns> {
+}: DataTableConfigOptions<TColumns>): DataTableConfig<never, TColumns> {
   if (id === "") {
     throw new Error("Data table id must not be empty.");
   }
 
   const filterVariants = getFilterVariants<TColumns>(columns);
   const filterableIds = getKeys(filterVariants);
-  const reservedId = filterableIds.find(getIsDataTableKey);
+  const reservedId: string | undefined = filterableIds.find(getIsDataTableKey);
   if (reservedId !== undefined) {
     throw new Error(
       `Data table column id "${reservedId}" is reserved for the ${reservedId} query key. Rename the column or turn off its filter.`,
@@ -259,115 +399,7 @@ export function createDataTableConfig<
   });
 }
 
-export function getDataTableConfigInternals(
-  config: AnyDataTableConfig,
-): DataTableConfigInternals {
-  return config[configKey];
-}
-
-export function applyColumnConfig<TData extends RowData>(
-  column: ColumnDef<DataTableFeatures, TData>,
-  configs: DataTableColumnConfigs,
-): ColumnDef<DataTableFeatures, TData> {
-  if (getIsGroupColumn(column)) {
-    return {
-      ...column,
-      columns: column.columns.map((child) => applyColumnConfig(child, configs)),
-    };
-  }
-
-  const columnId = getColumnId(column);
-  const config =
-    columnId !== undefined && Object.hasOwn(configs, columnId)
-      ? configs[columnId]
-      : undefined;
-  if (!config) {
-    return { ...column, enableColumnFilter: false, enableSorting: false };
-  }
-  const { enableSorting, ...meta } = config;
-
-  return {
-    ...column,
-    enableColumnFilter: config.variant !== undefined,
-    enableSorting: enableSorting !== false,
-    meta: { ...column.meta, ...meta },
-  };
-}
-
-export function applyLocalColumnRules<TData extends RowData>(
-  column: ColumnDef<DataTableFeatures, TData>,
-): ColumnDef<DataTableFeatures, TData> {
-  if (getIsGroupColumn(column)) {
-    return { ...column, columns: column.columns.map(applyLocalColumnRules) };
-  }
-  return { ...column, enableColumnFilter: getIsLocalFilterColumn(column) };
-}
-
-export function getColumnRuleWarnings<TData extends RowData>(
-  columns: readonly ColumnDef<DataTableFeatures, TData>[],
-  configColumns: DataTableColumnConfigs | undefined,
-) {
-  const warnings: { key: string; message: string }[] = [];
-
-  if (configColumns) {
-    const unmatchedIds = getUnmatchedConfigIds(configColumns, columns);
-    if (unmatchedIds.length > 0) {
-      warnings.push({
-        key: `unmatched:${unmatchedIds.join(",")}`,
-        message: `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`,
-      });
-    }
-  }
-
-  for (const column of getLeafColumns(columns)) {
-    const columnId = getColumnId(column);
-    if (columnId === undefined) continue;
-    const variant = column.meta?.variant;
-
-    if (!configColumns) {
-      if (column.enableColumnFilter === true && variant === undefined) {
-        warnings.push({
-          key: `no-variant:${columnId}`,
-          message: `useDataTable: "${columnId}" sets enableColumnFilter without meta.variant, so it filters as text. Set meta.variant instead.`,
-        });
-      }
-      continue;
-    }
-
-    if (variant !== undefined) {
-      warnings.push({
-        key: `variant:${columnId}`,
-        message: `useDataTable: "${columnId}" sets meta.variant, but the config decides filters. Move variant: "${variant}" to the config's columns.`,
-      });
-    }
-    if (
-      !Object.hasOwn(configColumns, columnId) &&
-      getHasAccessor(column) &&
-      column.enableSorting !== false
-    ) {
-      warnings.push({
-        key: `unlisted:${columnId}`,
-        message: `useDataTable: "${columnId}" isn't in the config, so it can't be sorted or filtered. Add ${columnId}: {} to the config's columns, or set enableSorting: false on the column.`,
-      });
-    }
-  }
-
-  return warnings;
-}
-
-export function getUnmatchedConfigIds<TData extends RowData>(
-  configs: DataTableColumnConfigs,
-  columns: readonly ColumnDef<DataTableFeatures, TData>[],
-) {
-  const columnIds = new Set(
-    getLeafColumns(columns).map((column) => getColumnId(column)),
-  );
-  return Object.keys(configs).filter((columnId) => !columnIds.has(columnId));
-}
-
-function getFilterVariants<TColumns extends DataTableColumnConfigs>(
-  columns: TColumns,
-) {
+function getFilterVariants<TColumns extends ColumnConfigs>(columns: TColumns) {
   const variants: Record<string, FilterVariant> = {};
 
   for (const [columnId, config] of Object.entries(columns)) {
@@ -377,9 +409,7 @@ function getFilterVariants<TColumns extends DataTableColumnConfigs>(
   return variants as Record<FilterableColumnId<TColumns>, FilterVariant>;
 }
 
-function getSortableIds<TColumns extends DataTableColumnConfigs>(
-  columns: TColumns,
-) {
+function getSortableIds<TColumns extends ColumnConfigs>(columns: TColumns) {
   return Object.keys(columns).filter(
     (columnId) => columns[columnId]?.enableSorting !== false,
   ) as SortableColumnId<TColumns>[];

@@ -67,7 +67,7 @@ const columns = columnHelper.columns([
   }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     tags: { variant: "select" },

@@ -283,7 +283,7 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
   status: index % 2 ? "todo" : "done",
 }));
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { title: {}, status: { variant: "select" } },
   enableGlobalFilter: true,
 });

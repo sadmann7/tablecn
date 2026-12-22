@@ -136,7 +136,7 @@ const columns = columnHelper.columns([
   columnHelper.accessor("priority", { id: "priority" }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     status: { variant: "select" },
@@ -150,11 +150,9 @@ type TestTableOptions = Partial<UseDataTableProps<Task>> & {
 };
 
 function useTestDataTable({ shallow, ...props }: TestTableOptions) {
-  const { query, onQueryChange } = useDataTableUrlState(config, { shallow });
+  const queryState = useDataTableUrlState(config, { shallow });
   return useDataTable<Task>({
-    config,
-    query,
-    onQueryChange,
+    queryState,
     data: [],
     columns,
     rowCount: 100,

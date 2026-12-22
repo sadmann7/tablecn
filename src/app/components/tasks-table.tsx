@@ -240,18 +240,15 @@ export function TasksTable({
   );
 
   const isClientMode = dataMode === "client";
-  const { query, onQueryChange, isPending } = useDataTableUrlState(
-    tasksTableConfig,
-    { shallow: isClientMode },
-  );
+  const queryState = useDataTableUrlState(tasksTableConfig, {
+    shallow: isClientMode,
+  });
 
   const { table } = useDataTable({
-    config: tasksTableConfig,
-    query,
-    onQueryChange,
+    queryState,
     ...(isClientMode
       ? { mode: "client" }
-      : { rowCount, isFetching: isPending }),
+      : { rowCount, isFetching: queryState.isPending }),
     data,
     error,
     columns,

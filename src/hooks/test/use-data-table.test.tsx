@@ -80,7 +80,7 @@ describe("useDataTable", () => {
 
   it("reads filters in URL order under an id", () => {
     const { result } = renderDataTable("?t.status=todo&page=2&t.title=bug", {
-      config: createDataTableConfig({ id: "t", columns: tableColumns }),
+      config: createDataTableConfig<Task>()({ id: "t", columns: tableColumns }),
     });
 
     expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
@@ -115,7 +115,7 @@ describe("useDataTable", () => {
 
   it("only reads sorting for sortable columns", () => {
     const { result } = renderDataTable("?sort=code.asc", {
-      config: createDataTableConfig({
+      config: createDataTableConfig<Task>()({
         columns: tableColumns,
         defaultSorting: [{ id: "title", desc: true }],
       }),
@@ -500,7 +500,7 @@ describe("useDataTable", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     renderDataTable("", {
-      config: createDataTableConfig({
+      config: createDataTableConfig<Task, "titel">()({
         columns: { ...tableColumns, titel: { variant: "text" } },
       }),
     });
@@ -539,7 +539,7 @@ describe("useDataTable", () => {
 
   it("uses the config's page size when the URL does not set one", () => {
     const { result } = renderDataTable("", {
-      config: createDataTableConfig({
+      config: createDataTableConfig<Task>()({
         columns: tableColumns,
         defaultPageSize: 25,
       }),
@@ -677,7 +677,7 @@ describe("useDataTable", () => {
       id: string;
       owner: { name: string };
     }
-    const ownedConfig = createDataTableConfig({
+    const ownedConfig = createDataTableConfig<Owned>()({
       columns: { owner_name: { variant: "text" } },
     });
     const ownedHelper = createColumnHelper<DataTableFeatures, Owned>();
@@ -723,7 +723,7 @@ describe("useDataTable", () => {
     const { result, getLastSearch } = renderDataTable(
       "?t.page=2&t.sort=title.asc&t.title=bug&t.search=x&title=other&page=9",
       {
-        config: createDataTableConfig({
+        config: createDataTableConfig<Task>()({
           id: "t",
           columns: tableColumns,
           enableGlobalFilter: true,
@@ -755,8 +755,18 @@ describe("useDataTable", () => {
   it("keeps two tables with different ids on one page apart", async () => {
     const { result, getLastSearch } = renderDataTables(
       "?a.page=2&b.title=bug",
-      { config: createDataTableConfig({ id: "a", columns: tableColumns }) },
-      { config: createDataTableConfig({ id: "b", columns: tableColumns }) },
+      {
+        config: createDataTableConfig<Task>()({
+          id: "a",
+          columns: tableColumns,
+        }),
+      },
+      {
+        config: createDataTableConfig<Task>()({
+          id: "b",
+          columns: tableColumns,
+        }),
+      },
     );
 
     expect(result.current.first.table.state.pagination.pageIndex).toBe(1);
@@ -820,7 +830,7 @@ describe("useDataTable", () => {
 
   it("applies the config to the columns", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const config = createDataTableConfig({
+    const config = createDataTableConfig<Task>()({
       columns: {
         code: { variant: "text" },
         title: { enableSorting: false },
@@ -850,7 +860,7 @@ describe("useDataTable", () => {
   });
 
   it("uses the config's defaults", () => {
-    const config = createDataTableConfig({
+    const config = createDataTableConfig<Task>()({
       columns: tableColumns,
       defaultSorting: [{ id: "title", desc: true }],
       defaultPageSize: 25,
@@ -870,7 +880,7 @@ describe("useDataTable", () => {
   });
 
   it("takes the join operator, global filter and page sizes from the config", () => {
-    const config = createDataTableConfig({
+    const config = createDataTableConfig<Task>()({
       columns: tableColumns,
       defaultJoinOperator: "or",
       enableGlobalFilter: false,
@@ -976,12 +986,14 @@ const tableColumns = {
   status: { variant: "select" },
 } as const;
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: tableColumns,
   enableGlobalFilter: true,
 });
 
-const configWithoutSearch = createDataTableConfig({ columns: tableColumns });
+const configWithoutSearch = createDataTableConfig<Task>()({
+  columns: tableColumns,
+});
 
 const columns = columnHelper.columns([
   columnHelper.accessor("code", { id: "code", enableSorting: false }),
@@ -1009,13 +1021,11 @@ function useTestDataTable({
   shallow,
   ...props
 }: TestTableOptions) {
-  const { query, onQueryChange } = useDataTableUrlState(tableConfig, {
+  const queryState = useDataTableUrlState(tableConfig, {
     shallow,
   });
   return useDataTable<Task>({
-    config: tableConfig,
-    query,
-    onQueryChange,
+    queryState,
     mode,
     data,
     columns,

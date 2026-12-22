@@ -59,7 +59,7 @@ describe.each([
 });
 
 describe("TasksTableActionBar", () => {
-  const config = createDataTableConfig({ columns: { title: {} } });
+  const config = createDataTableConfig<Task>()({ columns: { title: {} } });
   const tasks = Array.from({ length: 5 }, (_, index) => ({
     id: `task-${index}`,
     title: `Task ${index}`,

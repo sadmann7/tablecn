@@ -132,10 +132,28 @@ ${LINKS}`,
     ],
     body: `## Usage
 
-\`useDataTable\` takes the query as a controlled \`query\` and \`onQueryChange\` pair, like an input's \`value\` and \`onChange\`. \`useDataTableUrlState\` keeps that pair in the URL:
+A config names the row type and lists the columns the table filters and sorts by:
 
 \`\`\`tsx
-const { query, onQueryChange } = useDataTableUrlState(tasksTableConfig);
+export const tasksTableConfig = createDataTableConfig<Task>()({
+  columns: {
+    title: { variant: "text" },
+    status: { variant: "select" },
+    createdAt: { variant: "date" },
+  },
+  defaultSorting: [{ id: "createdAt", desc: true }],
+});
+\`\`\`
+
+- The call has two steps because TypeScript can't infer the columns in a call that already names the row type.
+- A column id the row type doesn't have is a type error, and so is default sorting on a column that isn't listed or has \`enableSorting: false\`. A nested field joins its path with \`_\`, as in \`owner_name\`.
+- Name the ids of computed columns second: \`createDataTableConfig<Task, "total">()({ ... })\`.
+
+\`useDataTable\` takes the query as one controlled \`queryState\` object: the config, the \`query\` and its \`onQueryChange\`. \`useDataTableUrlState\` keeps the query in the URL and returns that object:
+
+\`\`\`tsx
+const queryState = useDataTableUrlState(tasksTableConfig);
+const { query } = queryState;
 const tasks = useQuery({
   queryKey: ["tasks", query],
   queryFn: ({ signal }) => fetchTasks(query, { signal }),
@@ -143,9 +161,7 @@ const tasks = useQuery({
   retry: 1,
 });
 const { table } = useDataTable({
-  config: tasksTableConfig,
-  query,
-  onQueryChange,
+  queryState,
   columns,
   data: tasks.data?.rows,
   rowCount: tasks.data?.rowCount,
@@ -166,20 +182,26 @@ const { table } = useDataTable({
 
 ### Other places to keep the query
 
-The pair works with any state. React state needs no extra hook:
+Any state works, and the object can be built inline. React state needs no extra hook:
 
 \`\`\`tsx
 const [query, setQuery] = React.useState(tasksTableConfig.defaultQuery);
-const { table } = useDataTable({ config: tasksTableConfig, query, onQueryChange: setQuery, ... });
+const { table } = useDataTable({
+  queryState: { config: tasksTableConfig, query, onQueryChange: setQuery },
+  ...
+});
 \`\`\`
 
 A router reads the query from its search params and writes it back with \`config.serialize\`:
 
 \`\`\`tsx
 const { table } = useDataTable({
-  config: tasksTableConfig,
-  query: tasksTableConfig.parse(searchParams),
-  onQueryChange: (next) => router.replace(pathname + tasksTableConfig.serialize(next)),
+  queryState: {
+    config: tasksTableConfig,
+    query: tasksTableConfig.parse(searchParams),
+    onQueryChange: (next) =>
+      router.replace(pathname + tasksTableConfig.serialize(next)),
+  },
   ...
 });
 \`\`\`
@@ -206,10 +228,11 @@ async function onQueryChange(next) {
 
 ### Server and client tables
 
+- The rows in \`data\` need every field of the config's row type, and can have more.
 - A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
 - With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.
-- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`config\`, \`query\` and \`onQueryChange\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, or moves to the last page if its own is gone, and goes back to page 1 when sorting or filters do.
-- To use one config under two ids, keep its options in an object and call \`createDataTableConfig({ ...options, id })\` for each. A finished config can't be spread.
+- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`queryState\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, or moves to the last page if its own is gone, and goes back to page 1 when sorting or filters do.
+- To use one config under two ids, wrap the call in a function that takes the \`id\` and call it for each. A finished config can't be spread.
 
 ${INSTALL}
 
