@@ -1925,6 +1925,8 @@ function useCellEditorPosition(
     // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
+    const grid = anchor.closest<HTMLElement>('[role="grid"]');
+    let openScrollLeft: number | undefined;
     let placement = DEFAULT_CELL_EDITOR_PLACEMENT;
     const position = () => {
       const origin = editor.offsetParent?.getBoundingClientRect();
@@ -1963,13 +1965,22 @@ function useCellEditorPosition(
       );
     };
     const place = () => {
-      placement = getCellEditorPlacement({ anchor, editor, overlap });
+      placement = getCellEditorPlacement({
+        anchor,
+        editor,
+        overlap,
+        openScrollLeft,
+      });
       setIsEditorBehindPinned?.(placement.isBehindPinned);
       position();
     };
 
     place();
-    const resizeObserver = new ResizeObserver(place);
+    // The first call comes once the cell has scrolled into view.
+    const resizeObserver = new ResizeObserver(() => {
+      openScrollLeft ??= grid?.scrollLeft;
+      place();
+    });
     resizeObserver.observe(editor);
     resizeObserver.observe(anchor);
     // Rows and columns move the cell through style changes, not resizes.
@@ -1984,7 +1995,6 @@ function useCellEditorPosition(
     }
     // Pinned cells stay put while the layer scrolls with the rows.
     const onScroll = () => flushSync(position);
-    const grid = anchor.closest<HTMLElement>('[role="grid"]');
     grid?.addEventListener("scroll", onScroll, { passive: true });
     if (grid) resizeObserver.observe(grid);
     return () => {

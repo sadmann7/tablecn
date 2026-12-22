@@ -1741,10 +1741,12 @@ export function getCellEditorPlacement({
   anchor,
   editor,
   overlap,
+  openScrollLeft,
 }: {
   anchor: HTMLElement;
   editor: HTMLElement;
   overlap: boolean;
+  openScrollLeft?: number;
 }): CellEditorPlacement {
   const grid = anchor.closest<HTMLElement>('[role="grid"]');
   if (!grid) return DEFAULT_CELL_EDITOR_PLACEMENT;
@@ -1782,10 +1784,19 @@ export function getCellEditorPlacement({
       ? "bottom"
       : "top";
 
-  const cellInset = isRtl ? right - cell.right : cell.left - left;
+  // Over the pins, the shift stays what it was on open, so an editor that resizes after a scroll doesn't jump off its cell.
+  const scrolledBy =
+    isBehindPinned ||
+    openScrollLeft === undefined ||
+    anchor.dataset.pinned !== undefined
+      ? 0
+      : grid.scrollLeft - openScrollLeft;
+  const cellInset = isRtl
+    ? right - cell.right - scrolledBy
+    : cell.left - left + scrolledBy;
   const maxInset = Math.max(right - left - editor.offsetWidth, 0);
   let shift = cellInset - clamp(cellInset, 0, maxInset);
-  // Behind the pins, the editor scrolls with its cell and has to keep covering it.
+  // Behind the pins, the editor has to keep covering its cell wherever it scrolls.
   if (isBehindPinned) {
     shift = clamp(shift, 0, Math.max(editor.offsetWidth - cell.width, 0));
   }

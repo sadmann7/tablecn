@@ -1906,8 +1906,15 @@ function useCellEditorPlacement(
     // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
+    const grid = anchor.closest<HTMLElement>('[role="grid"]');
+    let openScrollLeft: number | undefined;
     const update = () => {
-      const next = getCellEditorPlacement({ anchor, editor, overlap });
+      const next = getCellEditorPlacement({
+        anchor,
+        editor,
+        overlap,
+        openScrollLeft,
+      });
       setIsEditorBehindPinned?.(next.isBehindPinned);
       setPlacement((prev) =>
         isSameCellEditorPlacement(prev, next) ? prev : next,
@@ -1915,10 +1922,13 @@ function useCellEditorPlacement(
     };
 
     update();
-    const observer = new ResizeObserver(update);
+    // The first call comes once the cell has scrolled into view.
+    const observer = new ResizeObserver(() => {
+      openScrollLeft ??= grid?.scrollLeft;
+      update();
+    });
     observer.observe(editor);
     observer.observe(anchor);
-    const grid = anchor.closest<HTMLElement>('[role="grid"]');
     if (grid) observer.observe(grid);
     return () => {
       observer.disconnect();

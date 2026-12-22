@@ -101,6 +101,34 @@ for (const base of ["radix", "base", "ui-sdk"]) {
           }
         });
       }
+
+      test("an editor over the pins stays on its cell when it grows after a scroll", async ({
+        page,
+      }) => {
+        await pin(page, "name", startSide);
+        await cell(page, "age").click();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await focusColumn(page, LONG_TEXT_COLUMN);
+        await page.keyboard.press("Enter");
+        await expect.poll(() => getHiddenWidth(page)).toBe(0);
+
+        const target = cell(page, LONG_TEXT_COLUMN);
+        const getOffset = async () =>
+          Math.round((await getBox(editor(page))).x - (await getBox(target)).x);
+        const offset = await getOffset();
+        const { height } = await getBox(editor(page));
+        await scrollBy(page, dir === "rtl" ? -120 : 120);
+        await editor(page)
+          .getByRole("textbox")
+          .evaluate((node: HTMLElement) => {
+            node.style.minHeight = `${node.offsetHeight + 60}px`;
+          });
+        await expect
+          .poll(async () => (await getBox(editor(page))).height)
+          .toBeGreaterThan(height);
+
+        expect(await getOffset()).toBe(offset);
+      });
     });
   }
 }

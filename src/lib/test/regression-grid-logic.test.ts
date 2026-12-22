@@ -259,7 +259,7 @@ describe("getCellEditorPlacement", () => {
 
   it.each([
     { state: "past the right edge", pins: [180, 60], cellLeft: 180 },
-    { state: "under end pins", pins: [40, 240], cellLeft: 40 },
+    { state: "under end pins", pins: [100, 170], cellLeft: 100 },
     { state: "under pins on both sides", pins: [120, 120], cellLeft: 120 },
     { state: "beyond pins wider than the grid", pins: [300, 0], cellLeft: 300 },
     { state: "left of the grid", pins: [40, 300], cellLeft: -60 },
@@ -306,6 +306,42 @@ describe("getCellEditorPlacement", () => {
         }
         grid.remove();
       }
+    },
+  );
+
+  it.each([false, true])(
+    "an editor over the pins keeps its place on its cell after a scroll (rtl: %s)",
+    (isRtl) => {
+      const mirror = (left: number, width: number) =>
+        isRtl ? 276 - left - width : left;
+      let cellLeft = 180;
+      const anchor = createCell({ left: 0, width: 200 });
+      anchor.getBoundingClientRect = () =>
+        new DOMRect(mirror(cellLeft, 200), 0, 200, 36);
+      const start = createCell({
+        pinned: "start",
+        left: mirror(0, 180),
+        width: 180,
+      });
+      const grid = createGrid(276, [start, anchor]);
+      grid.style.direction = isRtl ? "rtl" : "ltr";
+      const editor = document.createElement("div");
+      Object.defineProperty(editor, "offsetWidth", { value: 274 });
+      const place = () =>
+        getCellEditorPlacement({
+          anchor,
+          editor,
+          overlap: true,
+          openScrollLeft: 0,
+        }).alignOffset;
+      const openOffset = place();
+
+      cellLeft -= 300;
+      grid.scrollLeft = isRtl ? -300 : 300;
+
+      expect(openOffset).toBe(-178);
+      expect(place()).toBe(openOffset);
+      grid.remove();
     },
   );
 });
