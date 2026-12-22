@@ -159,10 +159,10 @@ const { table } = useDataTable({
 - Pass \`data\` as \`undefined\` until rows arrive, not \`[]\`: \`[]\` means an empty result. \`placeholderData: keepPreviousData\` keeps the previous page on screen while the next one loads.
 - Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
-- Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once. Text typed in the last 300 ms before the table unmounts isn't sent, because \`onQueryChange\` could then change a page the user already left.
+- Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once. Text still waiting for that pause when the table unmounts isn't sent, because \`onQueryChange\` could then change a page the user already left.
 - The table shows its latest change until \`query\` catches up, so a router that commits a step later doesn't undo typed text or a sort. Pass every query back through \`query\`; the table keeps showing a change the app drops.
 - When the app commits a different query than the last one it was sent, such as a clamped page, the table follows it. If that query matches an earlier change, the table first waits 0.8 seconds for a newer one. Pass \`isFetching\` while a slow router is still working, and the wait starts when it ends. To skip the guess, return a promise from \`onQueryChange\`, as below.
-- The table shows the page in \`query\` even past the last page, and Previous goes to the last one. Clamp the page on the server if a stale link should land on the last page instead.
+- The table shows the page in \`query\` even past the last page, and Previous goes to the last one when \`rowCount\` is set. Clamp the page on the server if a stale link should land on the last page instead.
 
 ### Other places to keep the query
 
@@ -208,7 +208,7 @@ async function onQueryChange(next) {
 
 - A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
 - With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.
-- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`config\`, \`query\` and \`onQueryChange\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes and goes back to page 1 when sorting or filters do.
+- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`config\`, \`query\` and \`onQueryChange\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, or moves to the last page if its own is gone, and goes back to page 1 when sorting or filters do.
 - To use one config under two ids, keep its options in an object and call \`createDataTableConfig({ ...options, id })\` for each. A finished config can't be spread.
 
 ${INSTALL}

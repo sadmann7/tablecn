@@ -355,8 +355,13 @@ function useDataTable<
         pageIndex: latest.page - 1,
         pageSize: latest.perPage,
       });
+      const isRowCountCurrent =
+        rowCount !== undefined && getRowsKey(latest) === getRowsKey(current);
+      const lastPage = isRowCountCurrent
+        ? Math.max(Math.ceil(rowCount / next.pageSize), 1)
+        : Number.POSITIVE_INFINITY;
       updateQuery(current, {
-        page: next.pageIndex + 1,
+        page: Math.min(next.pageIndex + 1, lastPage),
         perPage: next.pageSize,
       });
     }
@@ -446,7 +451,13 @@ function useDataTable<
       onRetry,
       ...(rules && query ? getControlledOptions(query, rules) : undefined),
       pageCount: isManual
-        ? getServerPageCount(data?.length ?? 0, rowCount, page, perPage, status)
+        ? getUnknownTotalPageCount(
+            data?.length ?? 0,
+            rowCount,
+            page,
+            perPage,
+            status,
+          )
         : undefined,
       rowCount: isManual ? rowCount : undefined,
       autoResetPageIndex: false,
@@ -456,6 +467,14 @@ function useDataTable<
     },
     selectTableState,
   );
+
+  React.useLayoutEffect(() => {
+    if (rules || data === undefined) return;
+    const lastPageIndex = Math.max(table.getPageCount() - 1, 0);
+    if (table.state.pagination.pageIndex > lastPageIndex) {
+      table.setPageIndex(lastPageIndex);
+    }
+  });
 
   return { table };
 }
@@ -477,14 +496,14 @@ function getDataTableStatus({
   return "idle";
 }
 
-function getServerPageCount(
+function getUnknownTotalPageCount(
   rowsOnPage: number,
   rowCount: number | undefined,
   page: number,
   perPage: number,
   status: DataTableStatus,
 ) {
-  if (rowCount !== undefined) return Math.ceil(rowCount / perPage);
+  if (rowCount !== undefined) return undefined;
   return status === "idle" && rowsOnPage < perPage ? page : -1;
 }
 
@@ -527,7 +546,13 @@ function getSentPending(pending: PendingQuery): PendingQuery {
 
 function getSettledPending(pending: PendingQuery): PendingQuery | null {
   if (pending.isSent) return null;
-  return { ...pending, baseKey: null };
+  return {
+    ...pending,
+    baseKey: null,
+    sentKeys: [],
+    isAnswered: false,
+    answer: null,
+  };
 }
 
 function getCommittedPending(
@@ -536,8 +561,13 @@ function getCommittedPending(
   queryKey: string,
 ): PendingQuery | null {
   const index = pending.sentKeys.indexOf(queryKey);
-  const isOutsideChange = index === -1 && !!pending.answer && !pending.isSent;
-  if (pending.baseKey === null || isOutsideChange) {
+  const isSettled = pending.baseKey === null;
+  const isOutsideChange =
+    index === -1 &&
+    !pending.isSent &&
+    pending.answer !== null &&
+    pending.sentKeys.length === 0;
+  if (isSettled || isOutsideChange) {
     return getRebasedPending(pending, query, queryKey);
   }
   const isAtBase = pending.isSent && pending.key === pending.baseKey;
@@ -569,14 +599,11 @@ function getRebasedPending(
   const key = getQueryKey(next);
   if (key === queryKey) return null;
   return {
+    ...pending,
     query: next,
     key,
     baseKey: queryKey,
     sentQuery: query,
-    sentKeys: [],
-    isSent: false,
-    isAnswered: false,
-    answer: null,
   };
 }
 

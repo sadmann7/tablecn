@@ -385,6 +385,19 @@ describe.each(bases)("useDataTable without a config ($name)", ({ hooks }) => {
     }
   });
 
+  it("moves to the last page when the current page loses its rows", async () => {
+    const app = renderLocal(hooks);
+    act(() => app.getTable().setPageIndex(2));
+
+    app.setData(tasks.slice(0, 4));
+    await flushMicrotasks();
+    expect(app.getTable().state.pagination.pageIndex).toBe(1);
+
+    app.setData(tasks.slice(0, 1));
+    await flushMicrotasks();
+    expect(app.getTable().getRowModel().rows).toHaveLength(1);
+  });
+
   it("keeps the first page an app starts on", async () => {
     const app = renderLocal(hooks, { pageIndex: 2 });
     await flushMicrotasks();
@@ -544,6 +557,23 @@ describe("useDataTable with a controlled query", () => {
 
     expect(queries.map((query) => query.page)).toEqual([3]);
   });
+
+  it.each(bases)(
+    "counts pages with a page size set in the same event ($name)",
+    (ui) => {
+      const { getQuery, getTable } = renderControlled(
+        { perPage: 10 },
+        { hooks: ui.hooks },
+      );
+
+      act(() => {
+        getTable().setPageSize(2);
+        getTable().setPageIndex(2);
+      });
+
+      expect(getQuery()).toMatchObject({ page: 3, perPage: 2 });
+    },
+  );
 
   it("shows a page past the end as it is and goes back to the last page", () => {
     const { queries, getTable } = renderControlled({ page: 9 });
@@ -1093,6 +1123,24 @@ describe.each(bases)(
 
       expect(app.getPage()).toBe(1);
       expect(app.getTable().state.globalFilter).toBe("bug");
+    });
+
+    it("keeps a change the app hasn't answered when another query lands while typing", () => {
+      const app = renderAnswering(hooks);
+      const sorting = [{ id: "title" as const, desc: true }];
+
+      act(() => app.getTable().setSorting(sorting));
+      act(() => app.getTable().setGlobalFilter("bug"));
+      act(() => app.setQuery({ ...config.defaultQuery, perPage: 10 }));
+      expect(app.getTable().state.sorting).toEqual(sorting);
+      act(() => app.setQuery({ ...config.defaultQuery, perPage: 10, sorting }));
+      expect(app.getTable().state.globalFilter).toBe("bug");
+      advance(300);
+
+      expect(app.queries.at(-1)).toMatchObject({
+        sorting,
+        globalFilter: "bug",
+      });
     });
 
     it("sends typed text on top of an outside change made while a promise is open", () => {
