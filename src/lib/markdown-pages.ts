@@ -235,7 +235,7 @@ async function onQueryChange(next) {
 - Return a native promise and settle it once \`query\` holds the final answer. TanStack Router's \`navigate\` already returns such a promise. \`useDataTableUrlState\` returns one too.
 - Only the promise for the newest change counts, so older ones can settle in any order. Ignore their answers too, as above, or a slow one replaces a newer \`query\`.
 - Text the table hasn't sent yet stays when a promise settles, and goes out on top of the final \`query\`.
-- A rejection also puts the table back on \`query\`. The table doesn't catch the error, so handle it with \`try\` and \`catch\` inside \`onQueryChange\`, or return the promise that \`.catch()\` gives you.
+- A rejection also puts the table back on \`query\`. The table doesn't catch the error, so handle it with \`try\` and \`catch\` inside \`onQueryChange\`, or return the promise that \`.catch()\` gives you. Set \`query\` only once the change is accepted, because the table treats a later rollback as a new query.
 - The table stays on the change while a promise is open, unless \`query\` reaches that change first. A promise that never settles is replaced by the user's next change.
 
 ### Server and client tables

@@ -502,10 +502,11 @@ function useDataTable<
         settledRowsRef.current = { data, queryKey: shownKey };
       }
       if (settledRowsRef.current?.queryKey !== shownKey) return;
-      if (rowCount === undefined || data?.length !== 0) return;
+      if (rowCount === undefined) return;
     } else if (data === undefined || isFetching) return;
     const lastPageIndex = Math.max(table.getPageCount() - 1, 0);
-    if (table.state.pagination.pageIndex <= lastPageIndex) {
+    const hasServerRows = isManual && data?.length !== 0;
+    if (hasServerRows || table.state.pagination.pageIndex <= lastPageIndex) {
       if (!pendingQuery) movedFromRef.current = null;
       return;
     }

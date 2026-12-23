@@ -1223,6 +1223,44 @@ describe.each(bases)(
       expect(app.getPage()).toBe(2);
     });
 
+    it.each<[string, { mode?: "client" }, PagedState, PagedState]>([
+      [
+        "client",
+        { mode: "client" },
+        { data: tasks.slice(0, 4) },
+        { data: tasks.slice(0, 4) },
+      ],
+      [
+        "server",
+        {},
+        { data: [], rowCount: 4 },
+        { data: tasks.slice(2, 4), rowCount: 4 },
+      ],
+    ])(
+      "moves a %s table again when the app returns to the lost page",
+      (_, options, lost, found) => {
+        const app = renderPaged(hooks, { ...options, page: 3, ...lost });
+        expect(app.getPage()).toBe(2);
+        app.update(found);
+
+        app.setPage(3, { ...lost, isFetching: true });
+        app.update({ isFetching: false });
+
+        expect(app.getPage()).toBe(2);
+        expect(app.onQueryChange).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("moves a server table that reuses one empty array", () => {
+      const noRows: Task[] = [];
+      const app = renderPaged(hooks, { page: 1, data: noRows, rowCount: 0 });
+
+      app.setPage(3, { isFetching: true });
+      app.update({ rowCount: 4, isFetching: false });
+
+      expect(app.getPage()).toBe(2);
+    });
+
     it("waits for loading and fetching to end", () => {
       const app = renderPaged(hooks, {
         mode: "client",
@@ -1858,6 +1896,7 @@ function renderPaged(
   const ref: {
     table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
     update?: (change: PagedState) => void;
+    setPage?: (page: number) => void;
   } = {};
 
   function Harness() {
@@ -1867,6 +1906,7 @@ function renderPaged(
       ...config.defaultQuery,
       page,
     });
+    ref.setPage = (page) => setQuery((query) => ({ ...query, page }));
     ref.update = (change) => setState((state) => ({ ...state, ...change }));
     const shared = {
       queryState: {
@@ -1904,6 +1944,11 @@ function renderPaged(
     act: (change: (table: ReturnType<typeof getTable>) => void) =>
       act(() => change(getTable())),
     update: (change: PagedState) => act(() => ref.update?.(change)),
+    setPage: (page: number, change: PagedState) =>
+      act(() => {
+        ref.setPage?.(page);
+        ref.update?.(change);
+      }),
   };
 }
 
