@@ -120,11 +120,19 @@ export type InferDataTableQuery<
   TConfig extends { parse: (search: never) => unknown },
 > = ReturnType<TConfig["parse"]>;
 
+export interface DataTableQueryChangeOptions {
+  /** Set when the table moves off a page that no longer exists, so routers can replace the history entry. */
+  replace?: boolean;
+}
+
 export interface DataTableQueryState<TConfig extends AnyDataTableConfig> {
   config: TConfig;
   query: InferDataTableQuery<TConfig>;
   /** Saves the query. It may return a promise that settles once `query` holds the app's final answer. */
-  onQueryChange(query: InferDataTableQuery<TConfig>): unknown;
+  onQueryChange(
+    query: InferDataTableQuery<TConfig>,
+    options?: DataTableQueryChangeOptions,
+  ): unknown;
 }
 
 type CreateDataTableConfig<

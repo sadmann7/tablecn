@@ -176,7 +176,7 @@ const { table } = useDataTable({
 - Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
 - Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once. Text still waiting for that pause when the table unmounts isn't sent, because \`onQueryChange\` could then change a page the user already left.
-- The table shows the page in \`query\` even past the last page, and Previous goes to the last one when \`rowCount\` is set. Clamp the page on the server if a stale link should land on the last page instead.
+- When rows are deleted or filtered away and the current page no longer exists, the table moves to the last page that does and calls \`onQueryChange\` once. It waits until loading and fetching end, so pass \`isFetching\`. A server table moves only when \`data\` is empty and \`rowCount\` says the page is gone; without \`rowCount\` it stays.
 
 ### Other places to keep the query
 
@@ -203,6 +203,10 @@ const { table } = useDataTable({
   ...
 });
 \`\`\`
+
+If your router pushes a history entry for each change, replace it instead when the second argument has \`replace: true\`. The table sets that when it moves off a page that no longer exists, so Back doesn't return there.
+
+\`useDataTableUrlState\` replaces the history entry by default, so the browser's Back button skips table changes. Pass \`{ history: "push" }\` to make Back step through them.
 
 ### When the app has the last word
 
@@ -231,7 +235,7 @@ async function onQueryChange(next) {
 - The rows in \`data\` need every field of the config's row type, and can have more. A component that takes any config for its rows adds a type parameter, \`TConfig extends AnyDataTableConfig<TData>\`, and types \`queryState\` as \`DataTableQueryState<TConfig>\`.
 - A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
 - With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.
-- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`queryState\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, or moves to the last page if its own is gone, and goes back to page 1 when sorting or filters do.
+- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`queryState\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, and goes back to page 1 when sorting or filters do.
 - To use one config under two ids, wrap the call in a function that takes the \`id\` and call it for each. A finished config can't be spread.
 
 ${INSTALL}

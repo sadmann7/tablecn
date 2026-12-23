@@ -25,6 +25,7 @@ import {
   applyLocalColumnRules,
   type DataTableConfigInternals,
   type DataTableConfigRow,
+  type DataTableQueryChangeOptions,
   type DataTableQueryState,
   getColumnRuleWarnings,
   getDataTableConfigInternals,
@@ -134,6 +135,7 @@ interface PendingQuery {
 interface QueryChangeKind {
   isTyped?: boolean;
   isReorder?: boolean;
+  isReplace?: boolean;
 }
 
 interface FiltersDraft {
@@ -223,13 +225,17 @@ function useDataTable<
   const latestPendingRef = React.useRef<PendingQuery | null>(null);
   const latestFiltersRef = React.useRef<ColumnFiltersState | null>(null);
 
-  function sendPending(pending: PendingQuery) {
+  function sendPending(
+    pending: PendingQuery,
+    options?: DataTableQueryChangeOptions,
+  ) {
     const sentPending = getSentPending(pending);
     latestPendingRef.current = sentPending;
     setPending(sentPending);
 
     const answer = queryState?.onQueryChange(
       sentPending.query as InferDataTableQuery<TConfig>,
+      options,
     );
     if (!(answer instanceof Promise)) return;
     // The table handles a rejection below, so this reports one the app missed.
@@ -320,7 +326,11 @@ function useDataTable<
   function updateQuery(
     current: DataTableQuery,
     patch: Partial<DataTableQuery>,
-    { isTyped = false, isReorder = false }: QueryChangeKind = {},
+    {
+      isTyped = false,
+      isReorder = false,
+      isReplace = false,
+    }: QueryChangeKind = {},
   ) {
     const previous = latestPendingRef.current ?? activePending;
     const latest = getLatestQuery(current);
@@ -339,7 +349,7 @@ function useDataTable<
       answer: previous?.answer ?? null,
     };
     if (isReorder || (!isAtTarget && !isTyped)) {
-      sendPending(nextPending);
+      sendPending(nextPending, isReplace ? { replace: true } : undefined);
     } else {
       latestPendingRef.current = nextPending;
       setPending(nextPending);
@@ -471,12 +481,25 @@ function useDataTable<
     selectTableState,
   );
 
+  const movedFromRef = React.useRef<string | null>(null);
   React.useLayoutEffect(() => {
-    if (rules || data === undefined) return;
+    if (status !== "idle") return;
+    // Rows on a server page show it exists, even if `rowCount` is out of date.
+    if (isManual && (rowCount === undefined || data?.length !== 0)) return;
     const lastPageIndex = Math.max(table.getPageCount() - 1, 0);
-    if (table.state.pagination.pageIndex > lastPageIndex) {
-      table.setPageIndex(lastPageIndex);
+    if (table.state.pagination.pageIndex <= lastPageIndex) {
+      if (!pendingQuery) movedFromRef.current = null;
+      return;
     }
+    if (!query) {
+      table.setPageIndex(lastPageIndex);
+      return;
+    }
+    // An app that refuses the move isn't asked again until something changes.
+    const moveKey = `${queryKey}:${lastPageIndex}`;
+    if (movedFromRef.current === moveKey) return;
+    movedFromRef.current = moveKey;
+    updateQuery(query, { page: lastPageIndex + 1 }, { isReplace: true });
   });
 
   return { table };

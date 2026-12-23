@@ -8,6 +8,7 @@ import type { ColumnFilterItem } from "@/lib/data-table-types";
 import {
   type AnyDataTableConfig,
   type DataTableConfigInternals,
+  type DataTableQueryChangeOptions,
   type DataTableQueryState,
   getDataTableConfigInternals,
   type InferDataTableQuery,
@@ -26,7 +27,10 @@ type UseDataTableUrlStateOptions = Pick<
 interface DataTableUrlState<
   TConfig extends AnyDataTableConfig,
 > extends DataTableQueryState<TConfig> {
-  onQueryChange(query: InferDataTableQuery<TConfig>): Promise<unknown>;
+  onQueryChange(
+    query: InferDataTableQuery<TConfig>,
+    options?: DataTableQueryChangeOptions,
+  ): Promise<unknown>;
   isPending: boolean;
 }
 
@@ -96,7 +100,10 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
   });
 
   const onQueryChange = React.useCallback(
-    (next: InferDataTableQuery<TConfig>) => {
+    (
+      next: InferDataTableQuery<TConfig>,
+      options?: DataTableQueryChangeOptions,
+    ) => {
       const latest = latestQueryRef.current;
       latestQueryRef.current = next;
       function getChanged<TValue>(
@@ -111,7 +118,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
         filterParams[filter.id] = [...(filterParams[filter.id] ?? []), filter];
       }
       for (const id of Object.keys(filterCodecs)) filterParams[id] ??= null;
-      return setValues({
+      const params = {
         ...filterParams,
         page: next.page,
         perPage: getChanged(stateCodecs.perPage, next.perPage, latest.perPage),
@@ -128,7 +135,11 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
               latest.globalFilter,
             )
           : undefined,
-      });
+      };
+      return setValues(
+        params,
+        options?.replace ? { history: "replace" } : undefined,
+      );
     },
     [filterCodecs, stateCodecs, enableGlobalFilter, setValues],
   );

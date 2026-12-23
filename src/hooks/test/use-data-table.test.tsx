@@ -182,26 +182,24 @@ describe("useDataTable", () => {
     expect(getLastSearch()?.get("joinOperator")).toBe("or");
   });
 
-  it("shows a page past the server's last page as it is and leaves the URL alone", async () => {
-    const { result, updates } = renderDataTable("?page=999", {
+  it("moves off an empty page past the server's last page", async () => {
+    const { result, updates, getLastSearch } = renderDataTable("?page=999", {
       rowCount: 40,
     });
 
-    expect(result.current.table.state.pagination.pageIndex).toBe(998);
-    expect(result.current.table.getCanNextPage()).toBe(false);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(updates).toHaveLength(0);
+    expect(result.current.table.state.pagination.pageIndex).toBe(3);
+    await waitFor(() => expect(getLastSearch()?.get("page")).toBe("4"));
+    expect(updates).toHaveLength(1);
   });
 
-  it("keeps the page when the server's row count is unknown or the table is client-side", async () => {
-    const unknown = renderDataTable("?page=999", { rowCount: "unknown" });
-    const client = renderDataTable("?page=999", { mode: "client" });
+  it("keeps the page when the server's row count is unknown", async () => {
+    const { result, updates } = renderDataTable("?page=999", {
+      rowCount: "unknown",
+    });
 
-    expect(unknown.result.current.table.state.pagination.pageIndex).toBe(998);
-    expect(client.result.current.table.state.pagination.pageIndex).toBe(998);
+    expect(result.current.table.state.pagination.pageIndex).toBe(998);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(unknown.updates).toHaveLength(0);
-    expect(client.updates).toHaveLength(0);
+    expect(updates).toHaveLength(0);
   });
 
   it("resets the page with the filter and writes both in one URL update", async () => {

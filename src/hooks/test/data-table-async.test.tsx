@@ -571,7 +571,7 @@ describe("useDataTable with a controlled query", () => {
     },
   );
 
-  it("shows a page past the end as it is and goes back to the last page", () => {
+  it("keeps a page past the end that has rows and goes back to the last page", () => {
     const { queries, getTable } = renderControlled({ page: 9 });
 
     expect(getTable().state.pagination.pageIndex).toBe(8);
@@ -1176,6 +1176,185 @@ describe.each(bases)(
   },
 );
 
+interface PagedState {
+  data?: readonly Task[];
+  rowCount?: number;
+  isFetching?: boolean;
+  error?: unknown;
+  filters?: readonly Query["filters"][number][];
+}
+
+describe.each(bases)(
+  "useDataTable on a page that no longer exists ($name)",
+  ({ hooks, urlHooks }) => {
+    const replace = { replace: true };
+
+    it.each<[string, PagedState, number, number]>([
+      ["rows are deleted", { data: tasks.slice(0, 4) }, 2, 2],
+      ["new data has fewer rows", { data: tasks.slice(5) }, 1, 1],
+      ["every row is gone", { data: [] }, 1, 0],
+      ["a filter leaves fewer rows", { filters: [doneFilter] }, 2, 1],
+    ])("moves a client table once when %s", (_, change, page, shownRows) => {
+      const app = renderPaged(hooks, { mode: "client", page: 3, data: tasks });
+
+      app.update(change);
+
+      expect(app.onQueryChange).toHaveBeenCalledTimes(1);
+      expect(app.onQueryChange.mock.calls[0]).toEqual([
+        expect.objectContaining({ page }),
+        replace,
+      ]);
+      expect(app.getPage()).toBe(page);
+      expect(app.getTable().getRowModel().rows).toHaveLength(shownRows);
+    });
+
+    it("moves again each time the page is lost", () => {
+      const app = renderPaged(hooks, { mode: "client", page: 3, data: tasks });
+
+      app.update({ data: tasks.slice(0, 4) });
+      app.update({ data: tasks });
+      app.act((table) => table.setPageIndex(2));
+      app.update({ data: tasks.slice(0, 4) });
+
+      expect(app.onQueryChange.mock.calls.map(([query]) => query.page)).toEqual(
+        [2, 3, 2],
+      );
+      expect(app.onQueryChange.mock.calls[1]?.[1]).toBeUndefined();
+      expect(app.getPage()).toBe(2);
+    });
+
+    it("waits for loading and fetching to end", () => {
+      const app = renderPaged(hooks, {
+        mode: "client",
+        page: 3,
+        data: undefined,
+      });
+
+      app.update({ data: [], isFetching: true });
+      expect(app.onQueryChange).not.toHaveBeenCalled();
+      app.update({ data: tasks, isFetching: false });
+      expect(app.onQueryChange).not.toHaveBeenCalled();
+      expect(app.getPage()).toBe(3);
+
+      app.update({ data: tasks.slice(0, 4), isFetching: true });
+      expect(app.getPage()).toBe(3);
+      app.update({ isFetching: false });
+      expect(app.getPage()).toBe(2);
+      expect(app.onQueryChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("moves a server table once its empty page settles past rowCount", () => {
+      const app = renderPaged(hooks, {
+        page: 3,
+        data: tasks.slice(4),
+        rowCount: 6,
+      });
+
+      app.update({ data: [], rowCount: 4, isFetching: true });
+      expect(app.onQueryChange).not.toHaveBeenCalled();
+      app.update({ isFetching: false });
+
+      expect(app.onQueryChange.mock.calls).toEqual([
+        [expect.objectContaining({ page: 2 }), replace],
+      ]);
+      expect(app.getPage()).toBe(2);
+    });
+
+    it("moves a server table to page 1 when it has no rows", () => {
+      const app = renderPaged(hooks, { page: 3, data: [], rowCount: 0 });
+
+      expect(app.onQueryChange).toHaveBeenCalledTimes(1);
+      expect(app.getPage()).toBe(1);
+    });
+
+    it.each<[string, PagedState]>([
+      ["rowCount is unknown", { data: [], rowCount: undefined }],
+      ["the page has rows", { data: tasks.slice(0, 2), rowCount: 2 }],
+      ["the request failed", { data: [], rowCount: 0, error: "Boom" }],
+    ])("leaves a server table alone when %s", (_, options) => {
+      const app = renderPaged(hooks, { page: 3, ...options });
+
+      expect(app.onQueryChange).not.toHaveBeenCalled();
+      expect(app.getPage()).toBe(3);
+    });
+
+    it("asks once when the app refuses the move", async () => {
+      const app = renderPaged(hooks, {
+        mode: "client",
+        page: 3,
+        data: tasks.slice(0, 4),
+        isRefusing: true,
+      });
+      await flushMicrotasks();
+      await flushMicrotasks();
+      app.update({});
+
+      expect(app.onQueryChange).toHaveBeenCalledTimes(1);
+      expect(app.getPage()).toBe(3);
+
+      app.update({ data: tasks.slice(0, 2) });
+      await flushMicrotasks();
+      expect(app.onQueryChange).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks once in Strict Mode", () => {
+      const app = renderPaged(
+        hooks,
+        { mode: "client", page: 3, data: tasks.slice(0, 4) },
+        { reactStrictMode: true },
+      );
+
+      expect(app.onQueryChange).toHaveBeenCalledTimes(1);
+      expect(app.getPage()).toBe(2);
+    });
+
+    it("replaces the history entry even when changes push one", async () => {
+      const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+      const ref: {
+        table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+      } = {};
+
+      function Harness({ data }: { data: Task[] }) {
+        ref.table = hooks.useDataTable({
+          queryState: urlHooks.useDataTableUrlState(config, {
+            history: "push",
+          }),
+          mode: "client",
+          columns,
+          data,
+        }).table;
+        return null;
+      }
+
+      const { rerender } = render(<Harness data={tasks} />, {
+        wrapper: ({ children }) => (
+          <NuqsTestingAdapter
+            hasMemory
+            searchParams="?page=2"
+            onUrlUpdate={onUrlUpdate}
+          >
+            {children}
+          </NuqsTestingAdapter>
+        ),
+      });
+      act(() => ref.table?.nextPage());
+      await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalledTimes(1));
+      rerender(<Harness data={tasks.slice(0, 4)} />);
+      await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalledTimes(2));
+
+      expect(
+        onUrlUpdate.mock.calls.map(([{ queryString, options }]) => [
+          queryString,
+          options.history,
+        ]),
+      ).toEqual([
+        ["?page=3", "push"],
+        ["?page=2", "replace"],
+      ]);
+    });
+  },
+);
+
 describe.each(bases)("useDataTableUrlState ($name)", ({ urlHooks }) => {
   it("writes only the page on a page change when defaults stay in the URL", async () => {
     const app = renderUrlState(urlHooks);
@@ -1262,7 +1441,7 @@ describe("useDataTableUrlState with server components", () => {
     );
   });
 
-  it("shows a page past the end without writing a page back to the URL", () => {
+  it("keeps a page past the end that has rows without writing to the URL", () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
 
     function Harness() {
@@ -1586,6 +1765,71 @@ function renderLocal(
       return ref.table;
     },
     setData: (data: Task[]) => act(() => ref.setData?.(data)),
+  };
+}
+
+interface PagedOptions extends PagedState {
+  mode?: "client";
+  page: number;
+  isRefusing?: boolean;
+}
+
+function renderPaged(
+  hooks: Pick<Base["hooks"], "useDataTable">,
+  { mode, page, isRefusing = false, ...initialState }: PagedOptions,
+  options?: { reactStrictMode: boolean },
+) {
+  const onQueryChange =
+    vi.fn<(query: Query, options?: { replace?: boolean }) => unknown>();
+  const ref: {
+    table?: ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
+    update?: (change: PagedState) => void;
+  } = {};
+
+  function Harness() {
+    const [{ data, rowCount, isFetching, error, filters }, setState] =
+      React.useState<PagedState>(initialState);
+    const [query, setQuery] = React.useState<Query>({
+      ...config.defaultQuery,
+      page,
+    });
+    ref.update = (change) => setState((state) => ({ ...state, ...change }));
+    const shared = {
+      queryState: {
+        config,
+        query: filters ? { ...query, filters: [...filters] } : query,
+        onQueryChange: (next: Query, options?: { replace?: boolean }) => {
+          onQueryChange(next, options);
+          if (isRefusing) return Promise.resolve();
+          setQuery(next);
+          return undefined;
+        },
+      },
+      columns: localColumns,
+      data,
+      isFetching,
+      error,
+    };
+    ref.table = hooks.useDataTable(
+      mode ? { ...shared, mode } : { ...shared, rowCount },
+    ).table;
+    return null;
+  }
+
+  render(<Harness />, options);
+
+  function getTable() {
+    if (!ref.table) throw new Error("Table did not render");
+    return ref.table;
+  }
+
+  return {
+    onQueryChange,
+    getTable,
+    getPage: () => getTable().state.pagination.pageIndex + 1,
+    act: (change: (table: ReturnType<typeof getTable>) => void) =>
+      act(() => change(getTable())),
+    update: (change: PagedState) => act(() => ref.update?.(change)),
   };
 }
 
