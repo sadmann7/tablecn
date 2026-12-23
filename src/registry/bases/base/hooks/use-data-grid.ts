@@ -1738,6 +1738,15 @@ function useDataGrid<TData extends RowData>({
     lastFocusedCellRef.current =
       initialFocusedCell ?? lastFocusedCellRef.current;
 
+    let hasSearchMoved = false;
+    function onSearchMove() {
+      hasSearchMoved = true;
+    }
+    const searchQuerySubscription =
+      table.atoms.searchQuery.subscribe(onSearchMove);
+    const searchMatchIndexSubscription =
+      table.atoms.searchMatchIndex.subscribe(onSearchMove);
+
     const subscription = table.atoms.cellSelection.subscribe(() => {
       const ranges = table.atoms.cellSelection.get();
       const focusedCell = getFocusedCellPosition(ranges);
@@ -1753,12 +1762,17 @@ function useDataGrid<TData extends RowData>({
       const isEdgeChanged = edgeKey !== prevEdgeKey;
       prevFocusKey = focusKey;
       prevEdgeKey = edgeKey;
+      const isSearchMatch =
+        hasSearchMoved &&
+        table.getSearchOpen() &&
+        table.getSearchMatchIndex() !== -1;
+      hasSearchMoved = false;
 
       if (isFocusChanged) onFocusedCellChangeRef.current?.(focusedCell);
 
       if (ranges === resetRangesRef.current) return;
 
-      if (isFocusChanged && focusedCell) {
+      if ((isFocusChanged || isSearchMatch) && focusedCell) {
         const shouldScroll = !table.atoms.cellDragAnchor.get();
         if (table.getSearchOpen()) {
           if (shouldScroll) {
@@ -1823,6 +1837,8 @@ function useDataGrid<TData extends RowData>({
       subscription.unsubscribe();
       editingSubscription.unsubscribe();
       searchOpenSubscription.unsubscribe();
+      searchQuerySubscription.unsubscribe();
+      searchMatchIndexSubscription.unsubscribe();
     };
   }, [table, revealCell, focusCellElement, onFocusedCellChangeRef]);
 
