@@ -177,9 +177,14 @@ describe.each([
     expect(grid.scrollToIndex).not.toHaveBeenCalled();
 
     act(() => grid.getTable().openSearch());
-    for (const query of ["do", "dol"]) {
+    for (const search of [
+      () => grid.getTable().setSearchQuery("do"),
+      () => grid.getTable().setSearchQuery("do"),
+      () => grid.getTable().goToNextSearchMatch(),
+      () => grid.getTable().goToPrevSearchMatch(),
+    ]) {
       grid.scrollToIndex.mockClear();
-      act(() => grid.getTable().setSearchQuery(query));
+      act(search);
       expect(grid.scrollToIndex).toHaveBeenCalledWith(3, { align: "auto" });
     }
 
