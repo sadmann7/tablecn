@@ -15,6 +15,7 @@ import { RadixDataTableDemo } from "../components/radix-data-table-demo";
 import { UiSdkDataGridDemo } from "../components/ui-sdk-data-grid-demo";
 import { UiSdkDataTableDemo } from "../components/ui-sdk-data-table-demo";
 import { type Base, BASES, getIsBase } from "../lib/data";
+import { isBasesEnabled } from "../lib/enabled";
 
 export const metadata: Metadata = {
   title: "Bases",
@@ -64,11 +65,9 @@ export default function BasesPage(props: PageProps<"/bases/[base]">) {
   );
 }
 
-const isDev = process.env.NODE_ENV === "development";
-
 async function BasesContent({ params }: PageProps<"/bases/[base]">) {
   const { base } = await params;
-  if (!isDev || !getIsBase(base)) notFound();
+  if (!isBasesEnabled || !getIsBase(base)) notFound();
 
   const { table: Table, grid: Grid } = DEMOS[base];
 

@@ -85,7 +85,7 @@ for (const base of TABLE_BASES) {
 
     test("stays silent while the page loads", async ({ page }) => {
       await page.goto(`/bases/${base}?view=table`, { waitUntil: "commit" });
-      await page.waitForFunction(() => document.body.childElementCount > 0);
+      await page.waitForFunction(() => document.body?.childElementCount > 0);
       await startScreenReader(page);
 
       await expect(page.locator("table tbody tr").first()).toBeVisible();
