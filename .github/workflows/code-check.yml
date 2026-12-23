@@ -106,12 +106,12 @@ jobs:
 
   a11y:
     runs-on: ubuntu-latest
-    name: Accessibility (${{ matrix.shard }}/3)
+    name: Accessibility (${{ matrix.shard }}/4)
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       DATABASE_URL: postgresql://tablecn:securepassword@localhost:5432/tablecn
       # The /bases pages check this at build time and on every request.
@@ -128,12 +128,16 @@ jobs:
         run: pnpm exec next build
 
       - name: Test
-        run: pnpm test:a11y --shard=${{ matrix.shard }}/3
+        run: pnpm test:a11y --shard=${{ matrix.shard }}/4
 
   screen-reader:
     runs-on: windows-2025
-    name: Screen Reader (Windows / NVDA)
+    name: Screen Reader (Windows / NVDA, ${{ matrix.shard }}/2)
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       DATABASE_URL: postgresql://tablecn:securepassword@localhost:5432/tablecn
     steps:
@@ -145,12 +149,12 @@ jobs:
         run: pnpm test:screen-reader:install
 
       - name: Test
-        run: pnpm test:screen-reader
+        run: pnpm test:screen-reader --shard=${{ matrix.shard }}/2
 
       - name: Upload spoken phrase logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: screen-reader-spoken-phrase-logs
+          name: screen-reader-spoken-phrase-logs-${{ matrix.shard }}
           path: test-results/
           retention-days: 14
