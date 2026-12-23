@@ -11,6 +11,8 @@ export default defineConfig({
   ...screenReaderConfig,
   testDir: "e2e",
   testMatch: "**/screen-reader.spec.ts",
+  // CI splits this one spec file across jobs, each still with one worker.
+  fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   timeout: 5 * 60_000,
