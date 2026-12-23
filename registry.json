@@ -507,6 +507,10 @@
         {
           "path": "src/lib/data-grid-row-models.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/id.ts",
+          "type": "registry:lib"
         }
       ]
     },

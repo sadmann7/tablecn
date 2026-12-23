@@ -55,6 +55,7 @@ import {
   replaceEditableText,
   serializeCellValue,
 } from "@/lib/data-grid-utils";
+import { generateId } from "@/lib/id";
 import {
   DataGridCell,
   useCellFormat,
@@ -1119,7 +1120,7 @@ export function FileCell<TData extends RowData>(
         accepted.push({
           file,
           data: {
-            id: crypto.randomUUID(),
+            id: generateId(),
             name: file.name,
             size: file.size,
             type: file.type,
