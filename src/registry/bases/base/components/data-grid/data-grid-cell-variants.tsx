@@ -1689,6 +1689,7 @@ function CellEditorPopover<TData extends RowData>({
             aria-label={getColumnLabel(cell.column)}
             data-slot="popover-content"
             data-grid-cell-editor=""
+            inert={!open}
             style={{ maxWidth: placement.maxWidth }}
             className={cn(
               CELL_EDITOR_CLASS_NAME,
