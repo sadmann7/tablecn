@@ -735,6 +735,8 @@ export function MultiSelectCell<TData extends RowData>(
     setDraftValue: onSearchValueChange,
     clearDraft: clearSearch,
   } = useCellDraft({ key: cellKey, fallback: "" });
+  if (!isEditing && searchValue) clearSearch();
+
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const options =
@@ -1687,6 +1689,7 @@ function CellEditorPopover<TData extends RowData>({
             aria-label={getColumnLabel(cell.column)}
             data-slot="popover-content"
             data-grid-cell-editor=""
+            inert={!open}
             style={{ maxWidth: placement.maxWidth }}
             className={cn(
               CELL_EDITOR_CLASS_NAME,
@@ -2020,15 +2023,9 @@ function useCellEditorDismiss({
 
   const onFinalFocus = React.useCallback(() => {
     const container = containerRef.current;
-    if (
-      contains(
-        container?.closest('[role="grid"]'),
-        activeElement(ownerDocument(container)),
-      )
-    ) {
-      return false;
-    }
-    return container;
+    const doc = ownerDocument(container);
+    const element = activeElement(doc);
+    return !element || element === doc.body ? container : false;
   }, [containerRef]);
 
   return { onPopoverOpenChange, onFinalFocus };

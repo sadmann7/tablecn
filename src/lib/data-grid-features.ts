@@ -2663,6 +2663,7 @@ const dataGridSearchFeature: TableFeature = {
       setStateSlice(instance, "searchMatchIndex", firstMatch ? 0 : -1);
       if (firstMatch) {
         instance.setFocusedCell(firstMatch.rowId, firstMatch.columnId);
+        instance.scrollToCell(firstMatch.rowId, firstMatch.columnId);
       }
     };
 
@@ -2948,6 +2949,7 @@ function goToSearchMatch(table: DataGridInstance, step: 1 | -1) {
 
   setStateSlice(table, "searchMatchIndex", index);
   table.setFocusedCell(match.rowId, match.columnId);
+  table.scrollToCell(match.rowId, match.columnId);
 }
 
 const EMPTY_CELL_PRESENCE: CellPresence[] = [];
