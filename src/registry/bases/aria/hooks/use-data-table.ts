@@ -138,6 +138,11 @@ interface QueryChangeKind {
   isReplace?: boolean;
 }
 
+interface SettledRows {
+  data: unknown;
+  queryKey: string;
+}
+
 interface FiltersDraft {
   filters: ColumnFiltersState;
   queryFiltersKey: string;
@@ -224,6 +229,8 @@ function useDataTable<
 
   const latestPendingRef = React.useRef<PendingQuery | null>(null);
   const latestFiltersRef = React.useRef<ColumnFiltersState | null>(null);
+  const movedFromRef = React.useRef<string | null>(null);
+  const settledRowsRef = React.useRef<SettledRows | null>(null);
 
   function sendPending(
     pending: PendingQuery,
@@ -332,6 +339,7 @@ function useDataTable<
       isReplace = false,
     }: QueryChangeKind = {},
   ) {
+    if (!isReplace) movedFromRef.current = null;
     const previous = latestPendingRef.current ?? activePending;
     const latest = getLatestQuery(current);
     const next = mergeQuery(latest, patch);
@@ -481,11 +489,21 @@ function useDataTable<
     selectTableState,
   );
 
-  const movedFromRef = React.useRef<string | null>(null);
   React.useLayoutEffect(() => {
-    if (status !== "idle") return;
-    // Rows on a server page show it exists, even if `rowCount` is out of date.
-    if (isManual && (rowCount === undefined || data?.length !== 0)) return;
+    if (isManual) {
+      if (status !== "idle") {
+        settledRowsRef.current = null;
+        return;
+      }
+      // `query` can change before `isFetching` does, so rows only count
+      // for the query they arrived with.
+      const shownKey = query ? getQueryKey(query) : "";
+      if (settledRowsRef.current?.data !== data) {
+        settledRowsRef.current = { data, queryKey: shownKey };
+      }
+      if (settledRowsRef.current?.queryKey !== shownKey) return;
+      if (rowCount === undefined || data?.length !== 0) return;
+    } else if (data === undefined || isFetching) return;
     const lastPageIndex = Math.max(table.getPageCount() - 1, 0);
     if (table.state.pagination.pageIndex <= lastPageIndex) {
       if (!pendingQuery) movedFromRef.current = null;

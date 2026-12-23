@@ -1243,6 +1243,73 @@ describe.each(bases)(
       expect(app.onQueryChange).toHaveBeenCalledTimes(1);
     });
 
+    it("moves a client table whose refresh failed", () => {
+      const app = renderPaged(hooks, { mode: "client", page: 3, data: tasks });
+
+      app.update({ data: tasks.slice(0, 4), error: "Boom" });
+
+      expect(app.getPage()).toBe(2);
+    });
+
+    it("moves again before a slow router commits the first move", () => {
+      const app = renderPaged(hooks, {
+        mode: "client",
+        page: 1,
+        data: tasks,
+        isStuck: true,
+      });
+
+      app.act((table) => table.setPageIndex(2));
+      app.update({ data: tasks.slice(0, 4) });
+      app.update({ data: tasks });
+      app.act((table) => table.setPageIndex(2));
+      app.update({ data: tasks.slice(0, 4) });
+
+      expect(app.onQueryChange.mock.calls.map(([query]) => query.page)).toEqual(
+        [3, 2, 3, 2],
+      );
+      expect(app.getPage()).toBe(2);
+    });
+
+    it("doesn't judge a new query by the last query's empty rows", async () => {
+      const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+      const noRows: Task[] = [];
+      let openPage: (() => void) | undefined;
+      let page = 0;
+
+      function Harness() {
+        const queryState = urlHooks.useDataTableUrlState(config, {
+          shallow: false,
+        });
+        openPage = () =>
+          void queryState.onQueryChange({ ...config.defaultQuery, page: 3 });
+        const { table } = hooks.useDataTable({
+          queryState,
+          isFetching: queryState.isPending,
+          columns,
+          data: noRows,
+          rowCount: 0,
+        });
+        page = table.state.pagination.pageIndex + 1;
+        return null;
+      }
+
+      render(
+        <NuqsTestingAdapter
+          hasMemory
+          searchParams="?search=nope"
+          onUrlUpdate={onUrlUpdate}
+        >
+          <Harness />
+        </NuqsTestingAdapter>,
+      );
+      act(() => openPage?.());
+
+      expect(page).toBe(3);
+      await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+      expect(onUrlUpdate.mock.calls[0]?.[0].queryString).toBe("?page=3");
+    });
+
     it("moves a server table once its empty page settles past rowCount", () => {
       const app = renderPaged(hooks, {
         page: 3,
@@ -1772,11 +1839,18 @@ interface PagedOptions extends PagedState {
   mode?: "client";
   page: number;
   isRefusing?: boolean;
+  isStuck?: boolean;
 }
 
 function renderPaged(
   hooks: Pick<Base["hooks"], "useDataTable">,
-  { mode, page, isRefusing = false, ...initialState }: PagedOptions,
+  {
+    mode,
+    page,
+    isRefusing = false,
+    isStuck = false,
+    ...initialState
+  }: PagedOptions,
   options?: { reactStrictMode: boolean },
 ) {
   const onQueryChange =
@@ -1801,7 +1875,7 @@ function renderPaged(
         onQueryChange: (next: Query, options?: { replace?: boolean }) => {
           onQueryChange(next, options);
           if (isRefusing) return Promise.resolve();
-          setQuery(next);
+          if (!isStuck) setQuery(next);
           return undefined;
         },
       },

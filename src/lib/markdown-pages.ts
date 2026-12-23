@@ -204,7 +204,15 @@ const { table } = useDataTable({
 });
 \`\`\`
 
-If your router pushes a history entry for each change, replace it instead when the second argument has \`replace: true\`. The table sets that when it moves off a page that no longer exists, so Back doesn't return there.
+To let Back step through changes, push an entry for each one, except when the second argument asks to replace it. The table does that when it moves off a page that no longer exists:
+
+\`\`\`tsx
+onQueryChange: (next, options) => {
+  const url = pathname + tasksTableConfig.serialize(next);
+  if (options?.replace) router.replace(url);
+  else router.push(url);
+},
+\`\`\`
 
 \`useDataTableUrlState\` replaces the history entry by default, so the browser's Back button skips table changes. Pass \`{ history: "push" }\` to make Back step through them.
 
