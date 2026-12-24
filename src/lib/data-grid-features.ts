@@ -172,7 +172,6 @@ interface TableOptions_DataGridData<TData extends RowData> {
   enableUndoRedo?: boolean;
   maxHistory?: number;
   onUndoRedoChange?: OnChangeFn<UndoRedoState>;
-  /** Called when undo or redo skips cells whose values have changed since. */
   onUndoRedoSkip?: (skip: UndoRedoSkip) => void;
   uploadFiles?: (params: {
     files: File[];
@@ -226,7 +225,6 @@ interface TableState_DataGridNavigation {
 
 interface TableOptions_DataGridNavigation {
   dir?: Direction;
-  /** Locale for number and date cells, to set when the server renders the grid. */
   locale?: Intl.LocalesArgument;
   onCellScroll?: (cell: CellPosition) => void;
   onCellFocus?: (cell: CellPosition) => void;
