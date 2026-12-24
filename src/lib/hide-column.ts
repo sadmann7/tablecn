@@ -3,8 +3,9 @@ import { flushSync } from "react-dom";
 const HEADER_CELL_SELECTOR = 'th, [role="columnheader"]';
 const HEADER_BUTTON_SELECTOR =
   'button:not(:disabled, [role="checkbox"], [aria-hidden="true"])';
-const FALLBACK_SELECTOR =
+const CONTAINER_SELECTOR =
   '[data-slot="data-table-frame"], [data-slot="data-grid"]';
+const MIN_VISIBLE_WIDTH = 40;
 
 interface HideableColumn {
   toggleVisibility: (isVisible: boolean) => void;
@@ -19,13 +20,11 @@ export function hideColumn(
     cell?.parentElement?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ??
       [],
   );
-  const fallback = cell?.closest<HTMLElement>(FALLBACK_SELECTOR);
-  const hiddenRect = cell?.getBoundingClientRect();
-  const isRtl = cell ? getComputedStyle(cell).direction === "rtl" : false;
+  const container = cell?.closest<HTMLElement>(CONTAINER_SELECTOR);
 
   // The header has to be gone before the menu's own focus return looks for it.
   flushSync(() => column.toggleVisibility(false));
-  if (!cell || !hiddenRect || cell.isConnected) return;
+  if (!cell || cell.isConnected) return;
 
   const index = cells.indexOf(cell);
   const previousCells = cells.slice(0, index);
@@ -33,17 +32,14 @@ export function hideColumn(
   const nearestCells = [...cells.slice(index + 1), ...previousCells].filter(
     (item) => item.isConnected && getHeaderButton(item),
   );
-  // Next to a pinned column, the nearest headers can be scrolled out of view.
-  const inViewCell = nearestCells.find((item) => {
-    const rect = item.getBoundingClientRect();
-    const isAfter = cells.indexOf(item) > index;
-    return isAfter !== isRtl
-      ? rect.right > hiddenRect.left
-      : rect.left < hiddenRect.right;
-  });
-  const nextCell = inViewCell ?? nearestCells[0];
+  const pinnedCells = cells.filter(
+    (item) => item.isConnected && getIsPinned(item),
+  );
+  const nextCell =
+    nearestCells.find((item) => getIsInView(item, pinnedCells, container)) ??
+    nearestCells[0];
   if (!nextCell) {
-    fallback?.focus();
+    container?.focus();
     return;
   }
 
@@ -55,4 +51,32 @@ export function hideColumn(
 
 function getHeaderButton(cell: HTMLElement) {
   return cell.querySelector<HTMLElement>(HEADER_BUTTON_SELECTOR);
+}
+
+function getIsPinned(cell: HTMLElement) {
+  return getComputedStyle(cell).position === "sticky";
+}
+
+function getIsInView(
+  cell: HTMLElement,
+  pinnedCells: HTMLElement[],
+  container: HTMLElement | null | undefined,
+) {
+  if (!container || pinnedCells.includes(cell)) return true;
+
+  const rect = cell.getBoundingClientRect();
+  const view = container.getBoundingClientRect();
+  const viewCenter = view.left + view.width / 2;
+  let left = Math.max(rect.left, view.left);
+  let right = Math.min(rect.right, view.right);
+  for (const pinnedCell of pinnedCells) {
+    const pinnedRect = pinnedCell.getBoundingClientRect();
+    if (pinnedRect.left + pinnedRect.width / 2 < viewCenter) {
+      left = Math.max(left, pinnedRect.right);
+    } else {
+      right = Math.min(right, pinnedRect.left);
+    }
+  }
+
+  return right - left >= Math.min(rect.width, MIN_VISIBLE_WIDTH);
 }

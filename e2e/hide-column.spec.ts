@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 for (const base of ["radix", "base", "aria", "ui-sdk"]) {
   test(`hiding a data table column moves focus to the nearest header (${base})`, async ({
@@ -56,27 +56,57 @@ for (const base of ["radix", "base", "ui-sdk"]) {
 }
 
 for (const base of ["radix", "base", "ui-sdk"]) {
-  test(`hiding a pinned data grid column keeps the scroll position (${base})`, async ({
+  test(`hiding a data grid column skips headers under pinned ones (${base})`, async ({
     page,
   }) => {
     await page.goto(`/bases/${base}?view=grid`, { waitUntil: "networkidle" });
+    const grid = page.getByRole("grid");
+    const focusedHeader = page
+      .locator('[role="columnheader"]')
+      .filter({ has: page.locator("button:focus") });
+
+    const checkbox = await page
+      .locator('[role="columnheader"][data-column-id="select"]')
+      .boundingBox();
+    const email = await getHeaderButton(page, "Email").boundingBox();
+    if (!checkbox || !email) throw new Error("Missing header");
+    const checkboxEnd = checkbox.x + checkbox.width;
+    const partlyCovered = email.x + email.width - checkboxEnd - 20;
+    await scrollTo(grid, partlyCovered);
+    await hideColumn(page, "Email", { x: email.width - 10, y: 10 });
+    await expect(focusedHeader).toHaveAttribute("data-column-id", "department");
+    expect(await getScrollLeft(grid)).toBeCloseTo(partlyCovered, 0);
+
+    await scrollTo(grid, 0);
     await getHeaderButton(page, "Name").click();
     await page.getByRole("menuitem", { name: "Pin to left" }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
-
-    const grid = page.getByRole("grid");
-    await grid.evaluate((node) => node.scrollTo({ left: 900 }));
-    await expect(getHeaderButton(page, "Age")).toHaveCount(0);
+    await scrollTo(grid, 700);
     await hideColumn(page, "Name");
-
-    const focused = page.locator('[role="columnheader"] button:focus');
-    await expect(focused).toBeInViewport();
-    expect(await grid.evaluate((node) => node.scrollLeft)).toBe(900);
+    await expect
+      .poll(async () => {
+        const box = await focusedHeader.boundingBox();
+        return box ? box.x + box.width - checkboxEnd : 0;
+      })
+      .toBeGreaterThanOrEqual(40);
+    expect(await getScrollLeft(grid)).toBe(700);
   });
 }
 
-async function hideColumn(page: Page, label: string) {
-  await getHeaderButton(page, label).click();
+function scrollTo(grid: Locator, left: number) {
+  return grid.evaluate((node, value) => node.scrollTo({ left: value }), left);
+}
+
+function getScrollLeft(grid: Locator) {
+  return grid.evaluate((node) => node.scrollLeft);
+}
+
+async function hideColumn(
+  page: Page,
+  label: string,
+  position?: { x: number; y: number },
+) {
+  await getHeaderButton(page, label).click({ position });
   await page.locator('[role^="menuitem"]', { hasText: /^Hide/ }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toHaveCount(0);
