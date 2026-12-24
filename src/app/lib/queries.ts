@@ -148,7 +148,7 @@ async function getFacetCounts(
 }
 
 function getCountRecord<TKey extends string>(
-  keys: readonly TKey[],
+  keys: TKey[],
   rows: { value: string; count: number }[],
 ) {
   return Object.fromEntries(

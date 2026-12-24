@@ -84,7 +84,7 @@ const rowHeights = [
       />
     ),
   },
-] as const satisfies readonly RowHeightOption[];
+] as const satisfies RowHeightOption[];
 
 interface DataGridRowHeightMenuProps<
   TData extends RowData,

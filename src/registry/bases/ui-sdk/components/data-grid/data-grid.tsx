@@ -35,7 +35,7 @@ import {
 } from "@/lib/data-grid-utils";
 import {
   DataGridEditorLayerContext,
-  DataGridPopupContainerContext,
+  DataGridPopoverContainerContext,
 } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell-variants";
 import { DataGridColumnHeader } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-column-header";
 import {
@@ -95,12 +95,12 @@ export function DataGrid<TData extends RowData>({
   ref,
   ...props
 }: DataGridProps<TData>) {
-  const [popupContainer, setPopupContainer] =
+  const [popoverContainer, setPopoverContainer] =
     React.useState<HTMLDivElement | null>(null);
-  const composedRef = useMergedRefs(ref, setPopupContainer);
+  const composedRef = useMergedRefs(ref, setPopoverContainer);
 
   return (
-    <DataGridPopupContainerContext value={popupContainer}>
+    <DataGridPopoverContainerContext value={popoverContainer}>
       <div
         data-slot="data-grid-wrapper"
         dir={dir}
@@ -141,7 +141,7 @@ export function DataGrid<TData extends RowData>({
           <DataGridActionBar table={table} actionBar={actionBar} />
         ) : null}
       </div>
-    </DataGridPopupContainerContext>
+    </DataGridPopoverContainerContext>
   );
 }
 
@@ -206,8 +206,7 @@ function DataGridViewport<TData extends RowData>({
     getIsServer,
   );
   const rows = table.getRowModel().rows;
-  // The server can't read the root font size, so the server and hydration
-  // renders size rows at the default scale.
+  // The server can't read the root font size.
   const rowSize = isHydrated
     ? table.getRowSize()
     : getRowHeightValue(table.getRowHeight(), 1);
@@ -338,8 +337,7 @@ function DataGridViewport<TData extends RowData>({
   }, [dataGridRef]);
 
   const rowVirtualizer = useVirtualizer({
-    // The server can't measure the grid, so the server and hydration renders
-    // size the row window from the height prop.
+    // The server can't measure the grid.
     initialRect: isHydrated ? undefined : { width: 0, height },
     ...rowVirtualizerOptions,
     rangeExtractor: rowRangeExtractor,
@@ -390,8 +388,7 @@ function DataGridViewport<TData extends RowData>({
     rangeExtractor: columnRangeExtractor,
   });
 
-  // The virtualizers scroll to their initial offset when they attach, which
-  // would undo a scroll made in the server-rendered grid before hydration.
+  // Attaching a virtualizer undoes any scrolling done before hydration.
   useIsoLayoutEffect(() => {
     const dataGrid = dataGridRef.current;
     const scroll = preHydrationScrollRef.current;
@@ -404,9 +401,7 @@ function DataGridViewport<TData extends RowData>({
       return;
     }
     dataGrid.scrollTo({ top: scroll.top, left: scroll.left });
-    // Scrolling back within the same task fires no scroll event, so the
-    // virtualizers wouldn't learn the restored offset. A microtask keeps their
-    // synchronous rerender out of the commit.
+    // Scrolling back in the same task fires no event, and a sync one would rerender during the commit.
     queueMicrotask(() => dataGrid.dispatchEvent(new Event("scroll")));
   }, [dataGridRef]);
 
@@ -427,7 +422,7 @@ function DataGridViewport<TData extends RowData>({
         (committedScrollRef.current.isJumping
           ? SCROLL_JUMP_EXIT_ROWS_PER_COMMIT
           : rowVirtualizer.options.overscan * 2);
-  // Pinning the rows transforms them, which would put the editor over the pinned cells.
+  // Pinned rows are transformed, which would put the editor over the pinned cells.
   const isRowsPinned = isScrollJumping && !isEditorBehindPinned;
   const deferredIsScrolling = React.useDeferredValue(isScrolling);
 
@@ -515,7 +510,6 @@ function DataGridViewport<TData extends RowData>({
   const rowContext = React.useMemo(
     () => ({
       stretchColumns,
-      // A transformed row would keep its pinned cells under the editor layer.
       adjustLayout: adjustLayout || isEditorBehindPinned,
       readOnlyColumnIds,
       rowMapRef,
@@ -609,7 +603,6 @@ function DataGridViewport<TData extends RowData>({
         {...dataGridBodyProps}
         className={cn(
           "relative grid",
-          // Row borders run under the pinned cells, where the editor would cover them.
           isEditorBehindPinned &&
             "[&_[data-pinned]]:shadow-[0_1px_var(--border),0_1px_var(--background)]",
         )}
@@ -751,9 +744,7 @@ function getRowWindowSize({
   return Math.min(count, visibleCount + overscan * 2);
 }
 
-// Window rows are keyed by the current window length, so a scroll jump that shrinks
-// the window still reuses every row. The focused row keeps a key from the full window
-// size, so it stays mounted while the window shrinks around it or it gets pinned.
+// Reused keys keep rows mounted through scroll jumps, the focused one included.
 function getRowSlots(
   items: VirtualItem[],
   {
@@ -791,7 +782,6 @@ function getRowSlots(
   };
 }
 
-// The window row that shares the anchor's key takes the spare one.
 function getRowSlotKey(
   index: number,
   { windowLength, spareKey, anchorIndex }: RowSlots,

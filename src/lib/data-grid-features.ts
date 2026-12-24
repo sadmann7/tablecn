@@ -172,7 +172,6 @@ interface TableOptions_DataGridData<TData extends RowData> {
   enableUndoRedo?: boolean;
   maxHistory?: number;
   onUndoRedoChange?: OnChangeFn<UndoRedoState>;
-  /** Called when undo or redo leaves cells alone because their values changed since the step was recorded. */
   onUndoRedoSkip?: (skip: UndoRedoSkip) => void;
   uploadFiles?: (params: {
     files: File[];
@@ -226,7 +225,6 @@ interface TableState_DataGridNavigation {
 
 interface TableOptions_DataGridNavigation {
   dir?: Direction;
-  /** Locale for number and date cells, which apps that render the grid on the server should set so the text doesn't switch to the browser's locale after load. */
   locale?: Intl.LocalesArgument;
   onCellScroll?: (cell: CellPosition) => void;
   onCellFocus?: (cell: CellPosition) => void;
@@ -703,7 +701,6 @@ function moveColumn(column: DataGridColumnInstance, step: number) {
   const position = column.getIsPinned();
   const index = table.getCellSelectionColumnIndexes()[column.id];
 
-  // Rotate only the visible slots in this region, leaving hidden and pinned columns in place.
   const replacements = new Map(
     path.map((item, i) => [
       item.id,
@@ -1424,8 +1421,8 @@ function getEmptyValueForColumn(table: DataGridInstance, columnId: string) {
 
 function addRows(
   table: DataGridInstance,
-  rows: readonly RowData[],
-  options: AddRowsOptions | readonly AddRowsOptions[] = {},
+  rows: RowData[],
+  options: AddRowsOptions | AddRowsOptions[] = {},
 ) {
   const store = getCellUpdateStore(table);
   const data = getCurrentData(table, store);
@@ -1459,16 +1456,16 @@ function addRows(
 }
 
 function isAddRowsOptionsList(
-  options: AddRowsOptions | readonly AddRowsOptions[],
-): options is readonly AddRowsOptions[] {
+  options: AddRowsOptions | AddRowsOptions[],
+): options is AddRowsOptions[] {
   return Array.isArray(options);
 }
 
 function applyRowChanges(
   table: DataGridInstance,
   store: CellUpdateStore,
-  inserts: readonly RowInsert[],
-  removedRowIds: readonly string[],
+  inserts: RowInsert[],
+  removedRowIds: string[],
   history = true,
 ) {
   commitCellUpdates(table, store);

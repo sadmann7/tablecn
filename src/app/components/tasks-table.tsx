@@ -316,7 +316,7 @@ export function TasksTable({
 }
 
 function getOptionCounts<TValue extends string>(
-  values: readonly TValue[],
+  values: TValue[],
   facetedValues: Map<unknown, number> | undefined,
 ) {
   return Object.fromEntries(

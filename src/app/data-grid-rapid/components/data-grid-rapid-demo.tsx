@@ -648,7 +648,7 @@ function VolumeCell({ value }: ValueCellProps) {
 interface OptionSelectProps<TValue extends string | number> {
   label: string;
   value: TValue;
-  options: readonly OptionSelectOption<TValue>[];
+  options: OptionSelectOption<TValue>[];
   onValueChange: (value: TValue) => void;
 }
 

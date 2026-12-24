@@ -259,7 +259,7 @@ function getCoreRowModel(
   function accessRows(
     originalRows: readonly RowData[],
     depth: number,
-    previousRows: readonly CoreRow[],
+    previousRows: CoreRow[],
     parentRow?: CoreRow,
   ) {
     const rows: CoreRow[] = [];

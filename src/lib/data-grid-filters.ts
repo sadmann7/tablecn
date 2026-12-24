@@ -18,7 +18,7 @@ import {
   stringifyUnknown,
 } from "@/lib/data-grid-utils";
 
-export const TEXT_FILTER_OPERATORS: readonly {
+export const TEXT_FILTER_OPERATORS: {
   label: string;
   value: TextFilterOperator;
 }[] = [
@@ -32,7 +32,7 @@ export const TEXT_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const NUMBER_FILTER_OPERATORS: readonly {
+export const NUMBER_FILTER_OPERATORS: {
   label: string;
   value: NumberFilterOperator;
 }[] = [
@@ -47,7 +47,7 @@ export const NUMBER_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const DATE_FILTER_OPERATORS: readonly {
+export const DATE_FILTER_OPERATORS: {
   label: string;
   value: DateFilterOperator;
 }[] = [
@@ -62,7 +62,7 @@ export const DATE_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const SELECT_FILTER_OPERATORS: readonly {
+export const SELECT_FILTER_OPERATORS: {
   label: string;
   value: SelectFilterOperator;
 }[] = [
@@ -74,7 +74,7 @@ export const SELECT_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const BOOLEAN_FILTER_OPERATORS: readonly {
+export const BOOLEAN_FILTER_OPERATORS: {
   label: string;
   value: BooleanFilterOperator;
 }[] = [
@@ -122,7 +122,7 @@ export function getDefaultOperator(variant: string): FilterOperator {
   }
 }
 
-export function getOperatorsForVariant(variant: string): readonly {
+export function getOperatorsForVariant(variant: string): {
   label: string;
   value: FilterOperator;
 }[] {
@@ -141,7 +141,7 @@ export function getOperatorsForVariant(variant: string): readonly {
   }
 }
 
-// A timestamp here is a moment, such as the local midnight older versions saved, so its day is the local one.
+// Older versions saved the picked day as a UTC timestamp of local midnight.
 export function parseFilterDate(value: unknown): Date | null {
   if (typeof value !== "string" || !value) return null;
   if (!value.includes("T")) return parseDateText(value);
@@ -300,7 +300,6 @@ function getPreparedFilter<TData extends RowData>(
   return prepared;
 }
 
-// Cells show the day written in a text date, and the local day of a `Date`.
 function getCellDay(value: unknown) {
   if (value instanceof Date) return getDayNumber(value);
   return typeof value === "string" ? getDayNumber(parseDateText(value)) : null;

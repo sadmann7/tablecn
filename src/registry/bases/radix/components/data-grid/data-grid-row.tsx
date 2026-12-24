@@ -33,7 +33,7 @@ import {
   getFocusedCellPosition,
   getIsCellSelectedAt,
   getIsDataColumn,
-  getIsInGridPopup,
+  getIsInPopover,
   getRowCellSelectionKey,
   getWindowedColumns,
 } from "@/lib/data-grid-utils";
@@ -366,7 +366,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
   "use no memo";
   const onFocus = React.useCallback(
     (event: React.FocusEvent<HTMLDivElement>) => {
-      if (getIsInGridPopup(event.target, event.currentTarget)) return;
+      if (getIsInPopover(event.target, event.currentTarget)) return;
 
       const { table, row, column } = cell;
       const ranges = table.atoms.cellSelection.get();

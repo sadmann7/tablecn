@@ -77,11 +77,11 @@ function DataGridActionsCell<TData extends RowData>({
 }: DataGridActionsCellProps<TData>) {
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [open, setOpen] = React.useState(false);
-  const [popupContainer, setPopupContainer] = React.useState<Element>();
+  const [popoverContainer, setPopoverContainer] = React.useState<Element>();
 
   const onOpenChange = React.useCallback((nextOpen: boolean) => {
     if (nextOpen) {
-      setPopupContainer(
+      setPopoverContainer(
         triggerRef.current?.closest('[data-slot="data-grid-wrapper"]') ??
           undefined,
       );
@@ -114,7 +114,7 @@ function DataGridActionsCell<TData extends RowData>({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           data-grid-popover
-          container={popupContainer}
+          container={popoverContainer}
           align="end"
         >
           {actions({ row, table })}

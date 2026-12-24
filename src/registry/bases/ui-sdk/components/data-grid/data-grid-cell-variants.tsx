@@ -627,7 +627,7 @@ export function BooleanCell<TData extends RowData>(
   );
 }
 
-const DataGridPopupContainerContext = React.createContext<HTMLElement | null>(
+const DataGridPopoverContainerContext = React.createContext<HTMLElement | null>(
   null,
 );
 interface DataGridEditorLayerContextValue {
@@ -638,10 +638,10 @@ interface DataGridEditorLayerContextValue {
 const DataGridEditorLayerContext =
   React.createContext<DataGridEditorLayerContextValue | null>(null);
 
-export { DataGridEditorLayerContext, DataGridPopupContainerContext };
+export { DataGridEditorLayerContext, DataGridPopoverContainerContext };
 
-export function useDataGridPopupContainer() {
-  return React.useContext(DataGridPopupContainerContext) ?? undefined;
+export function useDataGridPopoverContainer() {
+  return React.useContext(DataGridPopoverContainerContext) ?? undefined;
 }
 
 const NO_OPTIONS: ColumnSelectOption[] = [];
@@ -1677,7 +1677,7 @@ function CellEditorPopover<TData extends RowData>({
   const onEditorKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(event);
-      // The cell commits on Tab, so the popover must not close on it first.
+      // UI SDK's popover would close on Tab before the cell commits.
       if (event.key === "Tab") event.preventDefault();
     },
     [onKeyDown],
@@ -1925,7 +1925,6 @@ function useCellEditorPosition(
   useIsoLayoutEffect(() => {
     const anchor = anchorRef.current;
     if (!editor || !anchor) return;
-    // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
     const grid = anchor.closest<HTMLElement>('[role="grid"]');
@@ -1985,7 +1984,6 @@ function useCellEditorPosition(
     });
     resizeObserver.observe(editor);
     resizeObserver.observe(anchor);
-    // Rows and columns move the cell through style changes, not resizes.
     const mutationObserver = new MutationObserver(position);
     const row = anchor.closest('[data-slot="data-grid-row"]');
     if (row) {

@@ -66,7 +66,6 @@ export function getColumnFilterCodec<TColumnId extends string>(
   variant: FilterVariant,
 ): DataTableCodec<ColumnFilterItem<TColumnId>> {
   return {
-    // An empty or invalid value reads as no filter, so `?title=` is dropped.
     parse: (param) => {
       const filter = parseColumnFilter(id, variant, param);
       return getIsActiveFilter(filter) && getIsValidFilterValue(filter)
@@ -205,9 +204,9 @@ function getHasKnownIds<
   TColumnId extends string,
 >(
   items: TColumnItem[],
-  ids: ReadonlySet<TColumnId> | null,
+  ids: Set<TColumnId> | null,
 ): items is (TColumnItem & { id: TColumnId })[] {
-  const knownIds: ReadonlySet<string> | null = ids;
+  const knownIds: Set<string> | null = ids;
   return knownIds === null || items.every((item) => knownIds.has(item.id));
 }
 

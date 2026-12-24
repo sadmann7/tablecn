@@ -58,7 +58,6 @@ import {
   getIsDataColumn,
   getIsEditableTarget,
   getIsEventOnScrollbar,
-  getIsInGridPopup,
   getIsInPopover,
   getIsSameCellValue,
   getRowDisplayIndex,
@@ -156,7 +155,7 @@ function useDataGrid<TData extends RowData>({
     ...messages,
   });
   const gridViewRef = React.useRef<{
-    rows: readonly { id: string }[];
+    rows: { id: string }[];
     viewKey: string;
     firstColumnId: string | undefined;
     lastColumnId: string | undefined;
@@ -826,7 +825,7 @@ function useDataGrid<TData extends RowData>({
   // Building rows for each new `data` lets the data feature tell a rollback from a pending edit.
   table.getCoreRowModel();
 
-  // Ranges only store their corner cells, so moving rows or columns changes which cells they cover.
+  // Ranges only store their corner cells, so moving rows or columns changes what they cover.
   useIsoLayoutEffect(() => {
     const currentTable = tableRef.current;
     if (!currentTable) return;
@@ -863,7 +862,6 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      // Cells added to checked rows keep their own ranges, so only the checked rows' ranges get new corners.
       const movedRanges = new Map(
         derivedRanges.map((range) => [
           range,
@@ -1161,7 +1159,7 @@ function useDataGrid<TData extends RowData>({
     (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        getIsInGridPopup(getTarget(event), dataGridRef.current)
+        getIsInPopover(getTarget(event), dataGridRef.current)
       ) {
         return;
       }
@@ -1535,7 +1533,10 @@ function useDataGrid<TData extends RowData>({
         (undoRedoKey === "z" || undoRedoKey === "y") &&
         currentTable.getIsUndoRedoEnabled() &&
         !getIsEditableTarget(target) &&
-        !(getIsInPopover(target) && !target.closest('[role="toolbar"]')) &&
+        !(
+          getIsInPopover(target, dataGridElement) &&
+          !target.closest('[role="toolbar"]')
+        ) &&
         (isInDataGrid || !target.closest('[role="grid"]'))
       ) {
         event.preventDefault();
@@ -1551,7 +1552,7 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      if (!isInDataGrid || getIsInGridPopup(target, dataGridElement)) return;
+      if (!isInDataGrid || getIsInPopover(target, dataGridElement)) return;
 
       if (key === "Escape") {
         const hasSelections =
@@ -1687,7 +1688,7 @@ function useDataGrid<TData extends RowData>({
       const target = getTarget(event);
       if (!(target instanceof Element)) return;
       if (!contains(dataGridRef.current, target)) return;
-      if (getIsInGridPopup(target, dataGridRef.current)) return;
+      if (getIsInPopover(target, dataGridRef.current)) return;
 
       const columnId =
         target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')
@@ -2017,9 +2018,11 @@ function useDataGrid<TData extends RowData>({
           event.clientY,
         );
 
-        const isInsidePopover = elements.some((element) =>
-          getIsInPopover(element),
+        const topLayer = elements.find(
+          (element) =>
+            contains(element, container) || getIsInPopover(element, container),
         );
+        const isInsidePopover = getIsInPopover(topLayer ?? null, container);
 
         if (!isInsidePopover) {
           const hasSelections =
@@ -2420,7 +2423,6 @@ function useStableProps<TProps extends object>(
   }, [propsKey]);
 }
 
-// Focusing a checkbox or actions cell replaces only the last range, so the rest still come from the checked rows.
 function getIsBuiltFromCheckedRows(
   ranges: CellSelectionState,
   derivedRanges: CellSelectionState | null,
@@ -2437,8 +2439,8 @@ function getIsBuiltFromCheckedRows(
 }
 
 function getIsSameRowOrder(
-  previousRows: readonly { id: string }[],
-  rows: readonly { id: string }[],
+  previousRows: { id: string }[],
+  rows: { id: string }[],
 ) {
   return (
     previousRows === rows ||
@@ -2481,7 +2483,7 @@ function toastUndoRedoSkip({
   );
 }
 
-// Sonner's toaster is a live region, and the grid announces this change itself.
+// Sonner's toaster is a live region, and the grid announces this itself.
 function toastSilently(type: "success" | "info" | "error", message: string) {
   toast[type](React.createElement("span", { "aria-hidden": true }, message));
 }

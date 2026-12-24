@@ -21,7 +21,6 @@ const FILE_DIRECTORIES: Record<string, RegExp> = {
   "registry:component": /^src\/registry\/bases\/radix\/components\//,
 };
 
-// Peer, icon, and shadcn-rewritten packages installed outside item dependencies.
 const IMPLICIT_PACKAGES = new Set(["cn", "lucide-react", "react", "react-dom"]);
 
 // TODO: https://linear.app/gamepad/issue/BASE-289 React Aria has no data grid yet.

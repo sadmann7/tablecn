@@ -108,7 +108,7 @@ export function useDataGridColumnDrag<TData extends RowData>(
       )
         return;
 
-      // Wait for a click before opening menus that normally open on press.
+      // Menu triggers open on pointerdown unless it is prevented.
       event.preventDefault();
       // The browser keeps a touch that lands mid-glide, and would cancel the drag.
       if (
@@ -258,7 +258,6 @@ function startDrag<TData extends RowData>(
 
   function draw(region = getRegion(column, header, grid)) {
     let { left, right } = region;
-    // End pins can cover start pins without making their drop targets unreachable.
     if (column.getIsPinned() === "start") {
       const end = column.table.getEndVisibleLeafColumns()[0];
       const rect =
@@ -272,7 +271,6 @@ function startDrag<TData extends RowData>(
     const headerRect = header.getBoundingClientRect();
     const height = `${grid.clientHeight}px`;
 
-    // Keep the full leading edge for drops even when the visible box stops at a pin.
     const bounds = getGhost(headerRect);
     const ghostWidth = clamp(right - left, 0, width);
     const ghostLeft = clamp(bounds.left, left, right - ghostWidth);
@@ -304,7 +302,6 @@ function startDrag<TData extends RowData>(
     dropStep = drop?.step ?? 0;
     indicator.hidden = !drop;
     if (drop) {
-      // A target cell partly under a pinned column would put the line over that column.
       indicator.style.left = `${clamp(drop.left, left - headerRect.left, right - headerRect.left)}px`;
       indicator.style.height = height;
     }
@@ -342,7 +339,7 @@ function startDrag<TData extends RowData>(
 
   if (isTouch) {
     holdTimer = win.setTimeout(activate, TOUCH_HOLD_MS);
-    // Touch events keep targeting the original trigger even after it scrolls out of the DOM.
+    // Touch events keep targeting the trigger after it leaves the DOM.
     trigger.addEventListener(
       "touchmove",
       (move) => {
@@ -388,7 +385,6 @@ function getRegion<TData extends RowData>(
   const { table } = column;
   const isRtl = table.options.dir === "rtl";
   const pinned = column.getIsPinned();
-  // Pinned headers stay mounted and can grow or stop short of the grid edge.
   let start;
   let end;
   if (pinned) {
@@ -424,8 +420,6 @@ function getHeaderCell(header: HTMLElement, columnId: string) {
   );
 }
 
-// Like a sortable list, the ghost's leading edge passing a column's middle moves
-// it past. A few pixels of give keep a still hand from flipping the spot back.
 function getDrop<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
   header: HTMLElement,
@@ -466,7 +460,6 @@ function getDrop<TData extends RowData>(
       continue;
     const bounds = cell.getBoundingClientRect();
     const middle = bounds.left + bounds.width / 2;
-    // A wide target's middle can sit behind a pin. Allow for subpixel rounding at the edges.
     const fillsGap =
       bounds.left <= visible.left + 0.5 && bounds.right >= visible.right - 0.5;
     if (!fillsGap && (middle < visible.left || middle > visible.right))

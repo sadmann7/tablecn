@@ -219,7 +219,9 @@ function getOrCreateIdentity(): Identity {
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(identity));
-  } catch {}
+  } catch {
+    // Without storage, the identity only lasts until reload.
+  }
 
   return identity;
 }

@@ -123,8 +123,7 @@ const dataTableFilteringFeature: TableFeature = {
   getDefaultTableOptions: (table) => {
     const instance = asDataTable(table);
 
-    // Defaults for state the table keeps itself. The hook turns off
-    // `autoResetPageIndex`, which would also reset the page when `data` changes.
+    // `autoResetPageIndex` would also reset the page when `data` changes.
     function getRowsStateUpdater(
       key: "sorting" | "columnFilters" | "globalFilter" | "joinOperator",
     ) {
