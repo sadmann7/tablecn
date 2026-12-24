@@ -1453,19 +1453,15 @@ export function formatDateToString(date: Date): string {
 export function formatDateTimeToString(date: Date): string {
   if (Number.isNaN(date.getTime())) return "";
   const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
-    .map(padTwoDigits)
+    .map((part) => String(part).padStart(2, "0"))
     .join(":");
   const milliseconds = String(date.getMilliseconds()).padStart(3, "0");
   const offset = -date.getTimezoneOffset();
   const minutes = Math.abs(offset);
   const offsetText = [Math.floor(minutes / 60), minutes % 60]
-    .map(padTwoDigits)
+    .map((part) => String(part).padStart(2, "0"))
     .join(":");
   return `${formatDateToString(date)}T${time}.${milliseconds}${offset < 0 ? "-" : "+"}${offsetText}`;
-}
-
-function padTwoDigits(value: number) {
-  return String(value).padStart(2, "0");
 }
 
 export function formatDateForDisplay(
