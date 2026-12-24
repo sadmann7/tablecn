@@ -32,11 +32,9 @@ export function hideColumn(
   const nearestCells = [...cells.slice(index + 1), ...previousCells].filter(
     (item) => item.isConnected && getHeaderButton(item),
   );
-  const pinnedCells = cells.filter(
-    (item) => item.isConnected && getIsPinned(item),
-  );
+  const connectedCells = cells.filter((item) => item.isConnected);
   const nextCell =
-    nearestCells.find((item) => getIsInView(item, pinnedCells, container)) ??
+    nearestCells.find((item) => getIsInView(item, connectedCells, container)) ??
     nearestCells[0];
   if (!nextCell) {
     container?.focus();
@@ -53,30 +51,29 @@ function getHeaderButton(cell: HTMLElement) {
   return cell.querySelector<HTMLElement>(HEADER_BUTTON_SELECTOR);
 }
 
-function getIsPinned(cell: HTMLElement) {
-  return getComputedStyle(cell).position === "sticky";
-}
-
 function getIsInView(
   cell: HTMLElement,
-  pinnedCells: HTMLElement[],
+  cells: HTMLElement[],
   container: HTMLElement | null | undefined,
 ) {
-  if (!container || pinnedCells.includes(cell)) return true;
+  if (!container || getIsPinned(cell)) return true;
 
   const rect = cell.getBoundingClientRect();
   const view = container.getBoundingClientRect();
-  const viewCenter = view.left + view.width / 2;
+  const isRtl = getComputedStyle(container).direction === "rtl";
+  const index = cells.indexOf(cell);
   let left = Math.max(rect.left, view.left);
   let right = Math.min(rect.right, view.right);
-  for (const pinnedCell of pinnedCells) {
+  for (const pinnedCell of cells.filter(getIsPinned)) {
     const pinnedRect = pinnedCell.getBoundingClientRect();
-    if (pinnedRect.left + pinnedRect.width / 2 < viewCenter) {
-      left = Math.max(left, pinnedRect.right);
-    } else {
-      right = Math.min(right, pinnedRect.left);
-    }
+    const isBefore = cells.indexOf(pinnedCell) < index;
+    if (isBefore !== isRtl) left = Math.max(left, pinnedRect.right);
+    else right = Math.min(right, pinnedRect.left);
   }
 
   return right - left >= Math.min(rect.width, MIN_VISIBLE_WIDTH);
+}
+
+function getIsPinned(cell: HTMLElement) {
+  return getComputedStyle(cell).position === "sticky";
 }

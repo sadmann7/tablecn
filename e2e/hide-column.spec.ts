@@ -93,6 +93,23 @@ for (const base of ["radix", "base", "ui-sdk"]) {
   });
 }
 
+for (const base of ["radix", "base", "ui-sdk"]) {
+  test(`hiding a data grid column next to wide pinned ones focuses the next header (${base})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto(`/bases/${base}?view=grid`, { waitUntil: "networkidle" });
+    for (const label of ["Name", "Age"]) {
+      await getHeaderButton(page, label).click();
+      await page.getByRole("menuitem", { name: "Pin to left" }).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+
+    await hideColumn(page, "Email");
+    await expect(getHeaderButton(page, "Feedback")).toBeFocused();
+  });
+}
+
 function scrollTo(grid: Locator, left: number) {
   return grid.evaluate((node, value) => node.scrollTo({ left: value }), left);
 }
