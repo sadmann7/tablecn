@@ -102,6 +102,28 @@ describe.each(bases)(
       expect(document.querySelector("button[aria-expanded='true']")).toBeNull();
     });
 
+    it("opens the menu of a table in a dialog, not the one behind it", async () => {
+      render(
+        <NuqsTestingAdapter hasMemory>
+          <Table config={firstConfig} label="First" />
+          <button type="button" aria-controls="dialog">
+            Edit
+          </button>
+          <div id="dialog" role="dialog" aria-label="Edit">
+            <Table config={secondConfig} label="Second" />
+          </div>
+        </NuqsTestingAdapter>,
+      );
+      await pressSortShortcut(getTableRoot("Second"));
+
+      expect(
+        getTableRoot("Second").querySelector("button[aria-expanded='true']"),
+      ).not.toBeNull();
+      expect(
+        getTableRoot("First").querySelector("button[aria-expanded='true']"),
+      ).toBeNull();
+    });
+
     it("opens only the first table's menu from outside every table", async () => {
       renderTables();
 

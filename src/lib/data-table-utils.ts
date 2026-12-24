@@ -586,22 +586,22 @@ export function getIsTableShortcutTarget(
   const root = element?.closest(DATA_TABLE_SELECTOR);
   if (!root) return true;
 
-  const targetRoot =
-    target instanceof Element
-      ? getPopupOpener(target).closest(DATA_TABLE_SELECTOR)
-      : null;
+  const targetRoot = target instanceof Element ? getTargetRoot(target) : null;
   if (targetRoot) return targetRoot === root;
 
   return document.querySelector(DATA_TABLE_SELECTOR) === root;
 }
 
 // Popups render at the end of the page, outside the table whose menu opened them.
-function getPopupOpener(target: Element): Element {
+function getTargetRoot(target: Element): Element | null {
+  const root = target.closest(DATA_TABLE_SELECTOR);
+  if (root) return root;
+
   const popup = target.closest(POPUP_SELECTOR);
   const opener =
     popup?.id &&
     document.querySelector(`[aria-controls="${CSS.escape(popup.id)}"]`);
-  return opener && !popup.contains(opener) ? getPopupOpener(opener) : target;
+  return opener && !popup.contains(opener) ? getTargetRoot(opener) : null;
 }
 
 function getColumnVar(columnId: string, property: "size" | "offset") {

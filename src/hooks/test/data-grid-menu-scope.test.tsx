@@ -185,6 +185,71 @@ describe.each([
         expect(getOpenMenus(name)).toEqual(["Second"]);
       });
 
+      it("opens for the grid below its toolbar when nothing wraps them", async () => {
+        function FlatGrid({ label }: { label: string }) {
+          const { table, ...props } = useDataGrid<Skater>({ data, columns });
+          return (
+            <>
+              <section aria-label={label}>
+                <DataGridSortMenu table={table} />
+                <DataGridFilterMenu table={table} />
+              </section>
+              <DataGrid {...props} table={table} />
+            </>
+          );
+        }
+        render(
+          <TooltipProvider>
+            <FlatGrid label="First" />
+            <FlatGrid label="Second" />
+          </TooltipProvider>,
+        );
+        await press(getButton("Second", name), key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
+      it("opens for a grid in a dialog, not the one behind it", async () => {
+        render(
+          <TooltipProvider>
+            <Grid label="First" />
+            <button type="button" aria-controls="dialog">
+              Edit
+            </button>
+            <div id="dialog" role="dialog" aria-label="Edit">
+              <Grid label="Second" />
+            </div>
+          </TooltipProvider>,
+        );
+        await press(screen.getByRole("grid", { name: "Second grid" }), key);
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
+      it("opens for a table that has no registered grid", async () => {
+        function Menu() {
+          const { table } = useDataGrid<Skater>({ data, columns });
+          const [copy] = React.useState(() => ({
+            ...table,
+            store: Object.create(table.store),
+          }));
+          return (
+            <section aria-label="Second">
+              <DataGridSortMenu table={copy} />
+              <DataGridFilterMenu table={copy} />
+            </section>
+          );
+        }
+        render(
+          <TooltipProvider>
+            <Grid label="First" disabled />
+            <Menu />
+          </TooltipProvider>,
+        );
+        await press(document.body, key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
       it("opens a menu that has no grid on the page", async () => {
         function Menu() {
           const { table } = useDataGrid<Skater>({ data, columns });
