@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "./src"),
+      "@party": resolve(import.meta.dirname, "./party"),
     },
   },
 });

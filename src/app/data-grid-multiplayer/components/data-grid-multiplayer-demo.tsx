@@ -2,7 +2,7 @@
 
 import type { UserPresence } from "@party/types";
 
-import { SEED_FILE_ID_PREFIX, TRICKS } from "@party/constants";
+import { TRICKS } from "@party/constants";
 import { useLiveQuery } from "@tanstack/react-db";
 import {
   createColumnHelper,
@@ -19,6 +19,11 @@ import type { CellPresence, Direction } from "@/lib/data-grid-types";
 
 import { SkatersDataGridActionBar } from "@/app/data-grid-multiplayer/components/skaters-data-grid-action-bar";
 import { getInsertOrder } from "@/app/data-grid-multiplayer/lib/order";
+import {
+  getUploadDeleteTokens,
+  removeUploadDeleteTokens,
+  saveUploadDeleteTokens,
+} from "@/app/data-grid-multiplayer/lib/upload-delete-tokens";
 import {
   SKATER_STANCES,
   SKATER_STATUSES,
@@ -306,6 +311,14 @@ export function DataGridMultiplayerDemo({
           throw new Error("Upload failed, please try again.");
         }
 
+        // The room shares every cell value, so the tokens stay out of the file data.
+        saveUploadDeleteTokens(
+          uploadedFiles.map((file) => ({
+            key: file.key,
+            token: file.serverData.deleteToken,
+          })),
+        );
+
         return uploadedFiles.map((file) => ({
           id: file.key,
           name: file.name,
@@ -344,24 +357,28 @@ export function DataGridMultiplayerDemo({
             : (skater.media?.map((file) => file.id) ?? []),
         ),
       );
-      const fileKeys = fileIds.filter(
-        (id) => !id.startsWith(SEED_FILE_ID_PREFIX) && !sharedIds.has(id),
+      // Other people's files have no token here, so they only leave the cell.
+      const files = getUploadDeleteTokens(
+        fileIds.filter((id) => !sharedIds.has(id)),
       );
-      if (fileKeys.length === 0) return;
+      if (files.length === 0) return;
 
       const response = await fetch("/api/uploadthing/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileKeys }),
+        body: JSON.stringify({ files }),
       });
 
-      if (!response.ok) {
+      // A token stops working when the secret changes, so the file only leaves the cell.
+      if (!response.ok && response.status !== 403) {
         throw new Error(
           response.status === 429
             ? "Too many requests, please try again in a few seconds."
             : "Couldn't delete the file, please try again.",
         );
       }
+
+      removeUploadDeleteTokens(files.map((file) => file.key));
     },
     [collection, isUploadConfigured],
   );
