@@ -6,6 +6,7 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -201,6 +202,52 @@ describe.each(bases)(
         { id: "name", desc: true },
       ]);
     });
+
+    it.each([
+      ["Sort ascending", "click"],
+      ["Sort descending", "click"],
+      ["Hide column", "click"],
+      ["Sort ascending", "Enter"],
+      ["Sort ascending", "Space"],
+    ])(
+      "closes the header menu and focuses the header once %s is chosen with %s",
+      async (name, input) => {
+        const { result } = renderHook(() => useDataGrid({ data, columns }));
+        const { table } = result.current;
+        const header = table.getHeaderGroups()[0]?.headers[0];
+        if (!header) throw new Error("Missing header");
+
+        render(<DataGridColumnHeader table={table} header={header} />, {
+          wrapper: TooltipProvider,
+        });
+        const trigger = screen.getByRole("button", { name: "Name" });
+        act(() => trigger.focus());
+        openMenu(trigger);
+
+        const item = (await screen.findByText(name)).closest<HTMLElement>(
+          "[role^=menuitem]",
+        );
+        if (!item) throw new Error("Missing menu item");
+        if (input === "click") {
+          fireEvent.click(item);
+        } else {
+          const key = input === "Space" ? " " : input;
+          act(() => item.focus());
+          fireEvent.keyDown(item, { key, code: input });
+          fireEvent.keyUp(item, { key, code: input });
+        }
+
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+        if (name === "Hide column") {
+          expect(header.column.getIsVisible()).toBe(false);
+        } else {
+          expect(header.column.getIsSorted()).toBe(
+            name === "Sort ascending" ? "asc" : "desc",
+          );
+        }
+      },
+    );
 
     it.each([
       [false, "Asc"],
