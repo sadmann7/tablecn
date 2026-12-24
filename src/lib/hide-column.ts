@@ -28,10 +28,11 @@ export function hideColumn(
   if (!cell || !hiddenRect || cell.isConnected) return;
 
   const index = cells.indexOf(cell);
-  const nearestCells = [
-    ...cells.slice(index + 1),
-    ...cells.slice(0, index).reverse(),
-  ].filter((item) => item.isConnected && getHeaderButton(item));
+  const previousCells = cells.slice(0, index);
+  previousCells.reverse();
+  const nearestCells = [...cells.slice(index + 1), ...previousCells].filter(
+    (item) => item.isConnected && getHeaderButton(item),
+  );
   // Next to a pinned column, the nearest headers can be scrolled out of view.
   const inViewCell = nearestCells.find((item) => {
     const rect = item.getBoundingClientRect();
