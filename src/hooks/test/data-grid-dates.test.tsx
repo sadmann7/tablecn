@@ -361,6 +361,25 @@ describe.each([
     },
   );
 
+  it("keeps pasting Dates into a column where one was edited as text", async () => {
+    process.env.TZ = "America/New_York";
+    const value = new Date(2024, 0, 15, 9);
+    const grid = renderGrid(["2024-01-20", value, new Date(2024, 5, 1)]);
+    await grid.copy("1", "started");
+    await grid.paste("2", "started");
+
+    expect(grid.getRow("2")?.started).toEqual(value);
+  });
+
+  it("copies the day of a date from before standard time", async () => {
+    process.env.TZ = "Europe/Paris";
+    const grid = renderGrid([new Date(1900, 5, 15), null]);
+    await grid.copy("0", "started");
+    await grid.paste("1", "started");
+
+    expect(getDateCellValue(grid.getRow("1")?.started)).toBe("1900-06-15");
+  });
+
   it("skips dates that don't exist", async () => {
     const grid = renderGrid(["2024-01-15"]);
     clipboard.text = "2024-02-30T00:00:00Z";

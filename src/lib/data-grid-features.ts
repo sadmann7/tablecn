@@ -2391,10 +2391,9 @@ async function pasteCells(
       let hasDateObjects = dateObjectColumns.get(columnId);
       if (hasDateObjects === undefined) {
         const readValue = getColumnValueReader(table.getColumn(columnId));
-        const row = table
+        hasDateObjects = table
           .getCoreRowModel()
-          .flatRows.find((item) => !!readValue(item));
-        hasDateObjects = !!row && readValue(row) instanceof Date;
+          .flatRows.some((row) => readValue(row) instanceof Date);
         dateObjectColumns.set(columnId, hasDateObjects);
       }
       return hasDateObjects;

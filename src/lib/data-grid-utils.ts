@@ -1452,14 +1452,20 @@ export function formatDateToString(date: Date): string {
 // The local offset keeps the written day the same as the one the cell shows.
 export function formatDateTimeToString(date: Date): string {
   if (Number.isNaN(date.getTime())) return "";
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map(padTwoDigits)
+    .join(":");
+  const milliseconds = String(date.getMilliseconds()).padStart(3, "0");
   const offset = -date.getTimezoneOffset();
-  const time = new Date(date.getTime() + offset * 60_000)
-    .toISOString()
-    .slice(0, -1);
   const minutes = Math.abs(offset);
-  const hourText = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const minuteText = String(minutes % 60).padStart(2, "0");
-  return `${time}${offset < 0 ? "-" : "+"}${hourText}:${minuteText}`;
+  const offsetText = [Math.floor(minutes / 60), minutes % 60]
+    .map(padTwoDigits)
+    .join(":");
+  return `${formatDateToString(date)}T${time}.${milliseconds}${offset < 0 ? "-" : "+"}${offsetText}`;
+}
+
+function padTwoDigits(value: number) {
+  return String(value).padStart(2, "0");
 }
 
 export function formatDateForDisplay(
