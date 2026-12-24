@@ -197,7 +197,6 @@ export function getEmptyCellValue(
   return "";
 }
 
-// Saved data can come back as copies, with dates and decimals as text or text dates as `Date`.
 export function getIsSameCellValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (getIsBlankValue(a) || getIsBlankValue(b)) {
@@ -922,7 +921,7 @@ function getDateTime(value: unknown) {
   return Number.isNaN(time) ? null : time;
 }
 
-// Midnight in UTC already names a calendar day, which is the day before in timezones behind UTC.
+// Midnight in UTC stands for a calendar day, not the local day before it.
 function getIsOnDay(time: number, day: unknown) {
   if (time % 86_400_000 === 0) return false;
   return formatDateToString(new Date(time)) === day;
@@ -1042,8 +1041,6 @@ function getDecimalMarkEvidence(digits: string): DecimalMark | null {
   if (digits.indexOf(mark) !== digits.lastIndexOf(mark)) {
     return mark === "." ? "," : ".";
   }
-  // A lone mark before three digits is a decimal point in some locales and a
-  // thousands separator in others.
   return AMBIGUOUS_NUMBER_REGEX.test(digits) ? null : mark;
 }
 
@@ -1475,7 +1472,6 @@ export function formatDateForDisplay(
   }
   const date = parseLocalDate(value);
   if (!date) return typeof value === "string" ? value : "";
-  // A date string names a calendar day, so it is formatted in UTC to stay on that day in any timezone.
   const day = new Date(0);
   day.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
   return getDateFormat(locale, "UTC").format(day);
@@ -1561,7 +1557,7 @@ export function getCalendarLocale(locale?: Intl.LocalesArgument) {
 function createCalendarLocale(locale: Intl.LocalesArgument): CalendarLocale {
   const lang = new Intl.DateTimeFormat(locale).resolvedOptions().locale;
   const digits = new Intl.NumberFormat(lang, { useGrouping: false });
-  // The picker's grid is always Gregorian, even where the locale's default calendar isn't.
+  // The day picker is always Gregorian, whatever calendar the locale uses.
   const month = new Intl.DateTimeFormat(lang, {
     calendar: "gregory",
     month: "short",
@@ -1615,7 +1611,7 @@ function getWeekdayNames(lang: string) {
 
 function formatWeek(lang: string, weekday: "narrow" | "short") {
   const format = new Intl.DateTimeFormat(lang, { weekday });
-  // 2023-01-01 is a Sunday, so index 0 is Sunday like Date.getDay().
+  // 2023-01-01 is a Sunday.
   return Array.from({ length: 7 }, (_, day) =>
     format.format(new Date(2023, 0, 1 + day)),
   );
@@ -1881,8 +1877,7 @@ export function getCellEditorPlacement({
 
   const isRtl = getComputedStyle(grid).direction === "rtl";
   const center = getCenterBounds(anchor, { left, right }, isRtl);
-  // With less room, the editor would open cut off. It may already be capped to
-  // this room, so an editor as wide as its cell counts the cell instead.
+  // The editor may already be capped to this room, so its cell's width counts too.
   const isBehindPinned =
     center !== null &&
     center.right - center.left >=

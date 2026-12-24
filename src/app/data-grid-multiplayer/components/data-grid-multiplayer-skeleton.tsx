@@ -6,7 +6,6 @@ import {
 } from "@/registry/bases/radix/components/data-grid/data-grid-skeleton";
 import { Skeleton } from "@/registry/bases/radix/ui/skeleton";
 
-// Widths of the toolbar's triggers, so the toolbar wraps at the same width once the grid mounts.
 const TOOLBAR_ITEMS = [
   { id: "share", className: "w-[83px]" },
   { id: "direction", className: "w-[67px]" },

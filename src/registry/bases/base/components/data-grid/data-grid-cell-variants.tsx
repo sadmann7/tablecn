@@ -1928,7 +1928,6 @@ function useCellEditorPlacement(
   useIsoLayoutEffect(() => {
     const anchor = anchorRef.current;
     if (!editor || !anchor) return;
-    // The editor renders in a layer beside the rows, so the cell claims it.
     anchor.setAttribute("aria-owns", editor.id);
 
     const grid = anchor.closest<HTMLElement>('[role="grid"]');
@@ -1971,8 +1970,7 @@ function useHoldScroll(
   useIsoLayoutEffect(() => {
     const anchor = anchorRef.current;
     if (!open || !anchor) return;
-    // Until the editor is positioned it sits above the grid, and cmdk scrolling
-    // its selected item into view would scroll the grid and the page there.
+    // cmdk scrolls its selected item into view before the editor is positioned.
     const doc = anchor.ownerDocument;
     const view = doc.defaultView;
     if (!view) return;

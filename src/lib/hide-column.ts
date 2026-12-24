@@ -22,7 +22,7 @@ export function hideColumn(
   );
   const container = cell?.closest<HTMLElement>(CONTAINER_SELECTOR);
 
-  // The header has to be gone before the menu's own focus return looks for it.
+  // The menu returns focus to the header unless it is already gone.
   flushSync(() => column.toggleVisibility(false));
   if (!cell || cell.isConnected) return;
 
@@ -41,8 +41,7 @@ export function hideColumn(
     return;
   }
 
-  // React Aria only records a focused header when its cell gets focus, and
-  // moves focus to a row once the recorded header is gone.
+  // React Aria only tracks a focused header when its cell gets focus.
   if (nextCell.matches("th")) nextCell.focus();
   getHeaderButton(nextCell)?.focus();
 }

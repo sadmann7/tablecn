@@ -63,7 +63,6 @@ describe.each(timeZones)("date filters in %s", (timeZone) => {
     process.env.TZ = timeZone;
   });
 
-  // Each day in January, by operator, for a filter on the 15th or from the 15th to the 17th.
   const matchingDays: [FilterOperator, number[]][] = [
     ["equals", [15]],
     ["notEquals", [14, 16, 17, 18]],

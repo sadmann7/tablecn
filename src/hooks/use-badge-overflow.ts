@@ -144,8 +144,7 @@ export function useBadgeOverflow<T>({
       getBadgeOverflow({
         items,
         getLabel,
-        // Canvas measurement can't run on the server, so the server and the
-        // hydration render both show every badge.
+        // The server can't measure text, so hydration starts with every badge too.
         containerWidth: isHydrated ? containerWidth : 0,
         lineCount,
         cacheKeyPrefix,

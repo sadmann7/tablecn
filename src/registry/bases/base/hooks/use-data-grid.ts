@@ -826,7 +826,7 @@ function useDataGrid<TData extends RowData>({
   // Building rows for each new `data` lets the data feature tell a rollback from a pending edit.
   table.getCoreRowModel();
 
-  // Ranges only store their corner cells, so moving rows or columns changes which cells they cover.
+  // Ranges only store their corner cells, so moving rows or columns changes what they cover.
   useIsoLayoutEffect(() => {
     const currentTable = tableRef.current;
     if (!currentTable) return;
@@ -863,7 +863,6 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      // Cells added to checked rows keep their own ranges, so only the checked rows' ranges get new corners.
       const movedRanges = new Map(
         derivedRanges.map((range) => [
           range,
@@ -2420,7 +2419,6 @@ function useStableProps<TProps extends object>(
   }, [propsKey]);
 }
 
-// Focusing a checkbox or actions cell replaces only the last range, so the rest still come from the checked rows.
 function getIsBuiltFromCheckedRows(
   ranges: CellSelectionState,
   derivedRanges: CellSelectionState | null,
@@ -2481,7 +2479,7 @@ function toastUndoRedoSkip({
   );
 }
 
-// Sonner's toaster is a live region, and the grid announces this change itself.
+// Sonner's toaster is a live region, and the grid announces this itself.
 function toastSilently(type: "success" | "info" | "error", message: string) {
   toast[type](React.createElement("span", { "aria-hidden": true }, message));
 }

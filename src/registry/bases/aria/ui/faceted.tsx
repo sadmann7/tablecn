@@ -214,7 +214,6 @@ function Faceted<Multiple extends boolean = false>({
   });
 
   useIsoLayoutEffect(() => {
-    // A controlled value that turns undefined clears the selection.
     if (isValueControlled || wasValueControlledRef.current) {
       store.set("value", value);
     }

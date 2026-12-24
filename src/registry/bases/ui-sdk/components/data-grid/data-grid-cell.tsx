@@ -274,7 +274,7 @@ export function useCellFormat<TData extends RowData>(
 ): CellFormat {
   const isHydrated = useIsHydrated();
   const { locale } = table.options;
-  // The server can't know the browser's locale or timezone, so the server and hydration renders use fixed ones.
+  // The server can't know the browser's locale or timezone.
   return isHydrated
     ? { locale }
     : { locale: locale ?? "en-US", timeZone: "UTC" };

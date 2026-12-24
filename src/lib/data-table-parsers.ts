@@ -66,7 +66,6 @@ export function getColumnFilterCodec<TColumnId extends string>(
   variant: FilterVariant,
 ): DataTableCodec<ColumnFilterItem<TColumnId>> {
   return {
-    // An empty or invalid value reads as no filter, so `?title=` is dropped.
     parse: (param) => {
       const filter = parseColumnFilter(id, variant, param);
       return getIsActiveFilter(filter) && getIsValidFilterValue(filter)

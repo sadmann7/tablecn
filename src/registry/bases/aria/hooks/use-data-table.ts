@@ -214,8 +214,6 @@ function useDataTable<
       : null;
   const typingQuery =
     activePending && !activePending.isSent ? activePending.query : null;
-  // A commit for an earlier change can't be told apart from the app's final
-  // answer, so the table waits a moment for a newer commit before it follows.
   const settlingPending =
     activePending?.isSent && activePending.isAnswered && !activePending.answer
       ? activePending
@@ -495,8 +493,7 @@ function useDataTable<
         settledRowsRef.current = null;
         return;
       }
-      // `query` can change before `isFetching` does, so rows only count
-      // for the query they arrived with.
+      // `query` can change before `isFetching` does.
       const shownKey = query ? getQueryKey(query) : "";
       if (settledRowsRef.current?.data !== data) {
         settledRowsRef.current = { data, queryKey: shownKey };

@@ -311,7 +311,7 @@ export function DataGridMultiplayerDemo({
           throw new Error("Upload failed, please try again.");
         }
 
-        // The room shares every cell value, so the tokens stay out of the file data.
+        // The room shares every cell value, so the tokens stay out of it.
         saveUploadDeleteTokens(
           uploadedFiles.map((file) => ({
             key: file.key,
@@ -357,7 +357,6 @@ export function DataGridMultiplayerDemo({
             : (skater.media?.map((file) => file.id) ?? []),
         ),
       );
-      // Other people's files have no token here, so they only leave the cell.
       const files = getUploadDeleteTokens(
         fileIds.filter((id) => !sharedIds.has(id)),
       );
@@ -369,7 +368,6 @@ export function DataGridMultiplayerDemo({
         body: JSON.stringify({ files }),
       });
 
-      // A token stops working when the secret changes, so the file only leaves the cell.
       if (!response.ok && response.status !== 403) {
         throw new Error(
           response.status === 429

@@ -15,7 +15,6 @@ type DrawerContextProps = {
 
 const DrawerContext = React.createContext<DrawerContextProps | null>(null);
 
-// UI SDK names the edge a drawer comes from, not the way it swipes out.
 const SIDES = {
   down: "bottom",
   up: "top",
