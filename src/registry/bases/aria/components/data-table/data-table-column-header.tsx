@@ -157,7 +157,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
             <DropdownMenuItem
               id="asc"
               textValue="Asc"
-              shouldCloseOnSelect={false}
+              shouldCloseOnSelect
               className="[&_svg]:text-muted-foreground"
             >
               <IconPlaceholder
@@ -172,7 +172,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
             <DropdownMenuItem
               id="desc"
               textValue="Desc"
-              shouldCloseOnSelect={false}
+              shouldCloseOnSelect
               className="[&_svg]:text-muted-foreground"
             >
               <IconPlaceholder
