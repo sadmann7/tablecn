@@ -47,5 +47,7 @@ function writeTokens(tokens: Map<string, string>) {
       STORAGE_KEY,
       JSON.stringify(Object.fromEntries(tokens)),
     );
-  } catch {}
+  } catch {
+    // Without storage, the file can still be removed from its cell.
+  }
 }
