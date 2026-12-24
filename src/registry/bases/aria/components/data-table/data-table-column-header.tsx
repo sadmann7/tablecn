@@ -1,7 +1,5 @@
 "use client";
 
-import type * as React from "react";
-
 import {
   type Column,
   type RowData,
@@ -10,6 +8,7 @@ import {
   Subscribe,
 } from "@tanstack/react-table";
 import { cn } from "cn";
+import * as React from "react";
 import {
   Button as ButtonPrimitive,
   type Selection,
@@ -17,6 +16,7 @@ import {
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { hideColumn } from "@/lib/hide-column";
 import { useDirection } from "@/registry/bases/aria/ui/direction";
 import {
   DropdownMenu,
@@ -84,6 +84,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
   sortDirection,
   ...props
 }: DataTableColumnHeaderMenuProps<TData, TValue>) {
+  const labelRef = React.useRef<HTMLElement>(null);
   const dir = useDirection();
 
   function onSortDirectionChange(keys: Selection) {
@@ -113,7 +114,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
         )}
         {...props}
       >
-        <bdi className="truncate" title={label}>
+        <bdi ref={labelRef} className="truncate" title={label}>
           {label}
         </bdi>
         {column.getCanSort() &&
@@ -190,7 +191,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
           <DropdownMenuItem
             textValue="Hide"
             className="[&_svg]:text-muted-foreground"
-            onAction={() => column.toggleVisibility(false)}
+            onAction={() => hideColumn(column, labelRef.current)}
           >
             <IconPlaceholder
               lucide="EyeOff"

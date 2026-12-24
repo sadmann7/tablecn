@@ -27,6 +27,7 @@ import {
   getIsFileCellData,
   pinColumn,
 } from "@/lib/data-grid-utils";
+import { hideColumn } from "@/lib/hide-column";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -83,6 +84,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   resizingColumnId: string | false;
 }) {
   const column = header.column;
+  const labelRef = React.useRef<HTMLSpanElement>(null);
   const isAnyColumnResizing = resizingColumnId !== false;
   const label = getColumnLabel(column);
   const canDrag = column.getCanOrder() && !column.columns.length;
@@ -163,7 +165,9 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
               ) : (
                 <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
               ))}
-            <span className="truncate">{label}</span>
+            <span ref={labelRef} className="truncate">
+              {label}
+            </span>
           </div>
           <IconPlaceholder
             lucide="ChevronDownIcon"
@@ -175,7 +179,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" sideOffset={1} className="w-60">
-          <DataGridColumnMenuItems column={column} />
+          <DataGridColumnMenuItems column={column} labelRef={labelRef} />
         </DropdownMenuContent>
       </DropdownMenu>
       {header.column.getCanResize() && (
@@ -193,10 +197,12 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
 
 interface DataGridColumnMenuItemsProps<TData extends RowData, TValue> {
   column: Column<DataGridFeatures, TData, TValue>;
+  labelRef: React.RefObject<HTMLElement | null>;
 }
 
 function DataGridColumnMenuItems<TData extends RowData, TValue>({
   column,
+  labelRef,
 }: DataGridColumnMenuItemsProps<TData, TValue>) {
   const { table } = column;
   const canSort = column.getCanSort();
@@ -354,7 +360,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           {(canSort || canPin || canOrder) && <DropdownMenuSeparator />}
           <DropdownMenuItem
             className="[&_svg]:text-muted-foreground"
-            onClick={() => column.toggleVisibility(false)}
+            onClick={() => hideColumn(column, labelRef.current)}
           >
             <IconPlaceholder
               lucide="EyeOffIcon"

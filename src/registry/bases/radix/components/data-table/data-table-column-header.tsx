@@ -12,6 +12,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { hideColumn } from "@/lib/hide-column";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -81,6 +82,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
   sortDirection,
   ...props
 }: DataTableColumnHeaderMenuProps<TData, TValue>) {
+  const labelRef = React.useRef<HTMLElement>(null);
   function onSortDirectionChange(direction: SortDirection) {
     if (sortDirection === direction) {
       column.clearSorting();
@@ -107,7 +109,9 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
         title={label}
         {...props}
       >
-        <bdi className="truncate">{label}</bdi>
+        <bdi ref={labelRef} className="truncate">
+          {label}
+        </bdi>
         {column.getCanSort() &&
           (sortDirection === "desc" ? (
             <IconPlaceholder
@@ -175,7 +179,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
           <DropdownMenuCheckboxItem
             className="[&_svg]:text-muted-foreground"
             checked={!isVisible}
-            onClick={() => column.toggleVisibility(false)}
+            onClick={() => hideColumn(column, labelRef.current)}
           >
             <IconPlaceholder
               lucide="EyeOff"
