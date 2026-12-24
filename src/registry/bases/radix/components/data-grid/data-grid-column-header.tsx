@@ -384,6 +384,7 @@ interface DataGridColumnResizerProps<
 const DataGridColumnResizer = React.memo(
   DataGridColumnResizerImpl,
   (prev, next) =>
+    prev.header === next.header &&
     prev.isResizing === next.isResizing &&
     prev.isNextColumnPinned === next.isNextColumnPinned &&
     prev.label === next.label,
@@ -454,28 +455,35 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   );
 
   return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={`Resize ${label} column`}
-      aria-valuenow={header.column.getSize()}
-      aria-valuemin={minSize}
-      aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
-      tabIndex={-1}
-      className={cn(
-        "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-border transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-muted-foreground focus:bg-muted-foreground focus:outline-none",
-        isNextColumnPinned
-          ? "inset-e-0 after:-inset-s-4 after:inset-e-0"
-          : "-inset-e-px after:-inset-x-2",
-        isResizing
-          ? "z-30 bg-muted-foreground"
-          : "z-10 opacity-0 hover:opacity-100",
+    <Subscribe
+      source={table.atoms.columnSizing}
+      selector={() => header.column.getSize()}
+    >
+      {(size) => (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Resize ${label} column`}
+          aria-valuenow={size}
+          aria-valuemin={minSize}
+          aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
+          tabIndex={-1}
+          className={cn(
+            "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-border transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-muted-foreground focus:bg-muted-foreground focus:outline-none",
+            isNextColumnPinned
+              ? "inset-e-0 after:-inset-s-4 after:inset-e-0"
+              : "-inset-e-px after:-inset-x-2",
+            isResizing
+              ? "z-30 bg-muted-foreground"
+              : "z-10 opacity-0 hover:opacity-100",
+          )}
+          onPointerDown={onPointerDown}
+          onMouseDown={onResizeStart}
+          onTouchStart={onResizeStart}
+          onDoubleClick={onDoubleClick}
+        />
       )}
-      onPointerDown={onPointerDown}
-      onMouseDown={onResizeStart}
-      onTouchStart={onResizeStart}
-      onDoubleClick={onDoubleClick}
-    />
+    </Subscribe>
   );
 }
 

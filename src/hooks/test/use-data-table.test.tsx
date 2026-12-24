@@ -666,8 +666,7 @@ describe("useDataTable", () => {
     act(() => result.current.table.setGlobalFilter(""));
 
     expect(result.current.table.state.globalFilter).toBe("");
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(getLastSearch()?.has("search") ?? false).toBe(false);
+    await waitFor(() => expect(getLastSearch()?.has("search")).toBe(false));
   });
 
   it("filters a nested accessor column through the URL", async () => {

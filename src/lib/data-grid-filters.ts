@@ -12,7 +12,11 @@ import type {
   TextFilterOperator,
 } from "@/lib/data-grid-types";
 
-import { getColumnValueReader, stringifyUnknown } from "@/lib/data-grid-utils";
+import {
+  getColumnValueReader,
+  parseDateText,
+  stringifyUnknown,
+} from "@/lib/data-grid-utils";
 
 export const TEXT_FILTER_OPERATORS: readonly {
   label: string;
@@ -137,17 +141,25 @@ export function getOperatorsForVariant(variant: string): readonly {
   }
 }
 
+// A timestamp here is a moment, such as the local midnight older versions saved, so its day is the local one.
+export function parseFilterDate(value: unknown): Date | null {
+  if (typeof value !== "string" || !value) return null;
+  if (!value.includes("T")) return parseDateText(value);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 interface PreparedFilter<TData extends RowData> {
   operator: FilterOperator;
   value: FilterValue["value"];
   endValue: FilterValue["endValue"];
   valueText: string;
   lowerValueText: string;
-  valueDate: Date | null;
-  endDate: Date | null;
-  valueDateText: string | null;
+  valueDay: number | null;
+  endDay: number | null;
   anyOf: Set<unknown> | null;
   readValue: ColumnValueReader<TData> | null;
+  isDateColumn: boolean;
 }
 
 export function getFilterFn<TData extends RowData>(): FilterFn<
@@ -171,7 +183,11 @@ export function getFilterFn<TData extends RowData>(): FilterFn<
     );
     const { operator, value, endValue } = filter;
 
-    filter.readValue ??= getColumnValueReader(row.table.getColumn(columnId));
+    if (!filter.readValue) {
+      const column = row.table.getColumn(columnId);
+      filter.readValue = getColumnValueReader(column);
+      filter.isDateColumn = column?.columnDef.meta?.variant === "date";
+    }
     const cellValue = filter.readValue(row);
 
     if (operator === "isEmpty") return getIsEmptyValue(cellValue);
@@ -194,8 +210,11 @@ export function getFilterFn<TData extends RowData>(): FilterFn<
       let isEqual: boolean;
       if (typeof cellValue === "number" && typeof value === "number") {
         isEqual = cellValue === value;
-      } else if (cellValue instanceof Date && typeof value === "string") {
-        isEqual = cellValue.toDateString() === filter.valueDateText;
+      } else if (
+        filter.valueDay !== null &&
+        (filter.isDateColumn || cellValue instanceof Date)
+      ) {
+        isEqual = getCellDay(cellValue) === filter.valueDay;
       } else {
         isEqual =
           stringifyUnknown(cellValue).toLowerCase() === filter.lowerValueText;
@@ -225,22 +244,16 @@ export function getFilterFn<TData extends RowData>(): FilterFn<
       }
     }
 
-    if (
-      DATE_OPERATORS.has(operator) &&
-      filter.valueDate &&
-      (cellValue instanceof Date || typeof cellValue === "string")
-    ) {
-      const cellDate = new Date(cellValue);
-      if (!Number.isNaN(cellDate.getTime())) {
-        const filterDate = filter.valueDate;
-        if (operator === "before") return cellDate < filterDate;
-        if (operator === "after") return cellDate > filterDate;
-        if (operator === "onOrBefore") return cellDate <= filterDate;
-        if (operator === "onOrAfter") return cellDate >= filterDate;
-        if (operator === "isBetween" && filter.endDate) {
-          return cellDate >= filterDate && cellDate <= filter.endDate;
-        }
-      }
+    if (DATE_OPERATORS.has(operator) && filter.valueDay !== null) {
+      const { valueDay, endDay } = filter;
+      if (operator === "isBetween" && endDay === null) return true;
+      const cellDay = getCellDay(cellValue);
+      if (cellDay === null) return false;
+      if (operator === "before") return cellDay < valueDay;
+      if (operator === "after") return cellDay > valueDay;
+      if (operator === "onOrBefore") return cellDay <= valueDay;
+      if (operator === "onOrAfter") return cellDay >= valueDay;
+      return cellDay >= valueDay && (endDay === null || cellDay <= endDay);
     }
 
     if (operator === "is" || operator === "isNot") {
@@ -271,21 +284,33 @@ function getPreparedFilter<TData extends RowData>(
 
   const { operator, value, endValue } = filter;
   const valueText = stringifyUnknown(value);
-  const valueDate = typeof value === "string" ? new Date(value) : null;
   prepared = {
     operator,
     value,
     endValue,
     valueText,
     lowerValueText: valueText.toLowerCase(),
-    valueDate,
-    endDate: typeof endValue === "string" ? new Date(endValue) : null,
-    valueDateText: valueDate?.toDateString() ?? null,
+    valueDay: getDayNumber(parseFilterDate(value)),
+    endDay: getDayNumber(parseFilterDate(endValue)),
     anyOf: Array.isArray(value) ? new Set<unknown>(value) : null,
     readValue: null,
+    isDateColumn: false,
   };
   preparedFilters.set(filter, prepared);
   return prepared;
+}
+
+// Cells show the day written in a text date, and the local day of a `Date`.
+function getCellDay(value: unknown) {
+  if (value instanceof Date) return getDayNumber(value);
+  return typeof value === "string" ? getDayNumber(parseDateText(value)) : null;
+}
+
+function getDayNumber(date: Date | null) {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return (
+    date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate()
+  );
 }
 
 function getIsEmptyValue(value: unknown) {

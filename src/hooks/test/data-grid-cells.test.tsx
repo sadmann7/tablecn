@@ -1792,10 +1792,12 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
   });
 
   describe("select column", () => {
-    const selectColumns: ColumnDef<DataGridFeatures, Skater>[] = [
-      currentBase.getDataGridSelectColumn<Skater>({ enableRowMarkers: true }),
-      ...columns.slice(0, 1),
-    ];
+    function getSelectColumns(): ColumnDef<DataGridFeatures, Skater>[] {
+      return [
+        currentBase.getDataGridSelectColumn<Skater>({ enableRowMarkers: true }),
+        ...columns.slice(0, 1),
+      ];
+    }
 
     function getRowCheckbox(container: HTMLElement, rowId: string) {
       const checkbox = container.querySelector<HTMLElement>(
@@ -1806,7 +1808,9 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
     }
 
     it("follows selection changes from the API", () => {
-      const { container, table } = renderDataGrid({ columns: selectColumns });
+      const { container, table } = renderDataGrid({
+        columns: getSelectColumns(),
+      });
 
       act(() => {
         table.getCoreRowModel().rowsById["2"]?.toggleSelected(true);
@@ -1824,7 +1828,9 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
     });
 
     it("selects a row on click", () => {
-      const { container, table } = renderDataGrid({ columns: selectColumns });
+      const { container, table } = renderDataGrid({
+        columns: getSelectColumns(),
+      });
 
       act(() => {
         fireEvent.click(getRowCheckbox(container, "3"));
@@ -1837,7 +1843,9 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
     });
 
     it("renumbers row markers after sorting", () => {
-      const { container, table } = renderDataGrid({ columns: selectColumns });
+      const { container, table } = renderDataGrid({
+        columns: getSelectColumns(),
+      });
 
       act(() => {
         table.setSorting([{ id: "name", desc: false }]);
