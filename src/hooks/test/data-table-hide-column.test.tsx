@@ -39,33 +39,6 @@ const data: Task[] = [{ code: "T-1", title: "Write", status: "todo" }];
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
-function getColumns(renderHeader: RenderHeader) {
-  return columnHelper.columns([
-    columnHelper.display({
-      id: "select",
-      header: () => <button type="button" role="checkbox" aria-checked />,
-    }),
-    columnHelper.accessor("code", {
-      header: ({ column }) => renderHeader(column),
-    }),
-    columnHelper.accessor("title", {
-      header: ({ column }) => renderHeader(column),
-    }),
-    columnHelper.accessor("status", {
-      header: ({ column }) => renderHeader(column),
-    }),
-    columnHelper.display({ id: "actions", header: "Actions" }),
-  ]);
-}
-
-function pressEnter(trigger: HTMLElement) {
-  fireEvent.keyDown(trigger, { key: "Enter" });
-}
-
-function click(trigger: HTMLElement) {
-  fireEvent.click(trigger);
-}
-
 const bases = [
   [
     "radix",
@@ -135,3 +108,30 @@ describe.each(bases)(
     });
   },
 );
+
+function getColumns(renderHeader: RenderHeader) {
+  return columnHelper.columns([
+    columnHelper.display({
+      id: "select",
+      header: () => <button type="button" role="checkbox" aria-checked />,
+    }),
+    columnHelper.accessor("code", {
+      header: ({ column }) => renderHeader(column),
+    }),
+    columnHelper.accessor("title", {
+      header: ({ column }) => renderHeader(column),
+    }),
+    columnHelper.accessor("status", {
+      header: ({ column }) => renderHeader(column),
+    }),
+    columnHelper.display({ id: "actions", header: "Actions" }),
+  ]);
+}
+
+function pressEnter(trigger: HTMLElement) {
+  fireEvent.keyDown(trigger, { key: "Enter" });
+}
+
+function click(trigger: HTMLElement) {
+  fireEvent.click(trigger);
+}
