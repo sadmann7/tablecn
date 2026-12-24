@@ -204,9 +204,9 @@ function getHasKnownIds<
   TColumnId extends string,
 >(
   items: TColumnItem[],
-  ids: ReadonlySet<TColumnId> | null,
+  ids: Set<TColumnId> | null,
 ): items is (TColumnItem & { id: TColumnId })[] {
-  const knownIds: ReadonlySet<string> | null = ids;
+  const knownIds: Set<string> | null = ids;
   return knownIds === null || items.every((item) => knownIds.has(item.id));
 }
 

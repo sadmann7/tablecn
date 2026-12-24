@@ -27,7 +27,7 @@ export const QUOTE_FIELDS = [
   "low",
   "marketCap",
   "history",
-] as const satisfies readonly (keyof Quote)[];
+] as const satisfies (keyof Quote)[];
 
 const HISTORY_LENGTH = 40;
 

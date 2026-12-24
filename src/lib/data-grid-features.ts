@@ -1423,8 +1423,8 @@ function getEmptyValueForColumn(table: DataGridInstance, columnId: string) {
 
 function addRows(
   table: DataGridInstance,
-  rows: readonly RowData[],
-  options: AddRowsOptions | readonly AddRowsOptions[] = {},
+  rows: RowData[],
+  options: AddRowsOptions | AddRowsOptions[] = {},
 ) {
   const store = getCellUpdateStore(table);
   const data = getCurrentData(table, store);
@@ -1458,16 +1458,16 @@ function addRows(
 }
 
 function isAddRowsOptionsList(
-  options: AddRowsOptions | readonly AddRowsOptions[],
-): options is readonly AddRowsOptions[] {
+  options: AddRowsOptions | AddRowsOptions[],
+): options is AddRowsOptions[] {
   return Array.isArray(options);
 }
 
 function applyRowChanges(
   table: DataGridInstance,
   store: CellUpdateStore,
-  inserts: readonly RowInsert[],
-  removedRowIds: readonly string[],
+  inserts: RowInsert[],
+  removedRowIds: string[],
   history = true,
 ) {
   commitCellUpdates(table, store);

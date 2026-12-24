@@ -1177,11 +1177,11 @@ describe.each(bases)(
 );
 
 interface PagedState {
-  data?: readonly Task[];
+  data?: Task[];
   rowCount?: number;
   isFetching?: boolean;
   error?: unknown;
-  filters?: readonly Query["filters"][number][];
+  filters?: Query["filters"][number][];
 }
 
 describe.each(bases)(

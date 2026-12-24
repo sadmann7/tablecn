@@ -116,7 +116,7 @@ function ControlItem({ flag }: ControlItemProps) {
   );
 }
 
-function FlagGroupSkeleton({ flags }: { flags: readonly Flag[] }) {
+function FlagGroupSkeleton({ flags }: { flags: Flag[] }) {
   return (
     <div className="relative flex h-7 items-center">
       {flags.map((flag) => (

@@ -45,7 +45,7 @@ import {
 const TYPING_DEBOUNCE_MS = 300;
 const SETTLE_MS = 800;
 const TYPED_VARIANTS = new Set<FilterVariant | undefined>(["text", "number"]);
-const EMPTY_ROWS: readonly never[] = [];
+const EMPTY_ROWS: never[] = [];
 
 type InitialTableState = Partial<TableState<DataTableFeatures>>;
 

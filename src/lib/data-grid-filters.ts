@@ -18,7 +18,7 @@ import {
   stringifyUnknown,
 } from "@/lib/data-grid-utils";
 
-export const TEXT_FILTER_OPERATORS: readonly {
+export const TEXT_FILTER_OPERATORS: {
   label: string;
   value: TextFilterOperator;
 }[] = [
@@ -32,7 +32,7 @@ export const TEXT_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const NUMBER_FILTER_OPERATORS: readonly {
+export const NUMBER_FILTER_OPERATORS: {
   label: string;
   value: NumberFilterOperator;
 }[] = [
@@ -47,7 +47,7 @@ export const NUMBER_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const DATE_FILTER_OPERATORS: readonly {
+export const DATE_FILTER_OPERATORS: {
   label: string;
   value: DateFilterOperator;
 }[] = [
@@ -62,7 +62,7 @@ export const DATE_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const SELECT_FILTER_OPERATORS: readonly {
+export const SELECT_FILTER_OPERATORS: {
   label: string;
   value: SelectFilterOperator;
 }[] = [
@@ -74,7 +74,7 @@ export const SELECT_FILTER_OPERATORS: readonly {
   { label: "Is not empty", value: "isNotEmpty" },
 ];
 
-export const BOOLEAN_FILTER_OPERATORS: readonly {
+export const BOOLEAN_FILTER_OPERATORS: {
   label: string;
   value: BooleanFilterOperator;
 }[] = [
@@ -122,7 +122,7 @@ export function getDefaultOperator(variant: string): FilterOperator {
   }
 }
 
-export function getOperatorsForVariant(variant: string): readonly {
+export function getOperatorsForVariant(variant: string): {
   label: string;
   value: FilterOperator;
 }[] {

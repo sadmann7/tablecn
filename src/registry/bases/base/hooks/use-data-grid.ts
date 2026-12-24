@@ -156,7 +156,7 @@ function useDataGrid<TData extends RowData>({
     ...messages,
   });
   const gridViewRef = React.useRef<{
-    rows: readonly { id: string }[];
+    rows: { id: string }[];
     viewKey: string;
     firstColumnId: string | undefined;
     lastColumnId: string | undefined;
@@ -2435,8 +2435,8 @@ function getIsBuiltFromCheckedRows(
 }
 
 function getIsSameRowOrder(
-  previousRows: readonly { id: string }[],
-  rows: readonly { id: string }[],
+  previousRows: { id: string }[],
+  rows: { id: string }[],
 ) {
   return (
     previousRows === rows ||

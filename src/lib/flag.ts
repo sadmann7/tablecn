@@ -29,7 +29,7 @@ export const DATA_MODES = [
     description:
       "Load all rows once, then paginate, sort, and filter in the browser.",
   },
-] as const satisfies readonly Flag[];
+] as const satisfies Flag[];
 
 export type DataMode = (typeof DATA_MODES)[number]["value"];
 
@@ -52,7 +52,7 @@ export const FILTER_MODES = [
     icon: CommandIcon,
     description: "Filter rows with a Linear-like command palette.",
   },
-] as const satisfies readonly Flag[];
+] as const satisfies Flag[];
 
 export type FilterMode = (typeof FILTER_MODES)[number]["value"];
 

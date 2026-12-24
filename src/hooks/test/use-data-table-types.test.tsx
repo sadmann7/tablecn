@@ -15,8 +15,14 @@ import {
   type AnyDataTableConfig,
   createDataTableConfig,
   type DataTableQueryState,
+  getColumnRuleWarnings,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
+import {
+  getColumnFilters,
+  getSortingCodec,
+  sortColumnFiltersByIds,
+} from "@/lib/data-table-parsers";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
@@ -26,6 +32,7 @@ describe("useDataTable types", () => {
   it("compiles the working calls and rejects the misuse cases", () => {
     expect(typeof useTypeCases).toBe("function");
     expect(typeof createConfigCases).toBe("function");
+    expect(typeof useReadonlyCases).toBe("function");
   });
 });
 
@@ -259,6 +266,20 @@ interface Order {
   id: string;
   total: number;
   owner: { name: string };
+}
+
+function useReadonlyCases(readonlyRows: readonly Task[]) {
+  const columnIds = ["title", "status"] as const;
+  const pageSizeOptions = [10, 25] as const;
+  const readonlyColumns: readonly ColumnDef<DataTableFeatures, Task>[] = [];
+
+  useDataTable({ data: readonlyRows, columns, pageSizeOptions });
+  createDataTableConfig<Task>()({ columns: { title: {} }, pageSizeOptions });
+  tasksTableConfig.parse({ status: columnIds });
+  getSortingCodec(columnIds);
+  getColumnFilters(columnIds, {});
+  sortColumnFiltersByIds([], columnIds);
+  getColumnRuleWarnings(readonlyColumns, undefined);
 }
 
 function createConfigCases() {

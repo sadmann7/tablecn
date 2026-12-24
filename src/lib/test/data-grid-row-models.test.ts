@@ -356,6 +356,6 @@ function renderTable(initialData: Skater[], { withRowId = true } = {}) {
   };
 }
 
-function getIds(rows: readonly { id: string }[]) {
+function getIds(rows: { id: string }[]) {
   return rows.map((row) => row.id);
 }

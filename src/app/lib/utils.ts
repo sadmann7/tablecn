@@ -106,7 +106,7 @@ export function sanitizeEnumFilters<TColumnId extends string>(
   return filters.flatMap((filter) => {
     if (getIsValuelessOperator(filter.operator)) return [filter];
 
-    const allowed: readonly string[] | undefined =
+    const allowed: string[] | undefined =
       ENUM_COLUMNS[filter.id as keyof typeof ENUM_COLUMNS];
     if (!allowed) return [filter];
 
