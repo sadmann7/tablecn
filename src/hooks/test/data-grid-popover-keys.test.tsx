@@ -322,7 +322,12 @@ describe.each(bases)(
         renderNestedGrid();
         act(() => tableRef.current?.selectAllDataCells());
 
-        clickAt(screen.getByText("Beside the grid"));
+        const backdrop = appendButton({
+          popover: "manual",
+          role: "presentation",
+        });
+        const lowerDialog = appendButton({ role: "dialog" });
+        clickAt(screen.getByText("Beside the grid"), [backdrop, lowerDialog]);
 
         expect(tableRef.current?.getHasCellRangeSelection()).toBe(false);
       });
@@ -397,14 +402,18 @@ function pressUndo(target: Element) {
   fireEvent.keyDown(target, { key: "z", ctrlKey: true });
 }
 
-function clickAt(target: Element) {
+function clickAt(target: Element, elementsBeneath: Element[] = []) {
   const elements: Element[] = [];
   let element: Element | null = target;
-  while (element) {
+  while (element && element !== document.body) {
     elements.push(element);
     element = element.parentElement;
   }
-  document.elementsFromPoint = () => elements;
+  document.elementsFromPoint = () => [
+    ...elements,
+    ...elementsBeneath,
+    document.body,
+  ];
   fireEvent.mouseDown(target);
 }
 

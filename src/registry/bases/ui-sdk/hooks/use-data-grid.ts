@@ -2018,9 +2018,11 @@ function useDataGrid<TData extends RowData>({
           event.clientY,
         );
 
-        const isInsidePopover = elements.some((element) =>
-          getIsInPopover(element, container),
+        const topLayer = elements.find(
+          (element) =>
+            contains(element, container) || getIsInPopover(element, container),
         );
+        const isInsidePopover = getIsInPopover(topLayer ?? null, container);
 
         if (!isInsidePopover) {
           const hasSelections =
