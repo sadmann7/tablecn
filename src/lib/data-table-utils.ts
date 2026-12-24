@@ -118,6 +118,7 @@ const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const UNBOUNDED_RANGE: [number, number] = [-Infinity, Infinity];
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]';
+const POPUP_SELECTOR = '[role="dialog"], [role="listbox"], [role="menu"]';
 
 export function getColumnId<TData extends RowData>(
   column: ColumnDef<DataTableFeatures, TData>,
@@ -585,11 +586,22 @@ export function getIsTableShortcutTarget(
   const root = element?.closest(DATA_TABLE_SELECTOR);
   if (!root) return true;
 
-  const targetRoot =
-    target instanceof Element ? target.closest(DATA_TABLE_SELECTOR) : null;
+  const targetRoot = target instanceof Element ? getTargetRoot(target) : null;
   if (targetRoot) return targetRoot === root;
 
   return document.querySelector(DATA_TABLE_SELECTOR) === root;
+}
+
+// Popups render at the end of the page, outside the table whose menu opened them.
+function getTargetRoot(target: Element): Element | null {
+  const root = target.closest(DATA_TABLE_SELECTOR);
+  if (root) return root;
+
+  const popup = target.closest(POPUP_SELECTOR);
+  const opener =
+    popup?.id &&
+    document.querySelector(`[aria-controls="${CSS.escape(popup.id)}"]`);
+  return opener && !popup.contains(opener) ? getTargetRoot(opener) : null;
 }
 
 function getColumnVar(columnId: string, property: "size" | "offset") {

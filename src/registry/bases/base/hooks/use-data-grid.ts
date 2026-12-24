@@ -64,6 +64,7 @@ import {
   getRowDisplayIndex,
   getSelectionEdgePosition,
   lockScrollAxis,
+  registerDataGridRef,
   renderDefaultCell,
   revokeFileObjectUrls,
   scrollCellIntoView,
@@ -1572,6 +1573,10 @@ function useDataGrid<TData extends RowData>({
     win.addEventListener("keydown", onGlobalKeyDown, true);
     return () => win.removeEventListener("keydown", onGlobalKeyDown, true);
   }, [cancelColumnDragRef, onEscapeKeyDownRef]);
+
+  React.useEffect(() => {
+    registerDataGridRef(table, dataGridRef);
+  }, [table]);
 
   React.useEffect(() => {
     const autoFocus = propsRef.current.autoFocus;

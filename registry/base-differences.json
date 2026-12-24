@@ -159,7 +159,7 @@
     "components/data-grid/data-grid-column-header.tsx": "82f9f54e562d",
     "components/data-grid/data-grid-context-menu.tsx": "e24d751f2b3c",
     "components/data-grid/data-grid-data-cell.tsx": "identical",
-    "components/data-grid/data-grid-filter-menu.tsx": "c2ee2946e2ce",
+    "components/data-grid/data-grid-filter-menu.tsx": "a9b3be1aa548",
     "components/data-grid/data-grid-keyboard-shortcuts.tsx": "023dac23c6a7",
     "components/data-grid/data-grid-paste-dialog.tsx": "identical",
     "components/data-grid/data-grid-row-height-menu.tsx": "1d236db21255",

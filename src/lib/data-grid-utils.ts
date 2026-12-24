@@ -1271,6 +1271,7 @@ export function getIsInPopover(element: unknown): boolean {
   );
 }
 
+const DATA_GRID_SELECTOR = '[data-slot="data-grid"]';
 const POPUP_SELECTOR = [
   "[popover]",
   '[role="menu"]',
@@ -1661,6 +1662,65 @@ function dispatchInsertTextInput(element: HTMLElement, text: string) {
       inputType: "insertText",
     }),
   );
+}
+
+const gridRefsByStore = new WeakMap<
+  object,
+  React.RefObject<HTMLElement | null>
+>();
+
+export function registerDataGridRef<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  ref: React.RefObject<HTMLElement | null>,
+) {
+  gridRefsByStore.set(table.store, ref);
+}
+
+// A shortcut belongs to the grid nearest to where it was pressed, or the first one on the page.
+export function getIsGridShortcutTarget<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  target: EventTarget | null,
+) {
+  const gridRef = gridRefsByStore.get(table.store);
+  if (!gridRef) return true;
+  const nearestGrid = getNearestGrid(
+    target instanceof Element ? target : document.body,
+  );
+  return !nearestGrid || nearestGrid === gridRef.current;
+}
+
+function getNearestGrid(target: Element) {
+  const ownGrid = target.closest(DATA_GRID_SELECTOR);
+  if (ownGrid) return ownGrid;
+
+  let origin = target;
+  let element: Element | null = target;
+  while (element) {
+    const grids = Array.from(element.querySelectorAll(DATA_GRID_SELECTOR));
+    if (grids.length > 0) {
+      const nextGrid = grids.find((grid) => getIsBefore(origin, grid));
+      return nextGrid ?? grids[0];
+    }
+    const opener = getPopupOpener(element);
+    if (opener) origin = opener;
+    element = opener ?? element.parentElement;
+  }
+  return null;
+}
+
+function getIsBefore(element: Element, other: Element) {
+  return Boolean(
+    element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
+// Popups render at the end of the page, away from the grid whose menu opened them.
+function getPopupOpener(popup: Element) {
+  if (!popup.id || !popup.matches(POPUP_SELECTOR)) return null;
+  const opener = document.querySelector(
+    `[aria-controls="${CSS.escape(popup.id)}"]`,
+  );
+  return popup.contains(opener) ? null : opener;
 }
 
 const objectUrlsByStore = new WeakMap<object, Set<string>>();
