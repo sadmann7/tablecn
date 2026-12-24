@@ -48,7 +48,7 @@ export function hideColumn(
 
   // React Aria only records a focused header when its cell gets focus, and
   // moves focus to a row once the recorded header is gone.
-  nextCell.focus();
+  if (nextCell.matches("th")) nextCell.focus();
   getHeaderButton(nextCell)?.focus();
 }
 
