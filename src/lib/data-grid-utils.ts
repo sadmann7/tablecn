@@ -45,6 +45,7 @@ import type {
 } from "@/lib/data-grid-types";
 
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
+const DAY_TEXT_REGEX = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
 const UNSAFE_PROTOCOL_REGEX = /^(javascript|data|vbscript|file):/i;
 const NUMBER_TEXT_REGEX =
@@ -242,6 +243,7 @@ interface ParsePastedCellValueOptions {
   isGridNumber?: boolean;
   decimalMark?: DecimalMark | null;
   localeDecimalMark?: DecimalMark | null;
+  isDateObject?: boolean;
 }
 
 export function parsePastedCellValue(
@@ -251,6 +253,7 @@ export function parsePastedCellValue(
     isGridNumber = false,
     decimalMark = null,
     localeDecimalMark,
+    isDateObject = false,
   }: ParsePastedCellValueOptions = {},
 ): { value: unknown } | null {
   if (meta?.parseValue) {
@@ -279,8 +282,15 @@ export function parsePastedCellValue(
     }
     case "date": {
       if (!text) return { value: null };
-      const date = new Date(text);
-      return Number.isNaN(date.getTime()) ? null : { value: date };
+      const date = getPastedDate(text);
+      if (!date || isDateObject) return date && { value: date };
+      if (text.includes("T") && parseLocalDate(text)) return { value: text };
+      return {
+        value:
+          date.getHours() === 0 && date.getMinutes() === 0
+            ? formatDateToString(date)
+            : formatDateTimeToString(date),
+      };
     }
     case "select": {
       if (!text) return { value: null };
@@ -1065,10 +1075,19 @@ function parseMultiSelectValues(text: string): string[] {
   return text ? text.split(",").map((item) => item.trim()) : [];
 }
 
+// A pasted timestamp keeps its moment only when that falls on the day written in it.
+function getPastedDate(text: string) {
+  const day = parseDateText(text);
+  if (!day || !text.includes("T")) return day;
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return null;
+  return formatDateToString(date) === formatDateToString(day) ? date : day;
+}
+
 function parseTextValue(text: string): unknown {
   if (ISO_DATE_REGEX.test(text)) {
-    const date = new Date(text);
-    if (!Number.isNaN(date.getTime())) return date.toLocaleDateString();
+    const date = parseLocalDate(text);
+    if (date) return date.toLocaleDateString();
   }
 
   const firstChar = text[0];
@@ -1402,7 +1421,7 @@ export function parseLocalDate(dateStr: unknown): Date | null {
   if (!dateStr) return null;
   if (dateStr instanceof Date) return dateStr;
   if (typeof dateStr !== "string") return null;
-  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(dateStr);
+  const match = DAY_TEXT_REGEX.exec(dateStr);
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
   if (!year || !month || !day) return null;
@@ -1417,11 +1436,32 @@ export function parseLocalDate(dateStr: unknown): Date | null {
   return date;
 }
 
+export function parseDateText(text: string): Date | null {
+  if (DAY_TEXT_REGEX.test(text)) return parseLocalDate(text);
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDateToString(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+// The local offset keeps the written day the same as the one the cell shows.
+export function formatDateTimeToString(date: Date): string {
+  if (Number.isNaN(date.getTime())) return "";
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  const milliseconds = String(date.getMilliseconds()).padStart(3, "0");
+  const offset = -date.getTimezoneOffset();
+  const minutes = Math.abs(offset);
+  const offsetText = [Math.floor(minutes / 60), minutes % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return `${formatDateToString(date)}T${time}.${milliseconds}${offset < 0 ? "-" : "+"}${offsetText}`;
 }
 
 export function formatDateForDisplay(

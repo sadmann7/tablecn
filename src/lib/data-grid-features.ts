@@ -66,6 +66,7 @@ import {
   rowChangeHints,
 } from "@/lib/data-grid-row-models";
 import {
+  formatDateTimeToString,
   getCellKey,
   getColumnValueReader,
   getDisplayColumns,
@@ -2045,7 +2046,10 @@ const dataGridClipboardFeature: TableFeature = {
   },
 };
 
-let gridClipboard: { text: string; numberTexts: Set<string> } | null = null;
+let gridClipboard: {
+  text: string;
+  numberTexts: Set<string>;
+} | null = null;
 
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
@@ -2152,7 +2156,7 @@ function serializeSelectedCells(
           const cell = cellsByColumnId[columnId];
           return cell
             ? quoteTsvField(
-                serializeCellValue(cell.getValue(), cell.column.columnDef.meta),
+                getCopiedText(cell.getValue(), cell.column.columnDef.meta),
               )
             : "";
         })
@@ -2161,6 +2165,12 @@ function serializeSelectedCells(
     .join("\n");
 
   return { text, cellGrid, cellCount: cells.length };
+}
+
+function getCopiedText(value: unknown, meta: DataGridColumnMeta | undefined) {
+  return value instanceof Date && !meta?.formatValue
+    ? formatDateTimeToString(value)
+    : serializeCellValue(value, meta);
 }
 
 function serializeCellRange(
@@ -2188,7 +2198,7 @@ function serializeCellRange(
     for (let index = 0; index < columns.length; index++) {
       if (index > 0) line += "\t";
       line += quoteTsvField(
-        serializeCellValue(readValues[index]?.(row), metas[index]),
+        getCopiedText(readValues[index]?.(row), metas[index]),
       );
     }
     lines.push(line);
@@ -2376,6 +2386,18 @@ async function pasteCells(
       }
       return decimalMarks.get(pasteColumnIndex) ?? null;
     };
+    const dateObjectColumns = new Map<string, boolean>();
+    const getHasDateObjects = (columnId: string) => {
+      let hasDateObjects = dateObjectColumns.get(columnId);
+      if (hasDateObjects === undefined) {
+        const readValue = getColumnValueReader(table.getColumn(columnId));
+        hasDateObjects = table
+          .getCoreRowModel()
+          .flatRows.some((row) => readValue(row) instanceof Date);
+        dateObjectColumns.set(columnId, hasDateObjects);
+      }
+      return hasDateObjects;
+    };
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
@@ -2409,6 +2431,9 @@ async function pasteCells(
               ...(column?.columnDef.meta?.variant === "number" && {
                 decimalMark: getColumnDecimalMark(pasteColumnIndex),
                 localeDecimalMark: getPasteLocaleDecimalMark(),
+              }),
+              ...(column?.columnDef.meta?.variant === "date" && {
+                isDateObject: getHasDateObjects(columnId),
               }),
             })
           : null;
