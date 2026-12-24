@@ -100,7 +100,12 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         return;
       }
 
-      if (event.button === 0 && !canDrag) table.selectColumnCells(column.id);
+      if (event.button !== 0 || canDrag) return;
+      if (table.getEditingCell()) {
+        event.currentTarget.focus({ preventScroll: true });
+        table.stopEditing();
+      }
+      table.selectColumnCells(column.id);
     },
     [table, column.id, onPointerDown, canDrag, isOpen],
   );
@@ -125,6 +130,10 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
               getIsEventOnScrollbar(event)
             )
               return;
+            if (table.getEditingCell()) {
+              event.currentTarget.focus({ preventScroll: true });
+              table.stopEditing();
+            }
             const isPress = event.detail > 0;
             if (isPress) table.selectColumnCells(column.id);
 

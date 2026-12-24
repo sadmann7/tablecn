@@ -135,6 +135,10 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
               getIsEventOnScrollbar(event)
             )
               return;
+            if (table.getEditingCell()) {
+              event.currentTarget.focus({ preventScroll: true });
+              table.stopEditing();
+            }
             if (event.detail > 0) table.selectColumnCells(column.id);
           }}
           onPointerDown={onTriggerPointerDown}

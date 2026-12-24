@@ -76,9 +76,9 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tablecn -d tablecn"
-          --health-interval 10s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 60
     env:
       DATABASE_URL: postgresql://tablecn:securepassword@localhost:5432/tablecn
     steps:
@@ -96,7 +96,7 @@ jobs:
         run: pnpm exec tsx src/db/seed.ts
 
       - name: Install Playwright
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell chromium
 
       - name: Build
         run: pnpm exec next build
@@ -104,16 +104,40 @@ jobs:
       - name: Test
         run: pnpm test:e2e --project=chromium
 
-      - name: Test accessibility
-        if: ${{ !cancelled() }}
-        run: pnpm test:a11y
-        env:
-          E2E_DEV_SERVER: true
+  a11y:
+    runs-on: ubuntu-latest
+    name: Accessibility (${{ matrix.shard }}/4)
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      DATABASE_URL: postgresql://tablecn:securepassword@localhost:5432/tablecn
+      # The /bases pages check this at build time and on every request.
+      ENABLE_BASES_PAGES: true
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+      - uses: ./.github/setup
+
+      - name: Install Playwright
+        run: pnpm exec playwright install --only-shell chromium
+
+      - name: Build
+        run: pnpm exec next build
+
+      - name: Test
+        run: pnpm test:a11y --shard=${{ matrix.shard }}/4
 
   screen-reader:
     runs-on: windows-2025
-    name: Screen Reader (Windows / NVDA)
+    name: Screen Reader (Windows / NVDA, ${{ matrix.shard }}/2)
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       DATABASE_URL: postgresql://tablecn:securepassword@localhost:5432/tablecn
     steps:
@@ -125,12 +149,12 @@ jobs:
         run: pnpm test:screen-reader:install
 
       - name: Test
-        run: pnpm test:screen-reader
+        run: pnpm test:screen-reader --shard=${{ matrix.shard }}/2
 
       - name: Upload spoken phrase logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: screen-reader-spoken-phrase-logs
+          name: screen-reader-spoken-phrase-logs-${{ matrix.shard }}
           path: test-results/
           retention-days: 14

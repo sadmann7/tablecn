@@ -161,6 +161,38 @@ describe.each([
     };
   }
 
+  it("scrolls to the focused cell for a search match but not for a data change", () => {
+    const grid = renderGrid({ enableSearch: true }, [
+      ...skaters.slice(0, 3),
+      { id: "4", name: "dolly", score: 2 },
+    ]);
+    act(() => grid.getTable().setFocusedCell("4", "name"));
+    grid.setData([
+      ...skaters.slice(0, 3),
+      { id: "4", name: "dolores", score: 2 },
+    ]);
+    grid.scrollToIndex.mockClear();
+
+    act(() => grid.getTable().clearSelection());
+    expect(grid.scrollToIndex).not.toHaveBeenCalled();
+
+    act(() => grid.getTable().openSearch());
+    for (const search of [
+      () => grid.getTable().setSearchQuery("do"),
+      () => grid.getTable().setSearchQuery("do"),
+      () => grid.getTable().goToNextSearchMatch(),
+      () => grid.getTable().goToPrevSearchMatch(),
+    ]) {
+      grid.scrollToIndex.mockClear();
+      act(search);
+      expect(grid.scrollToIndex).toHaveBeenCalledWith(3, { align: "auto" });
+    }
+
+    grid.scrollToIndex.mockClear();
+    act(() => grid.getTable().clearSelection());
+    expect(grid.scrollToIndex).not.toHaveBeenCalled();
+  });
+
   it("selects only the focused cell after a sort", () => {
     const onFocusedCellChange = vi.fn();
     const grid = renderGrid({ onFocusedCellChange });

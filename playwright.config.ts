@@ -4,9 +4,6 @@ const isCI = !!process.env.CI;
 const port = Number(process.env.PORT) || 3000;
 const baseURL = `http://localhost:${port}`;
 
-// The /bases pages only render under `next dev`, so the a11y run asks for it in CI.
-const isDevServer = !isCI || process.env.E2E_DEV_SERVER === "true";
-
 const BASES_SPECS = [
   "**/a11y.spec.ts",
   "**/data-grid-checked-rows.spec.ts",
@@ -19,7 +16,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  globalTimeout: isCI ? 10 * 60_000 : undefined,
+  globalTimeout: isCI ? 15 * 60_000 : undefined,
   reporter: isCI ? [["list"], ["github"]] : "list",
   use: {
     baseURL,
@@ -27,9 +24,9 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: isDevServer
-      ? `node_modules/.bin/next dev --port ${port}`
-      : `node_modules/.bin/next start --port ${port}`,
+    command: isCI
+      ? `node_modules/.bin/next start --port ${port}`
+      : `node_modules/.bin/next dev --port ${port}`,
     url: baseURL,
     reuseExistingServer: !isCI,
     timeout: 120_000,

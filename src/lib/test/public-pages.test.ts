@@ -12,7 +12,7 @@ import {
 import { SITE_URL } from "@/lib/site";
 
 const APP_DIR = path.resolve(import.meta.dirname, "../../app");
-const DEV_ONLY_PAGE = /process\.env\.NODE_ENV[\s\S]*notFound\(\)/;
+const DEV_ONLY_PAGE = /isBasesEnabled[\s\S]*notFound\(\)/;
 
 describe("public pages", () => {
   const publicRoutes = discoverPublicRoutes(APP_DIR);

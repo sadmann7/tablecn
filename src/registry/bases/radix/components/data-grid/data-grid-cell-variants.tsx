@@ -739,6 +739,8 @@ export function MultiSelectCell<TData extends RowData>(
     setDraftValue: onSearchValueChange,
     clearDraft: clearSearch,
   } = useCellDraft({ key: cellKey, fallback: "" });
+  if (!isEditing && searchValue) clearSearch();
+
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const options =
@@ -1995,12 +1997,9 @@ function useCellEditorDismiss(
     (event: Event) => {
       event.preventDefault();
       const container = containerRef.current;
-      if (
-        !contains(
-          container?.closest('[role="grid"]'),
-          activeElement(ownerDocument(container)),
-        )
-      ) {
+      const doc = ownerDocument(container);
+      const element = activeElement(doc);
+      if (!element || element === doc.body) {
         container?.focus({ preventScroll: true });
       }
     },
