@@ -148,7 +148,7 @@ export function createDataTableConfig<
   TData = unknown,
   TComputedId extends string = never,
 >() {
-  return createConfig as CreateDataTableConfig<
+  return createConfig as unknown as CreateDataTableConfig<
     TData,
     DataTableColumnId<TData> | TComputedId
   >;
