@@ -55,6 +55,26 @@ for (const base of ["radix", "base", "ui-sdk"]) {
   });
 }
 
+for (const base of ["radix", "base", "ui-sdk"]) {
+  test(`hiding a pinned data grid column keeps the scroll position (${base})`, async ({
+    page,
+  }) => {
+    await page.goto(`/bases/${base}?view=grid`, { waitUntil: "networkidle" });
+    await getHeaderButton(page, "Name").click();
+    await page.getByRole("menuitem", { name: "Pin to left" }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    const grid = page.getByRole("grid");
+    await grid.evaluate((node) => node.scrollTo({ left: 900 }));
+    await expect(getHeaderButton(page, "Age")).toHaveCount(0);
+    await hideColumn(page, "Name");
+
+    const focused = page.locator('[role="columnheader"] button:focus');
+    await expect(focused).toBeInViewport();
+    expect(await grid.evaluate((node) => node.scrollLeft)).toBe(900);
+  });
+}
+
 async function hideColumn(page: Page, label: string) {
   await getHeaderButton(page, label).click();
   await page.locator('[role^="menuitem"]', { hasText: /^Hide/ }).focus();
