@@ -112,6 +112,10 @@
         {
           "path": "src/lib/data-table-filters.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/hide-column.ts",
+          "type": "registry:lib"
         }
       ]
     },
@@ -548,6 +552,10 @@
         },
         {
           "path": "src/lib/data-grid-row-models.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/hide-column.ts",
           "type": "registry:lib"
         }
       ]

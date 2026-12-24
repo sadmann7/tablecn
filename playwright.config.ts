@@ -9,6 +9,7 @@ const BASES_SPECS = [
   "**/data-grid-checked-rows.spec.ts",
   "**/data-grid-column-header.spec.ts",
   "**/data-grid-editor-pinned.spec.ts",
+  "**/hide-column.spec.ts",
 ];
 
 export default defineConfig({
