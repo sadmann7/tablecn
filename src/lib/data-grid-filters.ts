@@ -141,7 +141,7 @@ export function getOperatorsForVariant(variant: string): readonly {
   }
 }
 
-// A timestamp here is a moment, such as the local midnight older versions saved, so its day is the local one.
+// Older versions saved the picked day as a UTC timestamp of local midnight.
 export function parseFilterDate(value: unknown): Date | null {
   if (typeof value !== "string" || !value) return null;
   if (!value.includes("T")) return parseDateText(value);
@@ -300,7 +300,6 @@ function getPreparedFilter<TData extends RowData>(
   return prepared;
 }
 
-// Cells show the day written in a text date, and the local day of a `Date`.
 function getCellDay(value: unknown) {
   if (value instanceof Date) return getDayNumber(value);
   return typeof value === "string" ? getDayNumber(parseDateText(value)) : null;

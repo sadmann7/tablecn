@@ -1075,7 +1075,7 @@ function parseMultiSelectValues(text: string): string[] {
   return text ? text.split(",").map((item) => item.trim()) : [];
 }
 
-// A pasted timestamp keeps its moment only when that falls on the day written in it.
+// A timestamp's local day can differ from the day written in it.
 function getPastedDate(text: string) {
   const day = parseDateText(text);
   if (!day || !text.includes("T")) return day;
@@ -1450,7 +1450,7 @@ export function formatDateToString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-// The local offset keeps the written day the same as the one the cell shows.
+// A UTC timestamp could name a different day than the cell shows.
 export function formatDateTimeToString(date: Date): string {
   if (Number.isNaN(date.getTime())) return "";
   const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
@@ -1676,7 +1676,6 @@ export function registerDataGridRef<TData extends RowData>(
   gridRefsByStore.set(table.store, ref);
 }
 
-// A shortcut belongs to the grid nearest to where it was pressed, or the first one on the page.
 export function getIsGridShortcutTarget<TData extends RowData>(
   table: Table<DataGridFeatures, TData>,
   target: EventTarget | null,
