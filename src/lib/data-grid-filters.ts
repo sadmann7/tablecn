@@ -14,7 +14,7 @@ import type {
 
 import {
   getColumnValueReader,
-  parseLocalDate,
+  parseDateText,
   stringifyUnknown,
 } from "@/lib/data-grid-utils";
 
@@ -144,8 +144,9 @@ export function getOperatorsForVariant(variant: string): readonly {
 // A timestamp here is a moment, such as the local midnight older versions saved, so its day is the local one.
 export function parseFilterDate(value: unknown): Date | null {
   if (typeof value !== "string" || !value) return null;
-  const date = value.includes("T") ? new Date(value) : parseLocalDate(value);
-  return getValidDate(date ?? new Date(value));
+  if (!value.includes("T")) return parseDateText(value);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 interface PreparedFilter<TData extends RowData> {
@@ -301,20 +302,15 @@ function getPreparedFilter<TData extends RowData>(
 
 // Cells show the day written in a text date, and the local day of a `Date`.
 function getCellDay(value: unknown) {
-  if (typeof value !== "string" && !(value instanceof Date)) return null;
-  if (!value) return null;
-  return getDayNumber(getValidDate(parseLocalDate(value) ?? new Date(value)));
+  if (value instanceof Date) return getDayNumber(value);
+  return typeof value === "string" ? getDayNumber(parseDateText(value)) : null;
 }
 
 function getDayNumber(date: Date | null) {
-  if (!date) return null;
+  if (!date || Number.isNaN(date.getTime())) return null;
   return (
     date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate()
   );
-}
-
-function getValidDate(date: Date) {
-  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function getIsEmptyValue(value: unknown) {

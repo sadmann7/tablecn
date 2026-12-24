@@ -243,7 +243,7 @@ interface ParsePastedCellValueOptions {
   isGridNumber?: boolean;
   decimalMark?: DecimalMark | null;
   localeDecimalMark?: DecimalMark | null;
-  isGridDate?: boolean;
+  isDateObject?: boolean;
 }
 
 export function parsePastedCellValue(
@@ -253,7 +253,7 @@ export function parsePastedCellValue(
     isGridNumber = false,
     decimalMark = null,
     localeDecimalMark,
-    isGridDate = false,
+    isDateObject = false,
   }: ParsePastedCellValueOptions = {},
 ): { value: unknown } | null {
   if (meta?.parseValue) {
@@ -282,12 +282,15 @@ export function parsePastedCellValue(
     }
     case "date": {
       if (!text) return { value: null };
-      const date = new Date(text);
-      if (Number.isNaN(date.getTime())) return null;
-      if (isGridDate || !DAY_TEXT_REGEX.test(text)) return { value: date };
-      const day = parseLocalDate(text);
-      if (!day) return null;
-      return { value: text.includes("T") ? text : formatDateToString(day) };
+      const date = getPastedDate(text);
+      if (!date || isDateObject) return date && { value: date };
+      if (text.includes("T") && parseLocalDate(text)) return { value: text };
+      return {
+        value:
+          date.getHours() === 0 && date.getMinutes() === 0
+            ? formatDateToString(date)
+            : formatDateTimeToString(date),
+      };
     }
     case "select": {
       if (!text) return { value: null };
@@ -328,7 +331,7 @@ export function parsePastedCellValue(
       }
     }
     default:
-      return { value: text ? parseTextValue(text, isGridDate) : "" };
+      return { value: text ? parseTextValue(text) : "" };
   }
 }
 
@@ -1072,9 +1075,18 @@ function parseMultiSelectValues(text: string): string[] {
   return text ? text.split(",").map((item) => item.trim()) : [];
 }
 
-function parseTextValue(text: string, isGridDate: boolean): unknown {
+// A pasted timestamp keeps its moment only when that falls on the day written in it.
+function getPastedDate(text: string) {
+  const day = parseDateText(text);
+  if (!day || !text.includes("T")) return day;
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return null;
+  return formatDateToString(date) === formatDateToString(day) ? date : day;
+}
+
+function parseTextValue(text: string): unknown {
   if (ISO_DATE_REGEX.test(text)) {
-    const date = isGridDate ? new Date(text) : parseLocalDate(text);
+    const date = parseLocalDate(text);
     if (date) return date.toLocaleDateString();
   }
 
@@ -1424,11 +1436,30 @@ export function parseLocalDate(dateStr: unknown): Date | null {
   return date;
 }
 
+export function parseDateText(text: string): Date | null {
+  if (DAY_TEXT_REGEX.test(text)) return parseLocalDate(text);
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDateToString(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+// The local offset keeps the written day the same as the one the cell shows.
+export function formatDateTimeToString(date: Date): string {
+  if (Number.isNaN(date.getTime())) return "";
+  const offset = -date.getTimezoneOffset();
+  const time = new Date(date.getTime() + offset * 60_000)
+    .toISOString()
+    .slice(0, -1);
+  const minutes = Math.abs(offset);
+  const hourText = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minuteText = String(minutes % 60).padStart(2, "0");
+  return `${time}${offset < 0 ? "-" : "+"}${hourText}:${minuteText}`;
 }
 
 export function formatDateForDisplay(

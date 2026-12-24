@@ -326,6 +326,41 @@ describe.each([
     );
   });
 
+  it.each([
+    ["America/New_York", "2024-01-15T23:30:00.000-05:00"],
+    ["Asia/Dhaka", "2024-01-15T23:30:00.000+06:00"],
+  ])("copies a Date with its local day in %s", async (timeZone, text) => {
+    process.env.TZ = timeZone;
+    const value = new Date(2024, 0, 15, 23, 30);
+    const grid = renderGrid([value]);
+
+    await grid.copy("0", "started");
+
+    expect(clipboard.text).toBe(text);
+    expect(new Date(clipboard.text)).toEqual(value);
+  });
+
+  it.each(["America/New_York", "Asia/Dhaka"])(
+    "pastes the kind of value the column holds in %s",
+    async (timeZone) => {
+      process.env.TZ = timeZone;
+      const texts = ["2024-01-15", "1/15/2024", "2024-01-15T00:00:00.000Z"];
+      for (const text of texts) {
+        const dates = renderGrid([new Date(2024, 5, 1), null]);
+        clipboard.text = text;
+        await dates.paste("1", "started");
+        expect(dates.getRow("1")?.started).toBeInstanceOf(Date);
+        expect(dates.getDay("1")).toBe("1/15/2024");
+
+        const strings = renderGrid(["2024-06-01", null]);
+        await strings.paste("1", "started");
+        expect(strings.getRow("1")?.started).toBe(
+          text.includes("T") ? text : "2024-01-15",
+        );
+      }
+    },
+  );
+
   it("skips dates that don't exist", async () => {
     const grid = renderGrid(["2024-01-15"]);
     clipboard.text = "2024-02-30T00:00:00Z";
