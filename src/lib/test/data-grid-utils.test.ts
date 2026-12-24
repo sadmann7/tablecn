@@ -9,7 +9,7 @@ import {
   getFilesCellValue,
   getHeaderSizeVar,
   getIsEditableTarget,
-  getIsInPopoverSlot,
+  getIsInPopover,
   getIsPointOnScrollbar,
   getIsSameCellValue,
   getNumberCellValue,
@@ -799,7 +799,7 @@ describe("getTabTargetCell", () => {
   });
 });
 
-describe("getIsInPopoverSlot", () => {
+describe("getIsInPopover", () => {
   it.each([
     "dropdown-menu-content",
     "dropdown-menu-sub-content",
@@ -812,7 +812,17 @@ describe("getIsInPopoverSlot", () => {
     const option = document.createElement("button");
     popover.append(option);
 
-    expect(getIsInPopoverSlot(option)).toBe(true);
+    expect(getIsInPopover(option, document.createElement("div"))).toBe(true);
+  });
+
+  it("ignores a popover that also contains the boundary", () => {
+    const popover = document.createElement("div");
+    popover.setAttribute("role", "dialog");
+    const button = document.createElement("button");
+    const grid = document.createElement("div");
+    popover.append(button, grid);
+
+    expect(getIsInPopover(button, grid)).toBe(false);
   });
 
   it("ignores elements outside a popover", () => {
@@ -821,8 +831,8 @@ describe("getIsInPopoverSlot", () => {
     const button = document.createElement("button");
     toolbar.append(button);
 
-    expect(getIsInPopoverSlot(button)).toBe(false);
-    expect(getIsInPopoverSlot(null)).toBe(false);
+    expect(getIsInPopover(button, null)).toBe(false);
+    expect(getIsInPopover(null, null)).toBe(false);
   });
 });
 

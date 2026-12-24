@@ -1,8 +1,16 @@
 import type { ColumnDef, Table } from "@tanstack/react-table";
-import type * as React from "react";
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as React from "react";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
@@ -66,17 +74,33 @@ const bases = [
   ["ui-sdk", UiSdkDataGrid, useUiSdkDataGrid, UiSdkTooltipProvider],
 ] as const;
 
+const popovers: [string, Record<string, string>][] = [
+  ["menu", { role: "menu" }],
+  ["menu slot", { "data-slot": "dropdown-menu-content" }],
+  ["submenu slot", { "data-slot": "dropdown-menu-sub-content" }],
+  ["listbox", { role: "listbox" }],
+  ["select slot", { "data-slot": "select-content" }],
+  ["popover slot", { "data-slot": "popover-content" }],
+  ["faceted filter slot", { "data-slot": "faceted-content" }],
+  ["dialog", { role: "dialog" }],
+  ["alert dialog", { role: "alertdialog" }],
+  ["cell editor", { "data-grid-cell-editor": "" }],
+  ["grid popover", { "data-grid-popover": "" }],
+  ["top layer element", { popover: "manual" }],
+];
+
 describe.each(bases)(
   "data grid keys from popovers (%s)",
   (_, DataGrid, useDataGrid, TooltipProvider) => {
     const tableRef: { current?: Table<DataGridFeatures, Skater> } = {};
 
     function Grid() {
+      const [rows, setRows] = React.useState(data);
       const dataGrid = useDataGrid({
-        data,
+        data: rows,
         columns,
         getRowId: (row) => row.id,
-        onDataChange: () => {},
+        onDataChange: setRows,
       });
       tableRef.current = dataGrid.table;
 
@@ -220,6 +244,112 @@ describe.each(bases)(
       expect(onMenuEscape).toHaveBeenCalledTimes(1);
       expect(tableRef.current?.getHasCellRangeSelection()).toBe(true);
     });
+
+    it.each(popovers)("leaves Ctrl+Z to an open %s", (_name, attributes) => {
+      renderGrid();
+      editName();
+
+      pressUndo(appendButton(attributes));
+
+      expect(getName()).toBe("Edited");
+    });
+
+    it("undoes from the action bar's toolbar", () => {
+      renderGrid();
+      editName();
+
+      pressUndo(appendButton({ "data-grid-popover": "", role: "toolbar" }));
+
+      expect(getName()).toBe("Tony Hawk");
+    });
+
+    it.each(popovers)(
+      "keeps the selection when clicking in a %s outside the grid",
+      (_name, attributes) => {
+        renderGrid();
+        act(() => tableRef.current?.selectAllDataCells());
+
+        clickAt(appendButton(attributes));
+
+        expect(tableRef.current?.getHasCellRangeSelection()).toBe(true);
+      },
+    );
+
+    it("clears the selection when clicking elsewhere on the page", () => {
+      renderGrid();
+      act(() => tableRef.current?.selectAllDataCells());
+
+      clickAt(appendButton({}));
+
+      expect(tableRef.current?.getHasCellRangeSelection()).toBe(false);
+    });
+
+    describe.each([
+      ["dialog", { role: "dialog" }],
+      ["popover slot", { "data-slot": "popover-content" }],
+      ["grid popover", { "data-grid-popover": "" }],
+      ["top layer element", { popover: "manual" }],
+    ] as const)("in a grid inside a %s", (_name, attributes) => {
+      function renderNestedGrid() {
+        renderGrid((children) => (
+          <div {...attributes}>
+            <button type="button">Beside the grid</button>
+            {children}
+          </div>
+        ));
+      }
+
+      it("moves the focused cell with the arrow keys", () => {
+        renderNestedGrid();
+
+        fireEvent.keyDown(getFocusedCellElement(), { key: "ArrowDown" });
+
+        expect(getFocusedCell()).toEqual({ rowId: "2", columnId: "stance" });
+      });
+
+      it("undoes from a cell and from beside the grid", () => {
+        renderNestedGrid();
+        editName();
+        pressUndo(getFocusedCellElement());
+        expect(getName()).toBe("Tony Hawk");
+
+        editName();
+        pressUndo(screen.getByText("Beside the grid"));
+        expect(getName()).toBe("Tony Hawk");
+      });
+
+      it("clears the selection when clicking beside the grid", () => {
+        renderNestedGrid();
+        act(() => tableRef.current?.selectAllDataCells());
+
+        clickAt(screen.getByText("Beside the grid"));
+
+        expect(tableRef.current?.getHasCellRangeSelection()).toBe(false);
+      });
+
+      it("keeps the selection when clicking in a menu above it", () => {
+        renderNestedGrid();
+        act(() => tableRef.current?.selectAllDataCells());
+
+        clickAt(appendButton({ role: "menu" }));
+
+        expect(tableRef.current?.getHasCellRangeSelection()).toBe(true);
+      });
+    });
+
+    function editName() {
+      act(() => {
+        tableRef.current
+          ?.getRow("1")
+          .getAllCellsByColumnId()
+          .name?.setValue("Edited");
+      });
+      expect(getName()).toBe("Edited");
+    }
+
+    function getName() {
+      return tableRef.current?.getRow("1").getValue("name");
+    }
   },
 );
 
@@ -251,8 +381,43 @@ function RowActionsMenu() {
   );
 }
 
+function appendButton(attributes: Record<string, string>) {
+  const host = document.createElement("div");
+  for (const [name, value] of Object.entries(attributes)) {
+    host.setAttribute(name, value);
+  }
+  const button = document.createElement("button");
+  host.append(button);
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  return button;
+}
+
+function pressUndo(target: Element) {
+  fireEvent.keyDown(target, { key: "z", ctrlKey: true });
+}
+
+function clickAt(target: Element) {
+  const elements: Element[] = [];
+  let element: Element | null = target;
+  while (element) {
+    elements.push(element);
+    element = element.parentElement;
+  }
+  document.elementsFromPoint = () => elements;
+  fireEvent.mouseDown(target);
+}
+
 function onHandledKeyDown(event: React.KeyboardEvent) {
   if (event.key === "ArrowDown") event.preventDefault();
+}
+
+function getFocusedCellElement() {
+  const cell = document.querySelector<HTMLElement>(
+    '[data-slot="data-grid-cell"][data-focused]',
+  );
+  if (!cell) throw new Error("No focused cell");
+  return cell;
 }
 
 function getFocusedCell() {

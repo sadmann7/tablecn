@@ -58,8 +58,7 @@ import {
   getIsDataColumn,
   getIsEditableTarget,
   getIsEventOnScrollbar,
-  getIsInGridPopover,
-  getIsInPopoverSlot,
+  getIsInPopover,
   getIsSameCellValue,
   getRowDisplayIndex,
   getSelectionEdgePosition,
@@ -1160,7 +1159,7 @@ function useDataGrid<TData extends RowData>({
     (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        getIsInGridPopover(getTarget(event), dataGridRef.current)
+        getIsInPopover(getTarget(event), dataGridRef.current)
       ) {
         return;
       }
@@ -1534,7 +1533,10 @@ function useDataGrid<TData extends RowData>({
         (undoRedoKey === "z" || undoRedoKey === "y") &&
         currentTable.getIsUndoRedoEnabled() &&
         !getIsEditableTarget(target) &&
-        !(getIsInPopoverSlot(target) && !target.closest('[role="toolbar"]')) &&
+        !(
+          getIsInPopover(target, dataGridElement) &&
+          !target.closest('[role="toolbar"]')
+        ) &&
         (isInDataGrid || !target.closest('[role="grid"]'))
       ) {
         event.preventDefault();
@@ -1550,7 +1552,7 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      if (!isInDataGrid || getIsInGridPopover(target, dataGridElement)) return;
+      if (!isInDataGrid || getIsInPopover(target, dataGridElement)) return;
 
       if (key === "Escape") {
         const hasSelections =
@@ -1686,7 +1688,7 @@ function useDataGrid<TData extends RowData>({
       const target = getTarget(event);
       if (!(target instanceof Element)) return;
       if (!contains(dataGridRef.current, target)) return;
-      if (getIsInGridPopover(target, dataGridRef.current)) return;
+      if (getIsInPopover(target, dataGridRef.current)) return;
 
       const columnId =
         target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')
@@ -2017,7 +2019,7 @@ function useDataGrid<TData extends RowData>({
         );
 
         const isInsidePopover = elements.some((element) =>
-          getIsInPopoverSlot(element),
+          getIsInPopover(element, container),
         );
 
         if (!isInsidePopover) {

@@ -1254,20 +1254,6 @@ export function getCellFocusTarget(cellElement: HTMLElement): HTMLElement {
   );
 }
 
-export function getIsInPopoverSlot(element: unknown): boolean {
-  if (!(element instanceof Element)) return false;
-
-  return (
-    element.closest("[data-grid-cell-editor]") !== null ||
-    element.closest("[data-grid-popover]") !== null ||
-    element.closest("[data-slot='dropdown-menu-content']") !== null ||
-    element.closest("[data-slot='dropdown-menu-sub-content']") !== null ||
-    element.closest("[data-slot='popover-content']") !== null ||
-    element.closest("[data-slot='select-content']") !== null ||
-    element.closest("[data-slot='faceted-content']") !== null
-  );
-}
-
 const DATA_GRID_SELECTOR = '[data-slot="data-grid"]';
 const POPOVER_SELECTOR = [
   "[popover]",
@@ -1277,9 +1263,14 @@ const POPOVER_SELECTOR = [
   '[role="alertdialog"]',
   "[data-grid-cell-editor]",
   "[data-grid-popover]",
+  '[data-slot="dropdown-menu-content"]',
+  '[data-slot="dropdown-menu-sub-content"]',
+  '[data-slot="popover-content"]',
+  '[data-slot="select-content"]',
+  '[data-slot="faceted-content"]',
 ].join(",");
 
-export function getIsInGridPopover(
+export function getIsInPopover(
   target: EventTarget | null,
   boundary: Element | null,
 ) {
