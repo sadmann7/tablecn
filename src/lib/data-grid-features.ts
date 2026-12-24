@@ -2045,7 +2045,11 @@ const dataGridClipboardFeature: TableFeature = {
   },
 };
 
-let gridClipboard: { text: string; numberTexts: Set<string> } | null = null;
+let gridClipboard: {
+  text: string;
+  numberTexts: Set<string>;
+  dateTexts: Set<string>;
+} | null = null;
 
 async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   const notify = table.options.onClipboardNotice;
@@ -2083,7 +2087,7 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
     await navigator.clipboard.writeText(serialized.text);
     gridClipboard = {
       text: serialized.text,
-      numberTexts: getSelectedNumberTexts(table),
+      ...getSelectedValueTexts(table),
     };
     if (isCut) table.setCutCellGrid(cutCellGrid);
     else if (table.atoms.cutCellGrid.get().length > 0)
@@ -2103,17 +2107,25 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
   }
 }
 
-function getSelectedNumberTexts(table: DataGridInstance) {
-  const texts = new Set<string>();
+// `Date` values copy as timestamps, which read differently from timestamps stored as text.
+function getSelectedValueTexts(table: DataGridInstance) {
+  const numberTexts = new Set<string>();
+  const dateTexts = new Set<string>();
   for (const { rowId, columnId } of getSelectedCells(table)) {
     const meta = table.getColumn(columnId)?.columnDef.meta;
-    if (meta?.variant !== "number" || meta.formatValue) continue;
+    if (meta?.formatValue) continue;
     const value = table.getRow(rowId, true)?.getValue(columnId);
-    if (typeof value === "number" && Number.isFinite(value)) {
-      texts.add(String(value));
+    if (value instanceof Date) {
+      dateTexts.add(serializeCellValue(value, meta));
+    } else if (
+      meta?.variant === "number" &&
+      typeof value === "number" &&
+      Number.isFinite(value)
+    ) {
+      numberTexts.add(String(value));
     }
   }
-  return texts;
+  return { numberTexts, dateTexts };
 }
 
 function serializeSelectedCells(
@@ -2350,8 +2362,8 @@ async function pasteCells(
 
     const rows = table.getRowModel().rows;
     const cutCellGrid = table.atoms.cutCellGrid.get();
-    const gridNumberTexts =
-      clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
+    const gridTexts =
+      clipboardText === gridClipboard?.text ? gridClipboard : null;
     const updates: CellUpdate[] = [];
     const cellErrors: CellError[] = [];
     let localeDecimalMark: ReturnType<typeof getLocaleDecimalMark> | undefined;
@@ -2405,7 +2417,8 @@ async function pasteCells(
         const canEdit = !!column?.getCanEdit();
         const parsed = canEdit
           ? parsePastedCellValue(text, column?.columnDef.meta, {
-              isGridNumber: !!gridNumberTexts?.has(text),
+              isGridNumber: !!gridTexts?.numberTexts.has(text),
+              isGridDate: !!gridTexts?.dateTexts.has(text),
               ...(column?.columnDef.meta?.variant === "number" && {
                 decimalMark: getColumnDecimalMark(pasteColumnIndex),
                 localeDecimalMark: getPasteLocaleDecimalMark(),

@@ -45,6 +45,7 @@ import type {
 } from "@/lib/data-grid-types";
 
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
+const DAY_TEXT_REGEX = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
 const UNSAFE_PROTOCOL_REGEX = /^(javascript|data|vbscript|file):/i;
 const NUMBER_TEXT_REGEX =
@@ -242,6 +243,7 @@ interface ParsePastedCellValueOptions {
   isGridNumber?: boolean;
   decimalMark?: DecimalMark | null;
   localeDecimalMark?: DecimalMark | null;
+  isGridDate?: boolean;
 }
 
 export function parsePastedCellValue(
@@ -251,6 +253,7 @@ export function parsePastedCellValue(
     isGridNumber = false,
     decimalMark = null,
     localeDecimalMark,
+    isGridDate = false,
   }: ParsePastedCellValueOptions = {},
 ): { value: unknown } | null {
   if (meta?.parseValue) {
@@ -280,7 +283,11 @@ export function parsePastedCellValue(
     case "date": {
       if (!text) return { value: null };
       const date = new Date(text);
-      return Number.isNaN(date.getTime()) ? null : { value: date };
+      if (Number.isNaN(date.getTime())) return null;
+      if (isGridDate || !DAY_TEXT_REGEX.test(text)) return { value: date };
+      const day = parseLocalDate(text);
+      if (!day) return null;
+      return { value: text.includes("T") ? text : formatDateToString(day) };
     }
     case "select": {
       if (!text) return { value: null };
@@ -321,7 +328,7 @@ export function parsePastedCellValue(
       }
     }
     default:
-      return { value: text ? parseTextValue(text) : "" };
+      return { value: text ? parseTextValue(text, isGridDate) : "" };
   }
 }
 
@@ -1065,10 +1072,10 @@ function parseMultiSelectValues(text: string): string[] {
   return text ? text.split(",").map((item) => item.trim()) : [];
 }
 
-function parseTextValue(text: string): unknown {
+function parseTextValue(text: string, isGridDate: boolean): unknown {
   if (ISO_DATE_REGEX.test(text)) {
-    const date = new Date(text);
-    if (!Number.isNaN(date.getTime())) return date.toLocaleDateString();
+    const date = isGridDate ? new Date(text) : parseLocalDate(text);
+    if (date) return date.toLocaleDateString();
   }
 
   const firstChar = text[0];
@@ -1402,7 +1409,7 @@ export function parseLocalDate(dateStr: unknown): Date | null {
   if (!dateStr) return null;
   if (dateStr instanceof Date) return dateStr;
   if (typeof dateStr !== "string") return null;
-  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(dateStr);
+  const match = DAY_TEXT_REGEX.exec(dateStr);
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
   if (!year || !month || !day) return null;

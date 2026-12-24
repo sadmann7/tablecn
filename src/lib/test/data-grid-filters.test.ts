@@ -65,7 +65,7 @@ describe("getFilterFn", () => {
       }),
     ).toBe(true);
     expect(matches("not a date", { operator: "before", value: "2021" })).toBe(
-      true,
+      false,
     );
   });
 
@@ -107,6 +107,7 @@ function matches(cellValue: unknown, filter: FilterValue) {
     index: 0,
     table: {
       getColumn: () => ({
+        columnDef: {},
         accessorFn: (original: Record<string, unknown>) => original.column,
       }),
     },
