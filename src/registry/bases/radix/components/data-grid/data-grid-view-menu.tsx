@@ -43,7 +43,7 @@ export function DataGridViewMenu<TData extends RowData>({
   const columns = React.useMemo(
     () =>
       table
-        .getAllColumns()
+        .getAllLeafColumns()
         .filter(
           (column) =>
             typeof column.accessorFn !== "undefined" && column.getCanHide(),

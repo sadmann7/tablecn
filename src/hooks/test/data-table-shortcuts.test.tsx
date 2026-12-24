@@ -94,6 +94,14 @@ describe.each(bases)(
       ).not.toBeNull();
     });
 
+    it("closes from inside the open menu without opening another", async () => {
+      renderTables();
+      await pressSortShortcut(getTableRoot("Second"));
+      await pressSortShortcut(screen.getByRole("button", { name: "Add sort" }));
+
+      expect(document.querySelector("button[aria-expanded='true']")).toBeNull();
+    });
+
     it("opens only the first table's menu from outside every table", async () => {
       renderTables();
 

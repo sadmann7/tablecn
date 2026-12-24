@@ -1252,6 +1252,7 @@ export function getIsInPopover(element: unknown): boolean {
   );
 }
 
+const DATA_GRID_SELECTOR = '[data-slot="data-grid"]';
 const POPUP_SELECTOR = [
   "[popover]",
   '[role="menu"]',
@@ -1621,6 +1622,52 @@ function dispatchInsertTextInput(element: HTMLElement, text: string) {
       inputType: "insertText",
     }),
   );
+}
+
+const gridRefsByStore = new WeakMap<
+  object,
+  React.RefObject<HTMLElement | null>
+>();
+
+export function registerDataGridRef<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  ref: React.RefObject<HTMLElement | null>,
+) {
+  gridRefsByStore.set(table.store, ref);
+}
+
+// A shortcut belongs to the grid nearest to where it was pressed, or the first one on the page.
+export function getIsGridShortcutTarget<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  target: EventTarget | null,
+) {
+  const nearestGrid = getNearestGrid(
+    target instanceof Element ? getPopupOpener(target) : document.body,
+  );
+  return (
+    !nearestGrid || nearestGrid === gridRefsByStore.get(table.store)?.current
+  );
+}
+
+function getNearestGrid(target: Element) {
+  let element: Element | null = target;
+  while (element) {
+    const grid = element.matches(DATA_GRID_SELECTOR)
+      ? element
+      : element.querySelector(DATA_GRID_SELECTOR);
+    if (grid) return grid;
+    element = element.parentElement;
+  }
+  return null;
+}
+
+// Popups render at the end of the page, away from the grid whose menu opened them.
+function getPopupOpener(target: Element): Element {
+  const popup = target.closest(POPUP_SELECTOR);
+  const opener =
+    popup?.id &&
+    document.querySelector(`[aria-controls="${CSS.escape(popup.id)}"]`);
+  return opener && !popup.contains(opener) ? getPopupOpener(opener) : target;
 }
 
 const objectUrlsByStore = new WeakMap<object, Set<string>>();

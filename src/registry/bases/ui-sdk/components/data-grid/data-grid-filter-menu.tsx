@@ -24,7 +24,10 @@ import {
   getFilterValueForOperator,
   getOperatorsForVariant,
 } from "@/lib/data-grid-filters";
-import { getCalendarLocale } from "@/lib/data-grid-utils";
+import {
+  getCalendarLocale,
+  getIsGridShortcutTarget,
+} from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/ui-sdk/ui/badge";
 import { Button } from "@/registry/bases/ui-sdk/ui/button";
 import { Calendar } from "@/registry/bases/ui-sdk/ui/calendar";
@@ -114,7 +117,7 @@ function DataGridFilterMenuContent<TData extends RowData>({
     const filteringIds = new Set(columnFilters.map((f) => f.id));
     const availableColumns: { id: string; label: string }[] = [];
 
-    for (const column of table.getAllColumns()) {
+    for (const column of table.getAllLeafColumns()) {
       if (!column.getCanFilter()) continue;
 
       const label = column.columnDef.meta?.label ?? column.id;
@@ -193,6 +196,8 @@ function DataGridFilterMenuContent<TData extends RowData>({
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (disabled) return;
+      if (!open && !getIsGridShortcutTarget(table, event.target)) return;
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
@@ -215,7 +220,7 @@ function DataGridFilterMenuContent<TData extends RowData>({
     window.addEventListener("keydown", onKeyDown);
 
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [disabled, open, table]);
 
   const isDraggingRef = React.useRef(false);
 
