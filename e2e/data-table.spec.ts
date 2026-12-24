@@ -25,6 +25,17 @@ test("plain filters load from a column param and limit the rows", async ({
   }
 });
 
+test("a filter value the database rejects shows an error in the table", async ({
+  page,
+}) => {
+  await page.goto("/?estimatedHours=1e99");
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "couldn't be loaded" }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("table", { name: "Tasks" })).toBeVisible();
+});
+
 test("advanced filters load operators, dates, and a bad param on its own", async ({
   page,
 }) => {

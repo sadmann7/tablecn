@@ -22,6 +22,8 @@ import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -46,8 +48,9 @@ const data: Task[] = [
   { id: "3", hours: 20 },
 ];
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: { hours: { variant: "number" } },
+  enableGlobalFilter: true,
 });
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
@@ -57,7 +60,6 @@ const columns = columnHelper.columns([
     id: "hours",
     meta: {
       label: "Hours",
-      variant: "number",
       min: 1,
       max: 24,
       unit: "hr",
@@ -69,7 +71,7 @@ const columns = columnHelper.columns([
 const columnsWithoutRange = columnHelper.columns([
   columnHelper.accessor("hours", {
     id: "hours",
-    meta: { label: "Hours", variant: "number" },
+    meta: { label: "Hours" },
     enableColumnFilter: true,
   }),
 ]);
@@ -166,8 +168,7 @@ describe("DataTableSliderFilter (aria)", () => {
   it("lets the slider reach the column max when the step does not divide the range", () => {
     function Harness() {
       const { table } = useAriaDataTable<Task>({
-        config,
-        mode: "client",
+        ...useUrlQuery(config, "client"),
         data,
         columns,
         getRowId: (row) => row.id,
@@ -230,11 +231,13 @@ describe.each([
     rows: Task[];
   }) {
     const { table } = useTable<Task>({
-      config,
+      ...useUrlQuery(config),
       data: rows,
       columns: toolbarColumns,
       getRowId: (row) => row.id,
-      ...(mode === "server" ? { pageCount: 1 } : { mode: "client" }),
+      ...(mode === "server"
+        ? { rowCount: rows.length }
+        : { mode: "client" as const }),
     });
     return (
       <Table aria-label="Tasks" table={table}>
@@ -414,23 +417,15 @@ function renderToolbar(
   } = {};
 
   function Harness({ rows }: { rows: Task[] }) {
-    const { table } = useDataTable<Task>(
-      mode === "server"
-        ? {
-            config,
-            data: rows,
-            columns: toolbarColumns,
-            pageCount: 1,
-            getRowId: (row) => row.id,
-          }
-        : {
-            mode: "client",
-            config,
-            data: rows,
-            columns: toolbarColumns,
-            getRowId: (row) => row.id,
-          },
-    );
+    const { table } = useDataTable<Task>({
+      ...useUrlQuery(config),
+      data: rows,
+      columns: toolbarColumns,
+      ...(mode === "server"
+        ? { rowCount: rows.length }
+        : { mode: "client" as const }),
+      getRowId: (row) => row.id,
+    });
     tableRef.current = table;
 
     return (
@@ -485,8 +480,7 @@ function renderRangeFilter(value: [string, string]) {
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

@@ -22,6 +22,8 @@ import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/
 import { DataTableFilterMenu as UiSdkDataTableFilterMenu } from "@/registry/bases/ui-sdk/components/data-table/data-table-filter-menu";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -113,7 +115,7 @@ describe.each(bases.map((base) => ({ name: base[0], base })))(
     });
 
     it("resets the join operator to the config default", () => {
-      const orConfig = createDataTableConfig({
+      const orConfig = createDataTableConfig<Task>()({
         columns: {
           title: { variant: "text" },
           status: { variant: "select" },
@@ -291,12 +293,13 @@ const data: Task[] = [
   { id: "3", title: "Ship it", status: "todo", done: false },
 ];
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     status: { variant: "select" },
     done: { variant: "boolean" },
   },
+  enableGlobalFilter: true,
 });
 
 function renderFilterMenu(
@@ -308,8 +311,7 @@ function renderFilterMenu(
 
   function Harness() {
     const { table } = useDataTable<Task>({
-      config: tableConfig,
-      mode: "client",
+      ...useUrlQuery(tableConfig, "client"),
       data,
       columns,
       getRowId: (row) => row.id,

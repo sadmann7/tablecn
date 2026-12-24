@@ -1,10 +1,7 @@
-import type {
-  PaginationState,
-  ReactTable,
-  SortingState,
-} from "@tanstack/react-table";
+import type { PaginationState, ReactTable } from "@tanstack/react-table";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
+import type { ColumnSortItem } from "@/lib/data-table-types";
 import type { DataMode, FilterMode } from "@/lib/flag";
 
 import { type DataTableLaunchTask, queryLaunchTasks } from "./data";
@@ -15,7 +12,9 @@ export type DataTableLaunchTable = ReactTable<
   unknown
 >;
 
-export const INITIAL_SORTING: SortingState = [{ id: "createdAt", desc: true }];
+export const INITIAL_SORTING: ColumnSortItem<"createdAt">[] = [
+  { id: "createdAt", desc: true },
+];
 export const INITIAL_PAGINATION: PaginationState = {
   pageIndex: 0,
   pageSize: 10,
@@ -71,7 +70,7 @@ export interface DataTableLaunchRequest {
 export interface DataTableLaunchServerState {
   request: string | null;
   rows: DataTableLaunchTask[];
-  pageCount: number;
+  rowCount: number;
   log: DataTableLaunchRequest[];
 }
 
@@ -85,14 +84,14 @@ export type DataTableLaunchServerAction =
     };
 
 export function getInitialServer(): DataTableLaunchServerState {
-  const { rows, pageCount } = queryLaunchTasks({
+  const { rows, rowCount } = queryLaunchTasks({
     filters: [],
     joinOperator: "and",
     sorting: INITIAL_SORTING,
     pagination: INITIAL_PAGINATION,
   });
 
-  return { request: null, rows, pageCount, log: [] };
+  return { request: null, rows, rowCount, log: [] };
 }
 
 export function serverReducer(
@@ -106,7 +105,7 @@ export function serverReducer(
       return {
         request: action.request,
         rows: action.result.rows,
-        pageCount: action.result.pageCount,
+        rowCount: action.result.rowCount,
         log: [
           {
             id: (state.log[0]?.id ?? 0) + 1,

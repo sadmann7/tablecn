@@ -28,6 +28,7 @@ import { getDataTableSelectColumn } from "@/registry/bases/radix/components/data
 import { DataTableSortMenu } from "@/registry/bases/radix/components/data-table/data-table-sort-menu";
 import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { DirectionProvider } from "@/registry/bases/radix/ui/direction";
 import {
@@ -61,15 +62,16 @@ type FacetCounts = [
   Awaited<ReturnType<typeof getTaskPriorityCounts>>,
 ];
 
+interface TasksResult extends Partial<Awaited<ReturnType<typeof getTasks>>> {
+  error?: string;
+}
+
 interface TasksTableProps {
   dataMode: DataMode;
   dir: Direction;
   filterMode: FilterMode;
   promises: Promise<
-    [
-      Awaited<ReturnType<typeof getTasks>>,
-      Awaited<ReturnType<typeof getEstimatedHoursRange>>,
-    ]
+    [TasksResult, Awaited<ReturnType<typeof getEstimatedHoursRange>>]
   >;
   countsPromise: Promise<FacetCounts> | null;
 }
@@ -83,7 +85,7 @@ export function TasksTable({
 }: TasksTableProps) {
   const enableAdvancedFilter = filterMode !== "plain";
 
-  const [{ data, pageCount }, estimatedHoursRange] = React.use(promises);
+  const [{ data, rowCount, error }, estimatedHoursRange] = React.use(promises);
   const [counts, setCounts] = React.useState<FacetCounts>([null, null]);
   const [statusCounts, priorityCounts] = counts;
 
@@ -122,6 +124,7 @@ export function TasksTable({
           cell: ({ cell }) => <div>{cell.getValue()}</div>,
           meta: { label: "Task" },
           enableHiding: false,
+          enableSorting: false,
         }),
         columnHelper.accessor("title", {
           header: ({ column }) => <DataTableColumnHeader column={column} />,
@@ -236,17 +239,24 @@ export function TasksTable({
     [countsKey],
   );
 
+  const isClientMode = dataMode === "client";
+  const queryState = useDataTableUrlState(tasksTableConfig, {
+    shallow: isClientMode,
+  });
+
   const { table } = useDataTable({
-    config: tasksTableConfig,
+    queryState,
+    ...(isClientMode
+      ? { mode: "client" }
+      : { rowCount, isFetching: queryState.isPending }),
     data,
+    error,
     columns,
     initialState: {
       columnPinning: { start: ["select"], end: ["actions"] },
     },
     getRowId: (originalRow) => originalRow.id,
-    shallow: false,
     enableRowRangeSelection: true,
-    ...(dataMode === "client" ? { mode: "client" } : { pageCount }),
   });
 
   if (dataMode === "client") {

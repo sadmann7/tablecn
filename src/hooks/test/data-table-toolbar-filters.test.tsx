@@ -19,6 +19,8 @@ import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/
 import { DataTableToolbar as UiSdkDataTableToolbar } from "@/registry/bases/ui-sdk/components/data-table/data-table-toolbar";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -72,12 +74,13 @@ const columns = columnHelper.columns([
   }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     done: { variant: "boolean" },
     dueAt: { variant: "date" },
     priority: { variant: "select" },
   },
+  enableGlobalFilter: true,
 });
 
 const bases = [
@@ -97,8 +100,7 @@ describe.each(bases)(
 
       function Harness() {
         const { table } = useDataTable<Task>({
-          mode: "client",
-          config,
+          ...useUrlQuery(config, "client"),
           data,
           columns,
           getRowId: (row) => row.id,

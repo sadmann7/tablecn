@@ -19,14 +19,19 @@ import * as React from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import {
+  focusDataTableFrame,
   getAriaSort,
   getColumnPinningStyle,
   getColumnSizingStyle,
+  getDataTableErrorMessage,
   getResultStatusText,
   getVisibleSelectedRows,
+  setDataTableFrame,
 } from "@/lib/data-table-utils";
 import { DataTablePagination } from "@/registry/bases/base/components/data-table/data-table-pagination";
+import { Button } from "@/registry/bases/base/ui/button";
 import { useDirection } from "@/registry/bases/base/ui/direction";
+import { Skeleton } from "@/registry/bases/base/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -59,6 +64,17 @@ export function DataTable<TData extends RowData>({
   ...props
 }: DataTableProps<TData>) {
   const dir = useDirection();
+  const status = table.options.status ?? "idle";
+  const onRetry = table.options.onRetry;
+  const errorMessage =
+    table.options.error === undefined
+      ? null
+      : getDataTableErrorMessage(table.options.error);
+
+  function onRetryClick() {
+    onRetry?.();
+    focusDataTableFrame(table);
+  }
 
   function onTableKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const nativeEvent = event.nativeEvent;
@@ -92,25 +108,40 @@ export function DataTable<TData extends RowData>({
       {...props}
     >
       {children}
+      {errorMessage !== null ? (
+        <DataTableErrorNotice
+          message={errorMessage}
+          isRetrying={status !== "error"}
+          onRetry={onRetry ? onRetryClick : undefined}
+        />
+      ) : null}
       <div
+        ref={(frame) => setDataTableFrame(table, frame)}
+        data-slot="data-table-frame"
+        tabIndex={-1}
         className={cn(
-          "isolate rounded-md border",
+          "relative isolate rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           stickyHeader
             ? "min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
             : "overflow-hidden",
         )}
         onKeyDown={onTableKeyDown}
       >
+        {status === "refreshing" ? <DataTableProgress /> : null}
         <DataTableLayout
           table={table}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
+          aria-busy={status === "loading" || status === "refreshing"}
         >
           <DataTableHeader table={table} stickyHeader={stickyHeader} />
           <DataTableBody table={table} />
         </DataTableLayout>
       </div>
       <DataTableResultStatus table={table} />
+      <div role="alert" className="sr-only">
+        {status === "error" ? errorMessage : null}
+      </div>
       <div className="flex flex-col gap-2.5">
         <DataTablePagination table={table} />
         {actionBar ? (
@@ -123,7 +154,7 @@ export function DataTable<TData extends RowData>({
 
 interface DataTableLayoutProps<TData extends RowData> extends Pick<
   React.ComponentProps<"table">,
-  "aria-label" | "aria-labelledby"
+  "aria-label" | "aria-labelledby" | "aria-busy"
 > {
   table: ReactTable<DataTableFeatures, TData, unknown>;
   children: React.ReactNode;
@@ -227,6 +258,11 @@ function DataTableBody<TData extends RowData>({
 }: DataTableBodyProps<TData>) {
   const rows = table.getRowModel().rows;
   const leafColumns = table.getAllLeafColumns();
+  const status = table.options.status ?? "idle";
+
+  if (status === "loading") {
+    return <DataTableSkeletonBody table={table} />;
+  }
 
   if (!rows.length) {
     return (
@@ -238,7 +274,7 @@ function DataTableBody<TData extends RowData>({
                 colSpan={table.getVisibleLeafColumns().length || 1}
                 className="h-24 text-center"
               >
-                No results.
+                {status === "error" ? "No rows loaded." : "No results."}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -248,7 +284,12 @@ function DataTableBody<TData extends RowData>({
   }
 
   return (
-    <TableBody>
+    <TableBody
+      className={cn(
+        "transition-opacity",
+        (status === "refreshing" || status === "error") && "opacity-60",
+      )}
+    >
       {rows.map((row) => (
         <DataTableRow key={row.id} row={row} leafColumns={leafColumns} />
       ))}
@@ -269,30 +310,118 @@ function DataTableResultStatus<TData extends RowData>({
         getResultStatusText(table, state.pagination.pageIndex)
       }
     >
-      {(text) => <DataTableResultStatusText text={text} />}
+      {(text) => (
+        <DataTableResultStatusText
+          text={text}
+          isSettled={(table.options.status ?? "idle") === "idle"}
+        />
+      )}
     </table.Subscribe>
   );
 }
 
 interface DataTableResultStatusTextProps {
   text: string;
+  isSettled: boolean;
 }
 
-function DataTableResultStatusText({ text }: DataTableResultStatusTextProps) {
-  const [settledText, setSettledText] = React.useState(text);
+interface ResultStatus {
+  text: string;
+  isSpoken: boolean;
+}
+
+function DataTableResultStatusText({
+  text,
+  isSettled,
+}: DataTableResultStatusTextProps) {
+  const [status, setStatus] = React.useState<ResultStatus | null>(
+    isSettled ? { text, isSpoken: true } : null,
+  );
 
   React.useEffect(() => {
+    if (!isSettled) return;
     const timer = setTimeout(
-      () => setSettledText(text),
+      () =>
+        setStatus((previous) => {
+          if (previous === null) return { text, isSpoken: false };
+          return previous.text === text ? previous : { text, isSpoken: true };
+        }),
       RESULT_STATUS_DELAY_MS,
     );
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, isSettled]);
 
   return (
     <div role="status" className="sr-only">
-      {settledText}
+      {status?.isSpoken ? status.text : ""}
     </div>
+  );
+}
+
+interface DataTableErrorNoticeProps {
+  message: string;
+  isRetrying: boolean;
+  onRetry: (() => void) | undefined;
+}
+
+function DataTableErrorNotice({
+  message,
+  isRetrying,
+  onRetry,
+}: DataTableErrorNoticeProps) {
+  return (
+    <div
+      data-slot="data-table-error"
+      className="flex items-center justify-between gap-2 rounded-md border border-destructive/50 px-3 py-2 text-sm text-destructive"
+    >
+      <p aria-hidden="true">{message}</p>
+      {onRetry ? (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={isRetrying}
+          onClick={onRetry}
+        >
+          Retry
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function DataTableProgress() {
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="data-table-progress"
+      className="pointer-events-none sticky top-0 left-0 z-40 -mb-0.5 h-0.5 animate-pulse bg-primary"
+    />
+  );
+}
+
+interface DataTableSkeletonBodyProps<TData extends RowData> {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+}
+
+function DataTableSkeletonBody<TData extends RowData>({
+  table,
+}: DataTableSkeletonBodyProps<TData>) {
+  return (
+    <table.Subscribe selector={selectSkeletonState}>
+      {({ pageSize }) => (
+        <TableBody aria-hidden="true">
+          {Array.from({ length: pageSize }, (_, rowIndex) => (
+            <TableRow key={rowIndex}>
+              {table.getVisibleLeafColumns().map((column) => (
+                <TableCell key={column.id}>
+                  <Skeleton className="h-5 w-full" />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      )}
+    </table.Subscribe>
   );
 }
 
@@ -406,6 +535,14 @@ function selectLayoutState(state: TableState<DataTableFeatures>) {
     columnPinning: state.columnPinning,
     columnSizing: state.columnSizing,
     columnVisibility: state.columnVisibility,
+  };
+}
+
+function selectSkeletonState(state: TableState<DataTableFeatures>) {
+  return {
+    columnOrder: state.columnOrder,
+    columnVisibility: state.columnVisibility,
+    pageSize: state.pagination.pageSize,
   };
 }
 

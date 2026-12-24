@@ -17,6 +17,8 @@ import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/data-table/data-table";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/aria/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -210,7 +212,10 @@ const data: Task[] = Array.from({ length: 30 }, (_, index) => ({
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();
 
-const config = createDataTableConfig({ columns: { title: {}, status: {} } });
+const config = createDataTableConfig<Task>()({
+  columns: { title: {}, status: {} },
+  enableGlobalFilter: true,
+});
 
 function renderTable() {
   const cellRenders = new Map<string, number>();
@@ -266,8 +271,7 @@ function renderTable() {
     const columns = React.useMemo(() => buildColumns(isEditable), [isEditable]);
 
     const { table } = useDataTable<Task>({
-      config,
-      mode: "client",
+      ...useUrlQuery(config, "client"),
       data,
       columns,
       getRowId: (row) => row.id,
@@ -341,7 +345,6 @@ function renderColumnUpdateTable(ui: Base) {
     );
 
     const { table } = ui.useDataTable<Task>({
-      mode: "client",
       data: smallData,
       columns,
       getRowId: (row) => row.id,

@@ -40,8 +40,10 @@ async function TasksTableWrapper(props: PageProps<"/">) {
   const query = tasksTableConfig.parse(searchParams);
   const tasksPromise =
     dataMode === "client"
-      ? getRecentTasks().then((data) => ({ data, pageCount: 0 }))
-      : getTasks(query);
+      ? getRecentTasks().then((data) => ({ data, rowCount: data.length }))
+      : getTasks(query).catch(() => ({
+          error: "The tasks couldn't be loaded.",
+        }));
 
   const promises = Promise.all([tasksPromise, getEstimatedHoursRange()]);
   const facetInput = {

@@ -19,6 +19,8 @@ import { DataTable as UiSdkDataTable } from "@/registry/bases/ui-sdk/components/
 import { DataTableSortMenu as UiSdkDataTableSortMenu } from "@/registry/bases/ui-sdk/components/data-table/data-table-sort-menu";
 import { useDataTable as useUiSdkDataTable } from "@/registry/bases/ui-sdk/hooks/use-data-table";
 
+import { useUrlQuery } from "./use-url-query";
+
 vi.mock("@/registry/bases/radix/ui/direction", () => ({
   useDirection: () => "ltr",
 }));
@@ -55,8 +57,7 @@ describe.each(bases)(
       label: string;
     }) {
       const { table } = useDataTable<Task>({
-        config,
-        mode: "client",
+        ...useUrlQuery(config, "client"),
         data,
         columns,
         getRowId: (row) => row.id,
@@ -111,13 +112,15 @@ const data: Task[] = Array.from({ length: 3 }, (_, index) => ({
   title: `Task ${index}`,
 }));
 
-const firstConfig = createDataTableConfig({
+const firstConfig = createDataTableConfig<Task>()({
   id: "first",
   columns: { title: {} },
+  enableGlobalFilter: true,
 });
-const secondConfig = createDataTableConfig({
+const secondConfig = createDataTableConfig<Task>()({
   id: "second",
   columns: { title: {} },
+  enableGlobalFilter: true,
 });
 
 const columnHelper = createColumnHelper<DataTableFeatures, Task>();

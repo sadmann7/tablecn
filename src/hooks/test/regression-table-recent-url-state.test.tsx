@@ -5,12 +5,15 @@ import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
+type DataTableMode = "client" | "server";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
 import {
   useDataTable,
   type UseDataTableProps,
 } from "@/registry/bases/radix/hooks/use-data-table";
+
+import { useUrlQuery } from "./use-url-query";
 
 interface Task {
   id: string;
@@ -55,30 +58,29 @@ describe("useDataTable URL state", () => {
 });
 
 const columns = columnHelper.columns([
-  columnHelper.accessor("title", {
-    id: "title",
-    meta: { variant: "text" },
-    enableColumnFilter: true,
-  }),
+  columnHelper.accessor("title", { id: "title" }),
   columnHelper.accessor((row) => row.tags, {
     id: "tags",
-    meta: { variant: "select", multiple: true },
-    enableColumnFilter: true,
+    meta: { multiple: true },
     filterFn: (row, columnId, value: string[]) =>
       value.some((tag) => row.getValue<string[]>(columnId).includes(tag)),
   }),
 ]);
 
-const config = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     tags: { variant: "select" },
   },
+  enableGlobalFilter: true,
 });
 
 function renderDataTable(
   search: string,
-  props: Partial<UseDataTableProps<Task>> = {},
+  {
+    mode = "server",
+    ...props
+  }: Partial<UseDataTableProps<Task>> & { mode?: DataTableMode } = {},
 ) {
   let currentSearch = search;
   window.history.replaceState(null, "", `/${search}`);
@@ -94,10 +96,10 @@ function renderDataTable(
   const hook = renderHook(
     () =>
       useDataTable<Task>({
-        config,
+        ...useUrlQuery(config, mode),
         data: [],
         columns,
-        pageCount: 10,
+        rowCount: mode === "server" ? 100 : undefined,
         ...props,
       } as UseDataTableProps<Task>),
     { wrapper: Wrapper },

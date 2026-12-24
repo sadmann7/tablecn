@@ -32,7 +32,7 @@ npx shadcn@latest add "@diceui/data-table"
 npx shadcn@latest add "@diceui/data-grid"
 \`\`\`
 
-The data table keeps its state in the URL with [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework.`;
+To keep a table's query in the URL, add the \`data-table-url-state\` item too. Its \`useDataTableUrlState\` hook uses [nuqs](https://nuqs.47ng.com), so wrap your app in the \`NuqsAdapter\` for your framework. Tables without it don't need nuqs.`;
 
 const LINKS = `## Links
 
@@ -56,6 +56,7 @@ ${INSTALL}
 ## Demos
 
 - [Data table](${SITE_URL}/): server-side pagination, sorting and filtering.
+- [Data table with TanStack Query](${SITE_URL}/data-table-query): rows loaded in the browser, with loading, refreshing and error states.
 - [Data grid](${SITE_URL}/data-grid): editable grid with up to 500,000 rows.
 - [Data grid multiplayer](${SITE_URL}/data-grid-multiplayer): real-time collaboration in shared rooms.
 - [Data grid rapid](${SITE_URL}/data-grid-rapid): live market data updating many times a second.
@@ -118,6 +119,134 @@ ${LINKS}`,
       `This page plays a scripted, self-playing walkthrough of the ${SITE_NAME} data table.`,
     ],
     body: `${INSTALL}
+
+${LINKS}`,
+  },
+  "/data-table-query": {
+    title: "Data Table with TanStack Query",
+    description:
+      "A data table whose rows come from TanStack Query, keyed by the table's query.",
+    intro: [
+      `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's page, sorting and filters live in the URL and become the query key. The table waits until typing pauses before it changes the query, so typing a filter sends one request instead of one per key.`,
+      `The first load shows skeleton rows. Later loads keep the previous rows on screen, dimmed under a progress bar. A failed request shows an error notice with a Retry button.`,
+    ],
+    body: `## Usage
+
+A config names the row type and lists the columns the table filters and sorts by:
+
+\`\`\`tsx
+export const tasksTableConfig = createDataTableConfig<Task>()({
+  columns: {
+    title: { variant: "text" },
+    status: { variant: "select" },
+    createdAt: { variant: "date" },
+  },
+  defaultSorting: [{ id: "createdAt", desc: true }],
+});
+\`\`\`
+
+- The call has two steps because TypeScript can't infer the columns in a call that already names the row type.
+- A column id the row type doesn't have is a type error, and so is default sorting on a column that isn't listed or has \`enableSorting: false\`. A nested field joins its path with \`_\`, as in \`owner_name\`.
+- Name the ids of computed columns, and any other \`id\` you set yourself, second: \`createDataTableConfig<Task, "total">()({ ... })\`.
+
+\`useDataTable\` takes the query as one controlled \`queryState\` object: the config, the \`query\` and its \`onQueryChange\`. \`useDataTableUrlState\` keeps the query in the URL and returns that object:
+
+\`\`\`tsx
+const queryState = useDataTableUrlState(tasksTableConfig);
+const { query } = queryState;
+const tasks = useQuery({
+  queryKey: ["tasks", query],
+  queryFn: ({ signal }) => fetchTasks(query, { signal }),
+  placeholderData: keepPreviousData,
+  retry: 1,
+});
+const { table } = useDataTable({
+  queryState,
+  columns,
+  data: tasks.data?.rows,
+  rowCount: tasks.data?.rowCount,
+  isFetching: tasks.fetchStatus !== "idle",
+  error: tasks.error,
+  onRetry: () => void tasks.refetch(),
+});
+\`\`\`
+
+- \`fetchTasks\` builds its request with \`tasksTableConfig.serialize(query)\`, and the route reads it back with \`tasksTableConfig.parse(searchParams)\`.
+- Pass \`data\` as \`undefined\` until rows arrive, not \`[]\`: \`[]\` means an empty result. \`placeholderData: keepPreviousData\` keeps the previous page on screen while the next one loads.
+- Use \`fetchStatus !== "idle"\` for \`isFetching\`, so a request paused offline shows as refreshing rather than as settled.
+- \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
+- Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once. Text still waiting for that pause when the table unmounts isn't sent, because \`onQueryChange\` could then change a page the user already left.
+- When rows are deleted or filtered away and the current page no longer exists, the table moves to the last page that does and calls \`onQueryChange\` once. It waits until loading and fetching end, so pass \`isFetching\`. A server table moves only when \`data\` is empty and \`rowCount\` says the page is gone; without \`rowCount\` it stays.
+
+### Other places to keep the query
+
+Any state works, and the object can be built inline. React state needs no extra hook:
+
+\`\`\`tsx
+const [query, setQuery] = React.useState(tasksTableConfig.defaultQuery);
+const { table } = useDataTable({
+  queryState: { config: tasksTableConfig, query, onQueryChange: setQuery },
+  ...
+});
+\`\`\`
+
+A router reads the query from its search params and writes it back with \`config.serialize\`:
+
+\`\`\`tsx
+const { table } = useDataTable({
+  queryState: {
+    config: tasksTableConfig,
+    query: tasksTableConfig.parse(searchParams),
+    onQueryChange: (next) =>
+      router.replace(pathname + tasksTableConfig.serialize(next)),
+  },
+  ...
+});
+\`\`\`
+
+To let Back step through changes, push an entry for each one, except when the second argument asks to replace it. The table does that when it moves off a page that no longer exists:
+
+\`\`\`tsx
+onQueryChange: (next, options) => {
+  const url = pathname + tasksTableConfig.serialize(next);
+  if (options?.replace) router.replace(url);
+  else router.push(url);
+},
+\`\`\`
+
+\`useDataTableUrlState\` replaces the history entry by default, so the browser's Back button skips table changes. Pass \`{ history: "push" }\` to make Back step through them.
+
+### When the app has the last word
+
+The table shows its latest change until \`query\` catches up, so a router that commits a step later doesn't undo typed text or a sort. Pass every query back through \`query\`; the table keeps showing a change the app drops. When the app commits a different query than the last one it was sent, such as a clamped page, the table follows it. If that query matches an earlier change, the table first waits 0.8 seconds for a newer one. Pass \`isFetching\` while a slow router is still working, and the wait starts when it ends.
+
+Return a promise from \`onQueryChange\` when the app may answer with another query, such as page 3 for a click to page 4. The table shows the change as refreshing until the promise settles, then follows \`query\`:
+
+\`\`\`tsx
+const requestRef = React.useRef(0);
+
+async function onQueryChange(next) {
+  const request = ++requestRef.current;
+  const answer = await saveQuery(next);
+  if (request === requestRef.current) setQuery(answer);
+}
+\`\`\`
+
+- Return a native promise and settle it once \`query\` holds the final answer. TanStack Router's \`navigate\` already returns such a promise. \`useDataTableUrlState\` returns one too.
+- Only the promise for the newest change counts, so older ones can settle in any order. Ignore their answers too, as above, or a slow one replaces a newer \`query\`.
+- Text the table hasn't sent yet stays when a promise settles, and goes out on top of the final \`query\`.
+- A rejection also puts the table back on \`query\`. The table doesn't catch the error, so handle it with \`try\` and \`catch\` inside \`onQueryChange\`, or return the promise that \`.catch()\` gives you. Set \`query\` only once the change is accepted, because the table treats a later rollback as a new query.
+- The table stays on the change while a promise is open, unless \`query\` reaches that change first. A promise that never settles is replaced by the user's next change.
+
+### Server and client tables
+
+- The rows in \`data\` need every field of the config's row type, and can have more. A component that takes any config for its rows adds a type parameter, \`TConfig extends AnyDataTableConfig<TData>\`, and types \`queryState\` as \`DataTableQueryState<TConfig>\`.
+- A server component renders the rows for \`tasksTableConfig.parse(searchParams)\`. Pass \`{ shallow: false }\` to \`useDataTableUrlState\` so a URL change renders the server again, and pass its \`isPending\` as \`isFetching\` so the table shows refreshing meanwhile.
+- With \`mode: "client"\`, the table keeps the query in the URL but sorts, filters and pages every row of \`data\` in the browser.
+- A table that sorts, filters and pages \`data\` in memory and has no need to read its query leaves out \`queryState\`: \`useDataTable({ data, columns })\`. It stays on its page when \`data\` changes, or moves to the last page if its own is gone, and goes back to page 1 when sorting or filters do.
+- To use one config under two ids, wrap the call in a function that takes the \`id\` and call it for each. A finished config can't be spread.
+
+${INSTALL}
 
 ${LINKS}`,
   },

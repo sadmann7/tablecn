@@ -4,11 +4,15 @@ import { cn } from "cn";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 
-import type { DataTableColumnConfigs } from "@/lib/data-table-types";
+import type {
+  DataTableColumnConfig,
+  DataTableColumnId,
+} from "@/lib/data-table-types";
 
 import { createDataTableConfig } from "@/lib/data-table-config";
 import { DataTable } from "@/registry/bases/radix/components/data-table/data-table";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 import { useDataTableLaunchServer } from "../hooks/use-data-table-launch-server";
 import { useDataTableLaunchTimeline } from "../hooks/use-data-table-launch-timeline";
@@ -93,16 +97,16 @@ export function DataTableLaunchDemo() {
     () => getLaunchConfig(demo.columnCount, urlFilterIds),
     [demo.columnCount, urlFilterIds],
   );
-  const tableProps = {
-    config,
+  const queryState = useDataTableUrlState(config);
+  const { table } = useDataTable({
+    queryState,
+    ...(isServerMode
+      ? { rowCount: server.rowCount }
+      : { mode: "client" as const }),
     columns: launchColumns,
-    getRowId: (row: DataTableLaunchTask) => row.id,
-  };
-  const { table } = useDataTable(
-    isServerMode
-      ? { ...tableProps, data: server.rows, pageCount: server.pageCount }
-      : { ...tableProps, data: launchTasks, mode: "client" },
-  );
+    data: isServerMode ? server.rows : launchTasks,
+    getRowId: (row) => row.id,
+  });
 
   const isPending = isServerMode && server.request !== request;
   useDataTableLaunchServer({
@@ -289,7 +293,7 @@ function DataTableLaunchColumnsStory({
       title="Define columns. Get filters."
       description="Set a variant in the table config and the toolbar renders the matching filter."
       code={[
-        "createDataTableConfig({",
+        "createDataTableConfig<Task>()({",
         "  columns: {",
         `    ${snippet.accessorKey}: {`,
         `      variant: "${snippet.variant}",`,
@@ -320,7 +324,9 @@ function getLaunchConfig(columnCount: number, urlFilterIds: string) {
     ),
     ...urlFilterIds.split(",").filter(Boolean),
   ]);
-  const columns: DataTableColumnConfigs = {};
+  const columns: Partial<
+    Record<DataTableColumnId<DataTableLaunchTask>, DataTableColumnConfig>
+  > = {};
 
   for (const snippet of COLUMN_SNIPPETS) {
     columns[snippet.accessorKey] = filterableIds.has(snippet.accessorKey)
@@ -328,7 +334,7 @@ function getLaunchConfig(columnCount: number, urlFilterIds: string) {
       : {};
   }
 
-  return createDataTableConfig({
+  return createDataTableConfig<DataTableLaunchTask>()({
     columns,
     defaultSorting: INITIAL_SORTING,
     defaultPageSize: INITIAL_PAGINATION.pageSize,

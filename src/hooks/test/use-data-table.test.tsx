@@ -6,11 +6,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
-import { createDataTableConfig } from "@/lib/data-table-config";
+import {
+  type AnyDataTableConfig,
+  createDataTableConfig,
+} from "@/lib/data-table-config";
 import {
   useDataTable,
   type UseDataTableProps,
 } from "@/registry/bases/radix/hooks/use-data-table";
+import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+
+import { useUrlQuery } from "./use-url-query";
 
 interface Task {
   id: string;
@@ -74,7 +80,7 @@ describe("useDataTable", () => {
 
   it("reads filters in URL order under an id", () => {
     const { result } = renderDataTable("?t.status=todo&page=2&t.title=bug", {
-      config: createDataTableConfig({ id: "t", columns: tableColumns }),
+      config: createDataTableConfig<Task>()({ id: "t", columns: tableColumns }),
     });
 
     expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
@@ -109,7 +115,7 @@ describe("useDataTable", () => {
 
   it("only reads sorting for sortable columns", () => {
     const { result } = renderDataTable("?sort=code.asc", {
-      config: createDataTableConfig({
+      config: createDataTableConfig<Task>()({
         columns: tableColumns,
         defaultSorting: [{ id: "title", desc: true }],
       }),
@@ -176,37 +182,24 @@ describe("useDataTable", () => {
     expect(getLastSearch()?.get("joinOperator")).toBe("or");
   });
 
-  it("moves a page past the server's last page to the last page", async () => {
-    const { result, getLastSearch } = renderDataTable("?page=999", {
-      pageCount: 4,
+  it("moves off an empty page past the server's last page", async () => {
+    const { result, updates, getLastSearch } = renderDataTable("?page=999", {
+      rowCount: 40,
     });
 
     expect(result.current.table.state.pagination.pageIndex).toBe(3);
     await waitFor(() => expect(getLastSearch()?.get("page")).toBe("4"));
+    expect(updates).toHaveLength(1);
   });
 
-  it("moves a page to page 1 when the server has no rows", async () => {
+  it("keeps the page when the server's row count is unknown", async () => {
     const { result, updates } = renderDataTable("?page=999", {
-      pageCount: 0,
+      rowCount: "unknown",
     });
 
-    expect(result.current.table.state.pagination.pageIndex).toBe(0);
-    await waitFor(() => expect(updates).toHaveLength(1));
-    expect(updates[0]?.searchParams.has("page")).toBe(false);
-  });
-
-  it("keeps the page when the server's page count is unknown or the table is client-side", async () => {
-    const unknown = renderDataTable("?page=999", { pageCount: -1 });
-    const client = renderDataTable("?page=999", {
-      mode: "client",
-      pageCount: undefined,
-    });
-
-    expect(unknown.result.current.table.state.pagination.pageIndex).toBe(998);
-    expect(client.result.current.table.state.pagination.pageIndex).toBe(998);
+    expect(result.current.table.state.pagination.pageIndex).toBe(998);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(unknown.updates).toHaveLength(0);
-    expect(client.updates).toHaveLength(0);
+    expect(updates).toHaveLength(0);
   });
 
   it("resets the page with the filter and writes both in one URL update", async () => {
@@ -304,21 +297,28 @@ describe("useDataTable", () => {
       // @ts-expect-error the hook owns the sorting state
       onSortingChange: () => {},
     });
-    renderDataTable("", {
-      config: createDataTableConfig({ columns: tableColumns }),
-      initialState: {
-        // @ts-expect-error filters come from the URL when a config is set
-        columnFilters: [{ id: "title", value: "seed" }],
-      },
-    });
+    renderHookWithUrl("", () =>
+      useDataTable<Task>({
+        ...useUrlQuery(config),
+        data,
+        columns,
+        initialState: {
+          // @ts-expect-error filters come from `query` when there is one
+          columnFilters: [{ id: "title", value: "seed" }],
+        },
+      }),
+    );
   });
 
-  it("reads filters and sorting from the columns when a client table has no config", () => {
-    const { result } = renderDataTable("?title=bug&code=x&sort=title.desc", {
-      mode: "client",
-      config: undefined,
-      pageCount: undefined,
-    });
+  it("reads filters and sorting from the columns when a table has no state", () => {
+    const { result } = renderHook(() =>
+      useLocalTable({
+        initialState: {
+          columnFilters: [{ id: "title", value: "bug" }],
+          sorting: [{ id: "title", desc: true }],
+        },
+      }),
+    );
 
     expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
       ["title", "bug"],
@@ -326,16 +326,92 @@ describe("useDataTable", () => {
     expect(result.current.table.state.sorting).toEqual([
       { id: "title", desc: true },
     ]);
+    expect(result.current.table.getColumn("title")?.getCanFilter()).toBe(true);
+    expect(result.current.table.getColumn("code")?.getCanFilter()).toBe(false);
     expect(result.current.table.getColumn("code")?.getCanSort()).toBe(false);
   });
 
-  it("keeps a client table's derived config when columns are recreated inline", () => {
-    const { result, rerender } = renderHookWithUrl("?title=bug", () =>
-      useTestDataTable({
-        mode: "client",
-        config: undefined,
-        pageCount: undefined,
-        columns: [...columns],
+  it("runs a table without state outside a NuqsAdapter and leaves the URL alone", async () => {
+    window.history.replaceState(null, "", "/?title=other&page=2");
+    const tasks: Task[] = [
+      { id: "1", code: "T-1", title: "login bug", status: "todo" },
+      { id: "2", code: "T-2", title: "new feature", status: "done" },
+    ];
+    const { result } = renderHook(() =>
+      useLocalTable({
+        data: tasks,
+        enableGlobalFilter: true,
+        pageSizeOptions: [5, 15],
+        initialState: { pagination: { pageIndex: 0, pageSize: 15 } },
+      }),
+    );
+
+    expect(result.current.table.state.columnFilters).toEqual([]);
+    expect(result.current.table.options.pageSizeOptions).toEqual([5, 15]);
+    expect(result.current.table.state.pagination.pageSize).toBe(15);
+
+    act(() =>
+      result.current.table.setColumnFilters([{ id: "title", value: "bug" }]),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+
+    expect(
+      result.current.table.getRowModel().rows.map((row) => row.original.id),
+    ).toEqual(["1"]);
+
+    act(() => result.current.table.setGlobalFilter("feature"));
+
+    expect(result.current.table.state.globalFilter).toBe("feature");
+    expect(window.location.search).toBe("?title=other&page=2");
+  });
+
+  it("resets a table without a query to its initial state", () => {
+    const { result } = renderHook(() =>
+      useLocalTable({
+        data: createTasks(30),
+        enableGlobalFilter: true,
+        initialState: {
+          pagination: { pageIndex: 1, pageSize: 10 },
+          globalFilter: "Task",
+          columnFilters: [{ id: "title", value: "Task" }],
+        },
+      }),
+    );
+    const { table } = result.current;
+
+    act(() => {
+      table.setGlobalFilter("Task 1");
+      table.setColumnFilters([{ id: "title", value: "Task 2" }]);
+      table.setPageIndex(0);
+    });
+    act(() => {
+      table.resetGlobalFilter();
+      table.resetColumnFilters();
+      table.resetPagination();
+    });
+
+    expect(result.current.table.state.globalFilter).toBe("Task");
+    expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
+      ["title", "Task"],
+    ]);
+    expect(result.current.table.state.pagination.pageIndex).toBe(1);
+  });
+
+  it("leaves global filtering off on a table without state by default", () => {
+    const { result } = renderHook(() =>
+      useLocalTable({ data: createTasks(3) }),
+    );
+
+    act(() => result.current.table.setGlobalFilter("Task 1"));
+
+    expect(result.current.table.getRowModel().rows).toHaveLength(3);
+  });
+
+  it("keeps a table's column rules when columns are recreated inline", () => {
+    const { result, rerender } = renderHook(() =>
+      useLocalTable({
+        columns: [...localColumns],
+        initialState: { columnFilters: [{ id: "title", value: "bug" }] },
       }),
     );
     const filters = result.current.table.state.columnFilters;
@@ -345,75 +421,25 @@ describe("useDataTable", () => {
     expect(result.current.table.state.columnFilters).toBe(filters);
   });
 
-  it("takes config options inline on a client table", async () => {
-    const { result, rerender, getLastSearch } = renderHookWithUrl(
-      "?t.title=bug&title=other",
-      () =>
-        useTestDataTable({
-          mode: "client",
-          pageCount: undefined,
-          config: {
-            id: "t",
-            defaultSorting: [{ id: "title", desc: true }],
-            defaultPageSize: 25,
-          },
-        }),
-    );
-    const filters = result.current.table.state.columnFilters;
-
-    expect(getFilterSummary(filters)).toEqual([["title", "bug"]]);
-    expect(result.current.table.state.sorting).toEqual([
-      { id: "title", desc: true },
-    ]);
-    expect(result.current.table.state.pagination.pageSize).toBe(25);
-
-    rerender();
-
-    expect(result.current.table.state.columnFilters).toBe(filters);
-
-    act(() => result.current.table.setPageIndex(1));
-
-    await waitFor(() => expect(getLastSearch()?.get("t.page")).toBe("2"));
-  });
-
-  it("takes config options inline on a server table", () => {
-    const { result } = renderDataTable("?title=bug&sort=title.asc&page=2", {
-      config: { defaultPageSize: 25 },
-      pageCount: 3,
-    });
-    const { table } = result.current;
-
-    expect(getFilterSummary(table.state.columnFilters)).toEqual([
-      ["title", "bug"],
-    ]);
-    expect(table.state.sorting).toEqual([{ id: "title", desc: false }]);
-    expect(table.state.pagination).toEqual({ pageIndex: 1, pageSize: 25 });
-    expect(table.options.manualFiltering).toBe(true);
-  });
-
-  it("ignores columns on an inline config and warns", () => {
+  it("warns about a variant on a config table and about a column left out of the config", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { result } = renderDataTable("?status=todo&code=x", {
-      mode: "client",
-      pageCount: undefined,
-      config: {
-        // @ts-expect-error columns only come through createDataTableConfig
-        columns: {
-          status: { enableSorting: false },
-          code: { variant: "text" },
-        },
-      },
-    });
-    const { table } = result.current;
 
-    expect(table.getColumn("status")?.getCanSort()).toBe(true);
-    expect(table.getColumn("code")?.getCanFilter()).toBe(false);
-    expect(getFilterSummary(table.state.columnFilters)).toEqual([
-      ["status", ["todo"]],
-    ]);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("an inline config ignores `columns`"),
-    );
+    renderDataTable("", {
+      columns: columnHelper.columns([
+        columnHelper.accessor("code", { id: "code", enableSorting: false }),
+        columnHelper.accessor("title", {
+          id: "title",
+          meta: { variant: "text" },
+        }),
+        columnHelper.accessor("status", { id: "status" }),
+        columnHelper.accessor("id", { id: "id" }),
+      ]),
+    });
+
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0]?.[0]).toContain('"title"');
+    expect(warn.mock.calls[0]?.[0]).toContain("meta.variant");
+    expect(warn.mock.calls[1]?.[0]).toContain('"id"');
     warn.mockRestore();
   });
 
@@ -458,27 +484,9 @@ describe("useDataTable", () => {
     expect(result.current.table.state.columnFilters).toBe(filters);
   });
 
-  it("debounces filter writes only when they reach the server", async () => {
-    const { result, getLastSearch } = renderDataTable("", {
-      shallow: false,
-      debounceMs: 10_000,
-    });
-
-    act(() =>
-      result.current.table.setColumnFilters([{ id: "title", value: "bug" }]),
-    );
-
-    expect(getFilterSummary(result.current.table.state.columnFilters)).toEqual([
-      ["title", "bug"],
-    ]);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(getLastSearch()).toBeUndefined();
-  });
-
   it("writes a cleared filter right away", async () => {
     const { result, getLastSearch } = renderDataTable("?title=bug", {
       shallow: false,
-      debounceMs: 10_000,
     });
 
     act(() => result.current.table.setColumnFilters([]));
@@ -490,7 +498,7 @@ describe("useDataTable", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     renderDataTable("", {
-      config: createDataTableConfig({
+      config: createDataTableConfig<Task, "titel">()({
         columns: { ...tableColumns, titel: { variant: "text" } },
       }),
     });
@@ -529,7 +537,7 @@ describe("useDataTable", () => {
 
   it("uses the config's page size when the URL does not set one", () => {
     const { result } = renderDataTable("", {
-      config: createDataTableConfig({
+      config: createDataTableConfig<Task>()({
         columns: tableColumns,
         defaultPageSize: 25,
       }),
@@ -667,7 +675,7 @@ describe("useDataTable", () => {
       id: string;
       owner: { name: string };
     }
-    const ownedConfig = createDataTableConfig({
+    const ownedConfig = createDataTableConfig<Owned>()({
       columns: { owner_name: { variant: "text" } },
     });
     const ownedHelper = createColumnHelper<DataTableFeatures, Owned>();
@@ -682,10 +690,9 @@ describe("useDataTable", () => {
 
     const { result, getLastSearch } = renderHookWithUrl("?owner_name=ann", () =>
       useDataTable<Owned>({
-        config: ownedConfig,
+        ...useUrlQuery(ownedConfig, "client"),
         data: ownedData,
         columns: ownedColumns,
-        mode: "client",
         getRowId: (row) => row.id,
       }),
     );
@@ -713,7 +720,13 @@ describe("useDataTable", () => {
   it("namespaces every URL key with the id, including column filters", async () => {
     const { result, getLastSearch } = renderDataTable(
       "?t.page=2&t.sort=title.asc&t.title=bug&t.search=x&title=other&page=9",
-      { config: createDataTableConfig({ id: "t", columns: tableColumns }) },
+      {
+        config: createDataTableConfig<Task>()({
+          id: "t",
+          columns: tableColumns,
+          enableGlobalFilter: true,
+        }),
+      },
     );
 
     expect(result.current.table.state.pagination.pageIndex).toBe(1);
@@ -740,8 +753,18 @@ describe("useDataTable", () => {
   it("keeps two tables with different ids on one page apart", async () => {
     const { result, getLastSearch } = renderDataTables(
       "?a.page=2&b.title=bug",
-      { config: createDataTableConfig({ id: "a", columns: tableColumns }) },
-      { config: createDataTableConfig({ id: "b", columns: tableColumns }) },
+      {
+        config: createDataTableConfig<Task>()({
+          id: "a",
+          columns: tableColumns,
+        }),
+      },
+      {
+        config: createDataTableConfig<Task>()({
+          id: "b",
+          columns: tableColumns,
+        }),
+      },
     );
 
     expect(result.current.first.table.state.pagination.pageIndex).toBe(1);
@@ -760,49 +783,13 @@ describe("useDataTable", () => {
     expect(result.current.first.table.state.pagination.pageIndex).toBe(1);
   });
 
-  it("reuses one config under different ids", async () => {
-    const config = createDataTableConfig({ columns: tableColumns });
-    const { result, getLastSearch } = renderDataTables(
-      "?open.title=bug&closed.page=3",
-      { config: createDataTableConfig({ ...config, id: "open" }) },
-      { config: createDataTableConfig({ ...config, id: "closed" }) },
-    );
-
-    expect(
-      getFilterSummary(result.current.first.table.state.columnFilters),
-    ).toEqual([["title", "bug"]]);
-    expect(result.current.first.table.state.pagination.pageIndex).toBe(0);
-    expect(
-      getFilterSummary(result.current.second.table.state.columnFilters),
-    ).toEqual([]);
-    expect(result.current.second.table.state.pagination.pageIndex).toBe(2);
-
-    act(() =>
-      result.current.second.table.setColumnFilters([
-        { id: "title", value: "old" },
-      ]),
-    );
-
-    await waitFor(() =>
-      expect(getLastSearch()?.get("closed.title")).toBe("old"),
-    );
-    expect(getLastSearch()?.get("open.title")).toBe("bug");
-    expect(
-      getFilterSummary(result.current.first.table.state.columnFilters),
-    ).toEqual([["title", "bug"]]);
-  });
-
   it("reads and writes columns nested in a group", async () => {
     const groupedColumns = columnHelper.columns([
       columnHelper.group({
         id: "details",
         header: "Details",
         columns: columnHelper.columns([
-          columnHelper.accessor("title", {
-            id: "title",
-            meta: { variant: "text" },
-            enableColumnFilter: true,
-          }),
+          columnHelper.accessor("title", { id: "title" }),
           columnHelper.accessor("status", { id: "status" }),
         ]),
       }),
@@ -826,9 +813,9 @@ describe("useDataTable", () => {
     await waitFor(() => expect(getLastSearch()?.get("title")).toBe("fix"));
   });
 
-  it("treats a filterable column without a variant as text", () => {
+  it("takes the variant from the config", () => {
     const plainColumns = columnHelper.columns([
-      columnHelper.accessor("title", { id: "title", enableColumnFilter: true }),
+      columnHelper.accessor("title", { id: "title" }),
     ]);
     const { result } = renderDataTable("?title=bug", { columns: plainColumns });
     const { table } = result.current;
@@ -840,7 +827,8 @@ describe("useDataTable", () => {
   });
 
   it("applies the config to the columns", async () => {
-    const config = createDataTableConfig({
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = createDataTableConfig<Task>()({
       columns: {
         code: { variant: "text" },
         title: { enableSorting: false },
@@ -865,22 +853,17 @@ describe("useDataTable", () => {
     act(() => table.setSorting([{ id: "code", desc: true }]));
 
     await waitFor(() => expect(getLastSearch()?.get("sort")).toBe("code.desc"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"status"'));
+    warn.mockRestore();
   });
 
-  it("uses the config's defaults over initialState", () => {
-    const config = createDataTableConfig({
+  it("uses the config's defaults", () => {
+    const config = createDataTableConfig<Task>()({
       columns: tableColumns,
       defaultSorting: [{ id: "title", desc: true }],
       defaultPageSize: 25,
     });
-    const { result } = renderDataTable("", {
-      config,
-      initialState: {
-        // @ts-expect-error the config owns the default sorting
-        sorting: [{ id: "status", desc: false }],
-        pagination: { pageIndex: 0, pageSize: 50 },
-      },
-    });
+    const { result } = renderDataTable("", { config });
 
     expect(result.current.table.state.sorting).toEqual([
       { id: "title", desc: true },
@@ -895,7 +878,7 @@ describe("useDataTable", () => {
   });
 
   it("takes the join operator, global filter and page sizes from the config", () => {
-    const config = createDataTableConfig({
+    const config = createDataTableConfig<Task>()({
       columns: tableColumns,
       defaultJoinOperator: "or",
       enableGlobalFilter: false,
@@ -954,10 +937,7 @@ describe("useDataTable", () => {
       { id: "3", code: "T-3", title: "feat", status: "todo" },
     ];
     const keyColumns = columnHelper.columns([
-      columnHelper.accessor("title", {
-        meta: { variant: "text" },
-        enableColumnFilter: true,
-      }),
+      columnHelper.accessor("title", {}),
     ]);
 
     const { result } = renderDataTable("?sort=title.asc&title=bug", {
@@ -974,17 +954,23 @@ describe("useDataTable", () => {
   });
 });
 
-function renderDataTable(
-  search: string,
-  props: Partial<UseDataTableProps<Task>> = {},
-) {
+interface TestTableOptions extends Partial<
+  Omit<UseDataTableProps<Task>, "state" | "rowCount">
+> {
+  config?: AnyDataTableConfig;
+  mode?: "client" | "server";
+  rowCount?: number | "unknown";
+  shallow?: boolean;
+}
+
+function renderDataTable(search: string, props: TestTableOptions = {}) {
   return renderHookWithUrl(search, () => useTestDataTable(props));
 }
 
 function renderDataTables(
   search: string,
-  first: Partial<UseDataTableProps<Task>>,
-  second: Partial<UseDataTableProps<Task>>,
+  first: TestTableOptions,
+  second: TestTableOptions,
 ) {
   return renderHookWithUrl(search, () => ({
     first: useTestDataTable(first),
@@ -998,37 +984,59 @@ const tableColumns = {
   status: { variant: "select" },
 } as const;
 
-const config = createDataTableConfig({ columns: tableColumns });
-
-const configWithoutSearch = createDataTableConfig({
+const config = createDataTableConfig<Task>()({
   columns: tableColumns,
-  enableGlobalFilter: false,
+  enableGlobalFilter: true,
+});
+
+const configWithoutSearch = createDataTableConfig<Task>()({
+  columns: tableColumns,
 });
 
 const columns = columnHelper.columns([
   columnHelper.accessor("code", { id: "code", enableSorting: false }),
-  columnHelper.accessor("title", {
-    id: "title",
-    meta: { variant: "text" },
-    enableColumnFilter: true,
-  }),
+  columnHelper.accessor("title", { id: "title" }),
+  columnHelper.accessor("status", { id: "status" }),
+  columnHelper.display({ id: "actions" }),
+]);
+
+const localColumns = columnHelper.columns([
+  columnHelper.accessor("code", { id: "code", enableSorting: false }),
+  columnHelper.accessor("title", { id: "title", meta: { variant: "text" } }),
   columnHelper.accessor("status", {
     id: "status",
     meta: { variant: "select" },
-    enableColumnFilter: true,
   }),
   columnHelper.display({ id: "actions" }),
 ]);
 
 const data: Task[] = [];
 
-function useTestDataTable(props: Partial<UseDataTableProps<Task>>) {
+function useTestDataTable({
+  config: tableConfig = config,
+  mode = "server",
+  rowCount = 100,
+  shallow,
+  ...props
+}: TestTableOptions) {
+  const queryState = useDataTableUrlState(tableConfig, {
+    shallow,
+  });
   return useDataTable<Task>({
-    config,
+    queryState,
+    mode,
     data,
     columns,
-    pageCount: 10,
-    debounceMs: 10,
+    rowCount:
+      rowCount === "unknown" || mode === "client" ? undefined : rowCount,
+    ...props,
+  } as UseDataTableProps<Task>);
+}
+
+function useLocalTable(props: Partial<UseDataTableProps<Task>>) {
+  return useDataTable<Task>({
+    data,
+    columns: localColumns,
     ...props,
   } as UseDataTableProps<Task>);
 }

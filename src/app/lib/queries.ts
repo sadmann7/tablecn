@@ -20,51 +20,46 @@ export async function getTasks(
   cacheLife({ revalidate: 1, stale: 1, expire: 60 });
   cacheTag("tasks");
 
-  try {
-    const offset = (input.page - 1) * input.perPage;
+  const offset = (input.page - 1) * input.perPage;
 
-    const where = filterColumns({
-      table: tasks,
-      filters: sanitizeEnumFilters(input.filters),
-      joinOperator: input.joinOperator,
-    });
+  const where = filterColumns({
+    table: tasks,
+    filters: sanitizeEnumFilters(input.filters),
+    joinOperator: input.joinOperator,
+  });
 
-    const { data, total } = await db.transaction(async (tx) => {
-      const data = await tx
-        .select()
-        .from(tasks)
-        .limit(input.perPage)
-        .offset(offset)
-        .where(where)
-        .orderBy(
-          ...(input.sorting.length > 0
-            ? input.sorting.map((item) =>
-                item.desc ? desc(tasks[item.id]) : asc(tasks[item.id]),
-              )
-            : [asc(tasks.createdAt)]),
-          asc(tasks.id),
-        );
+  const { data, total } = await db.transaction(async (tx) => {
+    const data = await tx
+      .select()
+      .from(tasks)
+      .limit(input.perPage)
+      .offset(offset)
+      .where(where)
+      .orderBy(
+        ...(input.sorting.length > 0
+          ? input.sorting.map((item) =>
+              item.desc ? desc(tasks[item.id]) : asc(tasks[item.id]),
+            )
+          : [asc(tasks.createdAt)]),
+        asc(tasks.id),
+      );
 
-      const total = await tx
-        .select({
-          count: count(),
-        })
-        .from(tasks)
-        .where(where)
-        .execute()
-        .then((res) => res[0]?.count ?? 0);
+    const total = await tx
+      .select({
+        count: count(),
+      })
+      .from(tasks)
+      .where(where)
+      .execute()
+      .then((res) => res[0]?.count ?? 0);
 
-      return {
-        data,
-        total,
-      };
-    });
+    return {
+      data,
+      total,
+    };
+  });
 
-    const pageCount = Math.ceil(total / input.perPage);
-    return { data, pageCount };
-  } catch {
-    return { data: [], pageCount: 0 };
-  }
+  return { data, rowCount: total };
 }
 
 export async function getRecentTasks() {
