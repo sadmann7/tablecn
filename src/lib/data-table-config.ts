@@ -135,23 +135,20 @@ export interface DataTableQueryState<TConfig extends AnyDataTableConfig> {
   ): unknown;
 }
 
-type CreateDataTableConfig<
-  TData,
-  TColumnId extends string,
-> = unknown extends TData
-  ? { error: "Name the row type: createDataTableConfig<Task>()" }
-  : <const TColumns extends { [K in TColumnId]?: DataTableColumnConfig }>(
-      options: DataTableConfigOptions<TColumns, TColumnId>,
-    ) => DataTableConfig<TData, TColumns>;
-
 export function createDataTableConfig<
-  TData = unknown,
+  TData = never,
   TComputedId extends string = never,
 >() {
-  return createConfig as unknown as CreateDataTableConfig<
-    TData,
-    DataTableColumnId<TData> | TComputedId
-  >;
+  type ColumnId = DataTableColumnId<TData> | TComputedId;
+
+  return <
+    // The ids give autocomplete; `keyof TColumns` rules out undefined configs.
+    const TColumns extends { [K in ColumnId]?: DataTableColumnConfig } & {
+      [K in keyof TColumns]: DataTableColumnConfig;
+    },
+  >(
+    options: DataTableConfigOptions<TColumns, ColumnId>,
+  ): DataTableConfig<TData, TColumns> => createConfig(options);
 }
 
 export function getDataTableConfigInternals(
@@ -260,7 +257,7 @@ export function getUnmatchedConfigIds<TData extends RowData>(
   return Object.keys(configs).filter((columnId) => !columnIds.has(columnId));
 }
 
-function createConfig<TColumns extends ColumnConfigs>({
+function createConfig<TColumns extends ColumnConfigs, TId extends string>({
   id,
   columns,
   defaultSorting = [],
@@ -268,7 +265,7 @@ function createConfig<TColumns extends ColumnConfigs>({
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   defaultJoinOperator = "and",
   enableGlobalFilter = false,
-}: DataTableConfigOptions<TColumns>): DataTableConfig<never, TColumns> {
+}: DataTableConfigOptions<TColumns, TId>) {
   if (id === "") {
     throw new Error("Data table id must not be empty.");
   }

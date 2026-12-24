@@ -9,6 +9,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { Task } from "@/db/schema";
 import type { DataTableFeatures } from "@/lib/data-table-features";
+import type { DataTableColumnConfig } from "@/lib/data-table-types";
 
 import { tasksTableConfig } from "@/app/lib/validations";
 import {
@@ -261,7 +262,15 @@ interface Order {
   owner: { name: string };
 }
 
-function createConfigCases() {
+interface OrderColumns {
+  id: DataTableColumnConfig;
+  total?: DataTableColumnConfig;
+}
+
+function createConfigCases(
+  orderColumns: OrderColumns,
+  missingColumns: OrderColumns | undefined,
+) {
   const config = createDataTableConfig<Order, "margin">()({
     columns: {
       id: {},
@@ -282,6 +291,10 @@ function createConfigCases() {
   expectTypeOf(config.serialize)
     .parameter(0)
     .toEqualTypeOf<Partial<OrderQuery>>();
+
+  createDataTableConfig<Order>()({ columns: orderColumns });
+  // @ts-expect-error The columns are required.
+  createDataTableConfig<Order>()({ columns: missingColumns });
 
   // @ts-expect-error The row type is required.
   createDataTableConfig()({ columns: { id: {} } });
