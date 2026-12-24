@@ -21,7 +21,7 @@ import {
   CELL_TINTS,
   getCellFocusTarget,
   getCellLayoutStyle,
-  getIsInGridPopup,
+  getIsInGridPopover,
 } from "@/lib/data-grid-utils";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 
@@ -124,7 +124,7 @@ export function DataGridCell<TData extends RowData>({
 
       if (
         event.defaultPrevented ||
-        getIsInGridPopup(event.target, event.currentTarget)
+        getIsInGridPopover(event.target, event.currentTarget)
       ) {
         return;
       }

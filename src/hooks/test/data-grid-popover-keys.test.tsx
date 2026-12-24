@@ -51,7 +51,7 @@ const columns: ColumnDef<DataGridFeatures, Skater>[] = [
     accessorKey: "stance",
     header: "Stance",
     meta: { editor: () => null },
-    cell: ({ row }) => <InGridPopups rowId={row.id} />,
+    cell: ({ row }) => <InGridPopovers rowId={row.id} />,
   },
   {
     id: "actions",
@@ -67,7 +67,7 @@ const bases = [
 ] as const;
 
 describe.each(bases)(
-  "data grid keys from popups (%s)",
+  "data grid keys from popovers (%s)",
   (_, DataGrid, useDataGrid, TooltipProvider) => {
     const tableRef: { current?: Table<DataGridFeatures, Skater> } = {};
 
@@ -223,7 +223,7 @@ describe.each(bases)(
   },
 );
 
-function InGridPopups({ rowId }: { rowId: string }) {
+function InGridPopovers({ rowId }: { rowId: string }) {
   if (rowId !== "1") return null;
 
   return (

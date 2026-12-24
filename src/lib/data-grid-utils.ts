@@ -1254,7 +1254,7 @@ export function getCellFocusTarget(cellElement: HTMLElement): HTMLElement {
   );
 }
 
-export function getIsInPopover(element: unknown): boolean {
+export function getIsInPopoverSlot(element: unknown): boolean {
   if (!(element instanceof Element)) return false;
 
   return (
@@ -1269,7 +1269,7 @@ export function getIsInPopover(element: unknown): boolean {
 }
 
 const DATA_GRID_SELECTOR = '[data-slot="data-grid"]';
-const POPUP_SELECTOR = [
+const POPOVER_SELECTOR = [
   "[popover]",
   '[role="menu"]',
   '[role="listbox"]',
@@ -1279,14 +1279,14 @@ const POPUP_SELECTOR = [
   "[data-grid-popover]",
 ].join(",");
 
-export function getIsInGridPopup(
+export function getIsInGridPopover(
   target: EventTarget | null,
   boundary: Element | null,
 ) {
   if (!(target instanceof Element)) return false;
 
-  const popup = target.closest(POPUP_SELECTOR);
-  return popup !== null && !contains(popup, boundary);
+  const popover = target.closest(POPOVER_SELECTOR);
+  return popover !== null && !contains(popover, boundary);
 }
 
 export function getIsEditableTarget(target: EventTarget | null) {
@@ -1696,7 +1696,7 @@ function getNearestGrid(target: Element) {
       const nextGrid = grids.find((grid) => getIsBefore(origin, grid));
       return nextGrid ?? grids[0];
     }
-    const opener = getPopupOpener(element);
+    const opener = getPopoverOpener(element);
     if (opener) origin = opener;
     element = opener ?? element.parentElement;
   }
@@ -1709,13 +1709,13 @@ function getIsBefore(element: Element, other: Element) {
   );
 }
 
-// Popups render at the end of the page, away from the grid whose menu opened them.
-function getPopupOpener(popup: Element) {
-  if (!popup.id || !popup.matches(POPUP_SELECTOR)) return null;
+// Popovers render at the end of the page, away from the grid whose menu opened them.
+function getPopoverOpener(popover: Element) {
+  if (!popover.id || !popover.matches(POPOVER_SELECTOR)) return null;
   const opener = document.querySelector(
-    `[aria-controls="${CSS.escape(popup.id)}"]`,
+    `[aria-controls="${CSS.escape(popover.id)}"]`,
   );
-  return popup.contains(opener) ? null : opener;
+  return popover.contains(opener) ? null : opener;
 }
 
 const objectUrlsByStore = new WeakMap<object, Set<string>>();

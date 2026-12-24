@@ -627,7 +627,7 @@ export function BooleanCell<TData extends RowData>(
   );
 }
 
-const DataGridPopupContainerContext = React.createContext<HTMLElement | null>(
+const DataGridPopoverContainerContext = React.createContext<HTMLElement | null>(
   null,
 );
 interface DataGridEditorLayerContextValue {
@@ -638,10 +638,10 @@ interface DataGridEditorLayerContextValue {
 const DataGridEditorLayerContext =
   React.createContext<DataGridEditorLayerContextValue | null>(null);
 
-export { DataGridEditorLayerContext, DataGridPopupContainerContext };
+export { DataGridEditorLayerContext, DataGridPopoverContainerContext };
 
-export function useDataGridPopupContainer() {
-  return React.useContext(DataGridPopupContainerContext) ?? undefined;
+export function useDataGridPopoverContainer() {
+  return React.useContext(DataGridPopoverContainerContext) ?? undefined;
 }
 
 const NO_OPTIONS: ColumnSelectOption[] = [];

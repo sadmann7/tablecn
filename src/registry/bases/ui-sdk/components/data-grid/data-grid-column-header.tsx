@@ -26,7 +26,7 @@ import {
   pinColumn,
 } from "@/lib/data-grid-utils";
 import { hideColumn } from "@/lib/hide-column";
-import { useDataGridPopupContainer } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell-variants";
+import { useDataGridPopoverContainer } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell-variants";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -84,7 +84,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const column = header.column;
   const labelRef = React.useRef<HTMLSpanElement>(null);
   const isAnyColumnResizing = resizingColumnId !== false;
-  const popupContainer = useDataGridPopupContainer();
+  const popoverContainer = useDataGridPopoverContainer();
   const label = getColumnLabel(column);
   const canDrag = column.getCanOrder() && !column.columns.length;
 
@@ -173,7 +173,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          container={popupContainer}
+          container={popoverContainer}
           align="start"
           sideOffset={1}
           className="w-60"

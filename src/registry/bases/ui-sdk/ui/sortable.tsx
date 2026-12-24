@@ -610,7 +610,7 @@ function SortableOverlay(props: SortableOverlayProps) {
         node.hidePopover();
       };
     },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- reshowing on each drag raises the layer above popups opened since.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- reshowing on each drag raises the layer above popovers opened since.
     [isDragging],
   );
 

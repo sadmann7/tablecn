@@ -58,8 +58,8 @@ import {
   getIsDataColumn,
   getIsEditableTarget,
   getIsEventOnScrollbar,
-  getIsInGridPopup,
-  getIsInPopover,
+  getIsInGridPopover,
+  getIsInPopoverSlot,
   getIsSameCellValue,
   getRowDisplayIndex,
   getSelectionEdgePosition,
@@ -1160,7 +1160,7 @@ function useDataGrid<TData extends RowData>({
     (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        getIsInGridPopup(getTarget(event), dataGridRef.current)
+        getIsInGridPopover(getTarget(event), dataGridRef.current)
       ) {
         return;
       }
@@ -1534,7 +1534,7 @@ function useDataGrid<TData extends RowData>({
         (undoRedoKey === "z" || undoRedoKey === "y") &&
         currentTable.getIsUndoRedoEnabled() &&
         !getIsEditableTarget(target) &&
-        !(getIsInPopover(target) && !target.closest('[role="toolbar"]')) &&
+        !(getIsInPopoverSlot(target) && !target.closest('[role="toolbar"]')) &&
         (isInDataGrid || !target.closest('[role="grid"]'))
       ) {
         event.preventDefault();
@@ -1550,7 +1550,7 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      if (!isInDataGrid || getIsInGridPopup(target, dataGridElement)) return;
+      if (!isInDataGrid || getIsInGridPopover(target, dataGridElement)) return;
 
       if (key === "Escape") {
         const hasSelections =
@@ -1686,7 +1686,7 @@ function useDataGrid<TData extends RowData>({
       const target = getTarget(event);
       if (!(target instanceof Element)) return;
       if (!contains(dataGridRef.current, target)) return;
-      if (getIsInGridPopup(target, dataGridRef.current)) return;
+      if (getIsInGridPopover(target, dataGridRef.current)) return;
 
       const columnId =
         target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')
@@ -2017,7 +2017,7 @@ function useDataGrid<TData extends RowData>({
         );
 
         const isInsidePopover = elements.some((element) =>
-          getIsInPopover(element),
+          getIsInPopoverSlot(element),
         );
 
         if (!isInsidePopover) {

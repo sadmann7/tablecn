@@ -35,7 +35,7 @@ import {
 } from "@/lib/data-grid-utils";
 import {
   DataGridEditorLayerContext,
-  DataGridPopupContainerContext,
+  DataGridPopoverContainerContext,
 } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-cell-variants";
 import { DataGridColumnHeader } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-column-header";
 import {
@@ -95,12 +95,12 @@ export function DataGrid<TData extends RowData>({
   ref,
   ...props
 }: DataGridProps<TData>) {
-  const [popupContainer, setPopupContainer] =
+  const [popoverContainer, setPopoverContainer] =
     React.useState<HTMLDivElement | null>(null);
-  const composedRef = useMergedRefs(ref, setPopupContainer);
+  const composedRef = useMergedRefs(ref, setPopoverContainer);
 
   return (
-    <DataGridPopupContainerContext value={popupContainer}>
+    <DataGridPopoverContainerContext value={popoverContainer}>
       <div
         data-slot="data-grid-wrapper"
         dir={dir}
@@ -141,7 +141,7 @@ export function DataGrid<TData extends RowData>({
           <DataGridActionBar table={table} actionBar={actionBar} />
         ) : null}
       </div>
-    </DataGridPopupContainerContext>
+    </DataGridPopoverContainerContext>
   );
 }
 
