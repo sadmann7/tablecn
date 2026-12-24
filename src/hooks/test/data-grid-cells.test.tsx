@@ -1121,6 +1121,31 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
       ]);
     });
 
+    it("adds files when crypto.randomUUID is unavailable", async () => {
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:clip");
+      vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
+        throw new TypeError("crypto.randomUUID is not a function");
+      });
+      const grid = renderDataGrid();
+      openFiles(grid, "1");
+
+      await act(async () => {
+        fireEvent.change(getFileInput(), {
+          target: {
+            files: [new File(["a"], "clip.pdf", { type: "application/pdf" })],
+          },
+        });
+      });
+
+      expect(grid.getValue("1", "media")).toEqual([
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-Za-z]{12}$/),
+          name: "clip.pdf",
+          url: "blob:clip",
+        }),
+      ]);
+    });
+
     it("keeps a deleted file's object URL so undo can restore it", async () => {
       vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:clip");
       const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
