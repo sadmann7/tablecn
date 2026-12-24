@@ -1658,9 +1658,8 @@ function getNearestGrid(target: Element) {
   while (element) {
     const grids = Array.from(element.querySelectorAll(DATA_GRID_SELECTOR));
     if (grids.length > 0) {
-      return element === origin
-        ? grids[0]
-        : (grids.find((grid) => getIsBefore(origin, grid)) ?? grids.at(-1));
+      const nextGrid = grids.find((grid) => getIsBefore(origin, grid));
+      return nextGrid ?? grids[0];
     }
     const opener = getPopupOpener(element);
     if (opener) origin = opener;

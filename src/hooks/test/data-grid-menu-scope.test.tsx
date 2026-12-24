@@ -178,6 +178,8 @@ describe.each([
       it("stays closed while disabled", async () => {
         renderGrids(true);
         await press(document.body, key);
+        expect(getOpenMenus(name)).toEqual([]);
+
         await press(screen.getByRole("grid", { name: "First grid" }), key);
         expect(getOpenMenus(name)).toEqual([]);
 
@@ -205,8 +207,18 @@ describe.each([
           </TooltipProvider>,
         );
         await press(getButton("Second", name), key);
-
         expect(getOpenMenus(name)).toEqual(["Second"]);
+
+        await press(screen.getByRole("button", { name: /^add/i }), key);
+        expect(getOpenMenus(name)).toEqual([]);
+      });
+
+      it("opens for the first grid from a dialog that nothing on the page opened", async () => {
+        renderGrids();
+        render(<div id="dialog" role="dialog" aria-label="Notice" />);
+        await press(screen.getByRole("dialog", { name: "Notice" }), key);
+
+        expect(getOpenMenus(name)).toEqual(["First"]);
       });
 
       it("opens for a grid in a dialog, not the one behind it", async () => {
