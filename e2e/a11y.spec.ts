@@ -424,6 +424,12 @@ for (const base of GRID_BASES) {
       await page.keyboard.press("ControlOrMeta+v");
       await page.getByRole("button", { name: "Continue" }).click();
       await expectSpokenOnce(page, "3 cells pasted, 2 rows added");
+
+      await page.keyboard.press("ControlOrMeta+z");
+      await expectSpokenOnce(page, "Undo: Name updated, 2 rows added");
+
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await expectSpokenOnce(page, "Redo: Name updated, 2 rows added");
     });
 
     test("speaks each search match count once", async ({ page }) => {
