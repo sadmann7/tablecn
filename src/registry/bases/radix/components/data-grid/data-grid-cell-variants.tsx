@@ -38,6 +38,7 @@ import {
   getCellKey,
   getColumnLabel,
   getColumnVariantOptions,
+  getCurrentCellValue,
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
@@ -1185,7 +1186,7 @@ export function FileCell<TData extends RowData>(
       }
 
       cell.setValue([
-        ...getFilesCellValue(cell.getValue()),
+        ...getFilesCellValue(getCurrentCellValue(cell)),
         ...uploadedFiles.filter((file) => file.url !== undefined),
       ]);
       clearUploadingFiles();
@@ -1241,7 +1242,7 @@ export function FileCell<TData extends RowData>(
       }
 
       cell.setValue(
-        getFilesCellValue(cell.getValue()).filter(
+        getFilesCellValue(getCurrentCellValue(cell)).filter(
           (file) => !idsToDelete.has(file.id),
         ),
       );

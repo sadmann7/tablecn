@@ -10,6 +10,7 @@ import type { DataGridCellProps } from "@/lib/data-grid-types";
 import {
   getHasCustomCell,
   getHasCustomCellContent,
+  outdatedCells,
 } from "@/lib/data-grid-utils";
 import { DataGridCell } from "@/registry/bases/radix/components/data-grid/data-grid-cell";
 import { DataGridCellPreview } from "@/registry/bases/radix/components/data-grid/data-grid-cell-preview";
@@ -56,6 +57,7 @@ export const DataGridDataCell = React.memo(
     if (prev.grow !== next.grow) return false;
     if (prev.showStartBorder !== next.showStartBorder) return false;
     if (prev.showEndBorder !== next.showEndBorder) return false;
+    if (outdatedCells.has(prev.cell)) return false;
     if (prev.cell.row.id !== next.cell.row.id) return false;
     if (prev.cell.column.id !== next.cell.column.id) return false;
     if (prev.cell.column.columnDef.cell !== next.cell.column.columnDef.cell) {

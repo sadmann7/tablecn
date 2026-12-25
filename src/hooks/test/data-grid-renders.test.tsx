@@ -33,17 +33,20 @@ interface Trick {
   id: string;
   name: string;
   spot: string;
+  year: number;
 }
 
 const tricks: Trick[] = Array.from({ length: 20 }, (_, index) => ({
   id: String(index),
   name: `Trick ${index}`,
   spot: `Spot ${index}`,
+  year: 2000 + index,
 }));
 
 const columns: ColumnDef<DataGridFeatures, Trick>[] = [
   { id: "name", accessorKey: "name", size: 150, meta: { variant: "text" } },
   { id: "spot", accessorKey: "spot", size: 150, meta: { variant: "text" } },
+  { id: "year", accessorKey: "year", size: 150, meta: { variant: "number" } },
 ];
 
 describe("DataGrid renders", () => {
@@ -89,6 +92,24 @@ describe("DataGrid renders", () => {
     );
   });
 
+  it("re-renders only the undone cell when its row rendered after the edit", () => {
+    const { table } = renderDataGrid();
+    act(() => {
+      table.updateCells({ rowId: "0", columnId: "name", value: "Pasted" });
+    });
+    act(() => table.setColumnVisibility({ year: false }));
+    renders.cells = 0;
+
+    act(() => void table.undo());
+    expect(renders.cells).toBe(1);
+
+    act(() => table.setColumnVisibility({}));
+    const yearCellCount = document.querySelectorAll(
+      '[data-slot="data-grid-cell"][data-column-id="year"]',
+    ).length;
+    expect(renders.cells).toBe(1 + yearCellCount + 1);
+  });
+
   function flushFrames() {
     act(() => {
       for (const frame of frames.splice(0)) frame(0);
@@ -102,8 +123,10 @@ describe("DataGrid renders", () => {
     let commits = 0;
 
     function Harness() {
+      const [data, setData] = React.useState(tricks);
       const dataGrid = useDataGrid({
-        data: tricks,
+        data,
+        onDataChange: setData,
         columns,
         getRowId: (row) => row.id,
       });

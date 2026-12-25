@@ -21,6 +21,7 @@ import {
   CELL_TINTS,
   getCellFocusTarget,
   getCellLayoutStyle,
+  getCurrentCellValue,
   getIsInPopover,
 } from "@/lib/data-grid-utils";
 import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
@@ -250,7 +251,7 @@ export function useCellValue<TData extends RowData>(
     (onChange: () => void) => table.subscribeCell(rowId, columnId, onChange),
     [table, rowId, columnId],
   );
-  const getValue = () => cell.getValue();
+  const getValue = () => getCurrentCellValue(cell);
 
   return React.useSyncExternalStore(subscribe, getValue, getValue);
 }
