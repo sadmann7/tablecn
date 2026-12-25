@@ -7744,6 +7744,59 @@ describe("useDataGrid", () => {
       );
     });
 
+    it("announces the cells and rows of an undone or redone paste together", async () => {
+      const getAnnouncements = () =>
+        Array.from(
+          document.querySelectorAll('[data-live-announcer="polite"] > *'),
+          (node) => node.textContent,
+        );
+      const { result } = renderPasteGrid();
+      await paste(result, "3", "name", "Bob\nEric\nMia", { expandRows: true });
+      await waitFor(() =>
+        expect(getAnnouncements()).toEqual(["3 cells pasted, 2 rows added"]),
+      );
+
+      act(() => {
+        result.current.table.undo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncements().slice(1)).toEqual([
+          "Undo: Name updated, 2 rows added",
+        ]),
+      );
+
+      act(() => {
+        result.current.table.redo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncements().slice(2)).toEqual([
+          "Redo: Name updated, 2 rows added",
+        ]),
+      );
+    });
+
+    it("announces each undo on its own", async () => {
+      const { result } = renderAnnouncedGrid();
+      for (const columnId of ["name", "trick"]) {
+        act(() => {
+          result.current.table.updateCells({ rowId: "1", columnId, value: "" });
+        });
+      }
+
+      act(() => {
+        result.current.table.undo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncement()).toContain("Undo: Trick updated"),
+      );
+      act(() => {
+        result.current.table.undo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncement()).toContain("Undo: Skater updated"),
+      );
+    });
+
     it("counts the cells an undo changes across columns", async () => {
       const { result } = renderAnnouncedGrid();
 

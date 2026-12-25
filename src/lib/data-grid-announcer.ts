@@ -127,6 +127,25 @@ export function getHistoryMessage(
   return reason === "undo" ? messages.undone(change) : messages.redone(change);
 }
 
+export function mergeHistoryChanges(
+  previous: HistoryChange | null,
+  next: HistoryChange,
+): HistoryChange {
+  if (!previous) return next;
+  const isSameColumn =
+    previous.cellCount === 0 ||
+    next.cellCount === 0 ||
+    previous.columnLabel === next.columnLabel;
+  return {
+    cellCount: previous.cellCount + next.cellCount,
+    columnLabel: isSameColumn
+      ? (previous.columnLabel ?? next.columnLabel)
+      : null,
+    addedRowCount: previous.addedRowCount + next.addedRowCount,
+    removedRowCount: previous.removedRowCount + next.removedRowCount,
+  };
+}
+
 export function getRowSelectionMessage(
   messages: DataGridMessages,
   {
