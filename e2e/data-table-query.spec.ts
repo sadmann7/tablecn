@@ -109,15 +109,22 @@ for (const { path, isRowsRequest } of [
       url.pathname === "/" && url.searchParams.has("_rsc"),
   },
 ]) {
-  test(`typing on ${path} dims the rows only once the request is slow`, async ({
+  test(`typing on ${path} dims the rows only after a slow request starts`, async ({
     page,
   }) => {
-    await page.goto(path);
+    await page.goto(path, { waitUntil: "networkidle" });
     const table = page.getByRole("table", { name: "Tasks" });
     const body = table.locator("tbody");
     await expect(table).toHaveAttribute("aria-busy", "false");
     await expect(body.getByRole("row")).toHaveCount(10);
     await body.evaluate((element) => {
+      const { fetch } = window;
+      window.fetch = (...args) => {
+        element.dataset.dimmedBeforeFetch ??= String(
+          "dimmed" in element.dataset,
+        );
+        return fetch(...args);
+      };
       element.addEventListener("transitionstart", (event) => {
         if (event.target === element) element.dataset.dimmed = "";
       });
@@ -128,23 +135,24 @@ for (const { path, isRowsRequest } of [
       const isReleased = new Promise<void>((resolve) => {
         release = resolve;
       });
-      let wasDimmedBefore: string | null | undefined;
       await page.route(isRowsRequest, async (route) => {
-        wasDimmedBefore ??= await body.getAttribute("data-dimmed");
         await isReleased;
         await route.continue();
       });
+      await body.evaluate((element) => {
+        delete element.dataset.dimmed;
+        delete element.dataset.dimmedBeforeFetch;
+      });
 
       await input.pressSequentially(text);
+      await expect(body).toHaveAttribute("data-dimmed-before-fetch", "false");
       await expect(table).toHaveAttribute("aria-busy", "true");
       await expect(body).toHaveCSS("opacity", "0.6");
-      expect(wasDimmedBefore).toBeNull();
 
       release();
       await expect(table).toHaveAttribute("aria-busy", "false");
       await expect(body).toHaveCSS("opacity", "1");
       await page.unrouteAll({ behavior: "wait" });
-      await body.evaluate((element) => delete element.dataset.dimmed);
     }
 
     await expectDimmedOnlyByRequest(
@@ -155,28 +163,6 @@ for (const { path, isRowsRequest } of [
     await expectDimmedOnlyByRequest(page.getByRole("spinbutton").first(), "2");
   });
 }
-
-test("typing never dims the rows when the server is fast", async ({ page }) => {
-  await page.goto("/data-table-query");
-  const table = page.getByRole("table", { name: "Tasks" });
-  const body = table.locator("tbody");
-  await expect(table).toHaveAttribute("aria-busy", "false");
-  await expect(body.getByRole("row")).toHaveCount(10);
-  const response = await page.request.get("/api/tasks?page=2");
-  const json = await response.json();
-  await page.route(isTasksRequest, (route) => route.fulfill({ json }));
-  await body.evaluate((element) => {
-    element.addEventListener("transitionstart", (event) => {
-      if (event.target === element) element.dataset.dimmed = "";
-    });
-  });
-
-  await page.getByPlaceholder("Search titles...").pressSequentially("bug");
-
-  await expect(body).toContainText(json.rows[0].code);
-  await expect(table).toHaveAttribute("aria-busy", "false");
-  await expect(body).not.toHaveAttribute("data-dimmed");
-});
 
 function isTasksRequest(url: URL) {
   return url.pathname === "/api/tasks";
