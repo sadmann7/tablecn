@@ -1703,7 +1703,7 @@ function getShortcutOwner(target: Element) {
     }
     const store = getGridControlStore(element);
     if (store) return store;
-    const opener = followedPopovers.has(element)
+    const opener: Element | null = followedPopovers.has(element)
       ? null
       : getPopoverOpener(element);
     if (opener) {
