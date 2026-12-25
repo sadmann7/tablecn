@@ -7,6 +7,7 @@ import * as React from "react";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
 import { ActionBarTooltipItem } from "@/components/action-bar-tooltip-item";
+import { registerDataGridControl } from "@/lib/data-grid-utils";
 import {
   ActionBar,
   ActionBarClose,
@@ -97,6 +98,7 @@ function PeopleDataGridActionBarImpl({
 
   return (
     <ActionBar
+      ref={(element) => registerDataGridControl(table, element)}
       data-grid-popover=""
       open={selectedCount > 0}
       onOpenChange={onOpenChange}

@@ -15,7 +15,10 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
-import { getIsGridShortcutTarget } from "@/lib/data-grid-utils";
+import {
+  getIsGridShortcutTarget,
+  registerDataGridControl,
+} from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/ui-sdk/ui/badge";
 import { Button } from "@/registry/bases/ui-sdk/ui/button";
 import { useDirection } from "@/registry/bases/ui-sdk/ui/direction";
@@ -222,6 +225,7 @@ function DataGridSortMenuContent<TData extends RowData>({
         <PopoverTrigger
           render={
             <Button
+              ref={(element) => registerDataGridControl(table, element)}
               dir={dir}
               variant="outline"
               onKeyDown={onTriggerKeyDown}

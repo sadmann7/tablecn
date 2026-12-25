@@ -11,6 +11,7 @@ import * as React from "react";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { PasteDialogState } from "@/lib/data-grid-types";
 
+import { registerDataGridControl } from "@/lib/data-grid-utils";
 import { Button } from "@/registry/bases/radix/ui/button";
 import {
   Dialog,
@@ -77,7 +78,10 @@ function PasteDialogImpl<TData extends RowData>({
 
   return (
     <Dialog open={pasteDialog.open} onOpenChange={onOpenChange}>
-      <DialogContent data-grid-popover="">
+      <DialogContent
+        ref={(element) => registerDataGridControl(table, element)}
+        data-grid-popover=""
+      >
         <DialogHeader>
           <DialogTitle>Do you want to add more rows?</DialogTitle>
           <DialogDescription>

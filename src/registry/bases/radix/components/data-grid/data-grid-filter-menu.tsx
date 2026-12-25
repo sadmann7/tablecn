@@ -25,6 +25,7 @@ import {
   formatDateToString,
   getCalendarLocale,
   getIsGridShortcutTarget,
+  registerDataGridControl,
 } from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { Button } from "@/registry/bases/radix/ui/button";
@@ -244,6 +245,7 @@ function DataGridFilterMenuContent<TData extends RowData>({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            ref={(element) => registerDataGridControl(table, element)}
             dir={dir}
             variant="outline"
             onKeyDown={onTriggerKeyDown}

@@ -35,9 +35,12 @@ interface Skater {
   id: string;
   name: string;
   trick: string;
+  city: string;
 }
 
-const data: Skater[] = [{ id: "1", name: "Tony", trick: "Ollie" }];
+const data: Skater[] = [
+  { id: "1", name: "Tony", trick: "Ollie", city: "San Diego" },
+];
 
 afterEach(cleanup);
 
@@ -94,6 +97,63 @@ describe.each([
     expect(getWidth("Trick")).toBe("150");
   });
 
+  it("reports a group's width as the sum of its columns", () => {
+    const grid = renderGrid();
+    expect(getWidth("Details")).toBe("250");
+    expect(getResizer("Details").getAttribute("aria-valuemin")).toBe("120");
+    expect(getResizer("Details").getAttribute("aria-valuemax")).toBe("600");
+
+    act(() => grid.getTable().setColumnSizing({ trick: 320 }));
+    expect(getWidth("Details")).toBe("420");
+  });
+
+  it("resizes a group's columns from the keyboard", () => {
+    renderGrid();
+
+    pressInHeader("Details", "ArrowRight");
+    expect(getWidth("Details")).toBe("260");
+    expect(getWidth("Trick")).toBe("156");
+    expect(getWidth("City")).toBe("104");
+
+    pressInHeader("Details", "ArrowLeft");
+    pressInHeader("Details", "ArrowLeft");
+    expect(getWidth("Details")).toBe("240");
+    expect(getWidth("Trick")).toBe("144");
+    expect(getWidth("City")).toBe("96");
+    expect(getWidth("Name")).toBe("200");
+  });
+
+  it("stops a group at its columns' width limits", () => {
+    const grid = renderGrid();
+    act(() => grid.getTable().setColumnSizing({ trick: 395, city: 198 }));
+
+    pressInHeader("Details", "ArrowRight");
+
+    expect(getWidth("Trick")).toBe("400");
+    expect(getWidth("City")).toBe("200");
+    expect(getWidth("Details")).toBe("600");
+  });
+
+  it("resizes only the focused part of a group split by pinning", () => {
+    const grid = renderGrid();
+    act(() => grid.getTable().getColumn("city")?.pin("start"));
+    const [cityPart, trickPart] = screen.getAllByRole("separator", {
+      name: "Resize Details column",
+    });
+    const trigger = trickPart
+      ?.closest("[role=columnheader]")
+      ?.querySelector("button");
+    if (!trigger) throw new Error("Missing the unpinned Details header");
+
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: "ArrowRight", altKey: true });
+
+    expect(trickPart?.getAttribute("aria-valuenow")).toBe("160");
+    expect(cityPart?.getAttribute("aria-valuenow")).toBe("100");
+    expect(getWidth("Trick")).toBe("160");
+    expect(getWidth("City")).toBe("100");
+  });
+
   it("reports a changed width limit", () => {
     const grid = renderGrid();
     expect(getResizer("Name").getAttribute("aria-valuemax")).toBe("220");
@@ -107,7 +167,26 @@ describe.each([
 function getColumns(maxSize: number): ColumnDef<DataGridFeatures, Skater>[] {
   return [
     { id: "name", accessorKey: "name", header: "Name", size: 200, maxSize },
-    { id: "trick", accessorKey: "trick", header: "Trick", size: 150 },
+    {
+      id: "details",
+      header: "Details",
+      columns: [
+        {
+          id: "trick",
+          accessorKey: "trick",
+          header: "Trick",
+          size: 150,
+          maxSize: 400,
+        },
+        {
+          id: "city",
+          accessorKey: "city",
+          header: "City",
+          size: 100,
+          maxSize: 200,
+        },
+      ],
+    },
   ];
 }
 

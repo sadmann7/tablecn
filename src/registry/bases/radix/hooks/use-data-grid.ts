@@ -58,6 +58,7 @@ import {
   getIsDataColumn,
   getIsEditableTarget,
   getIsEventOnScrollbar,
+  getIsGridShortcutTarget,
   getIsInPopover,
   getIsSameCellValue,
   getRowDisplayIndex,
@@ -1050,7 +1051,7 @@ function useDataGrid<TData extends RowData>({
   }, [getColumnIds, getNavigableColumnIds, getFirstVisibleRowIndex, focusCell]);
 
   const onColumnHeaderKeyDown = React.useCallback(
-    (event: KeyboardEvent, columnId: string) => {
+    (event: KeyboardEvent, columnId: string, headerId?: string) => {
       const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
       const isHorizontalArrow = key === "ArrowLeft" || key === "ArrowRight";
       if (ctrlKey || metaKey || (altKey && (shiftKey || !isHorizontalArrow))) {
@@ -1061,7 +1062,9 @@ function useDataGrid<TData extends RowData>({
         getColumnHeaderTrigger(id),
       );
       const headerIndex = headerColumnIds.indexOf(columnId);
-      if (headerIndex === -1) return false;
+      const isGroupHeaderResize =
+        headerIndex === -1 && altKey && !!getColumnHeaderTrigger(columnId);
+      if (headerIndex === -1 && !isGroupHeaderResize) return false;
 
       const isRtl = dir === "rtl";
 
@@ -1072,18 +1075,36 @@ function useDataGrid<TData extends RowData>({
 
       function resizeColumnBy(delta: number) {
         const currentTable = tableRef.current;
-        const column = currentTable?.getColumn(columnId);
-        if (!currentTable || !column?.getCanResize()) return;
+        const header = currentTable
+          ?.getFlatHeaders()
+          .find((flatHeader) => flatHeader.id === headerId);
+        if (!currentTable || !header?.column.getCanResize()) return;
 
         const defaultColumnDef = currentTable.getDefaultColumnDef();
-        const minSize =
-          column.columnDef.minSize ?? defaultColumnDef.minSize ?? 0;
-        const maxSize =
-          column.columnDef.maxSize ??
-          defaultColumnDef.maxSize ??
-          Number.POSITIVE_INFINITY;
-        const size = clamp(column.getSize() + delta, minSize, maxSize);
-        currentTable.setColumnSizing((prev) => ({ ...prev, [columnId]: size }));
+        const leafColumns = header
+          .getLeafHeaders()
+          .filter((leafHeader) => leafHeader.subHeaders.length === 0)
+          .map((leafHeader) => leafHeader.column);
+        const totalSize = leafColumns.reduce(
+          (total, leafColumn) => total + leafColumn.getSize(),
+          0,
+        );
+        if (totalSize <= 0) return;
+
+        currentTable.setColumnSizing((prev) => {
+          const next = { ...prev };
+          for (const leafColumn of leafColumns) {
+            const size = leafColumn.getSize();
+            next[leafColumn.id] = clamp(
+              Math.round((size + (size / totalSize) * delta) * 100) / 100,
+              leafColumn.columnDef.minSize ?? defaultColumnDef.minSize ?? 0,
+              leafColumn.columnDef.maxSize ??
+                defaultColumnDef.maxSize ??
+                Number.POSITIVE_INFINITY,
+            );
+          }
+          return next;
+        });
       }
 
       switch (key) {
@@ -1212,7 +1233,14 @@ function useDataGrid<TData extends RowData>({
             )
           : null;
       const headerColumnId = headerCell?.dataset.columnId;
-      if (headerColumnId && onColumnHeaderKeyDown(event, headerColumnId)) {
+      if (
+        headerColumnId &&
+        onColumnHeaderKeyDown(
+          event,
+          headerColumnId,
+          headerCell?.dataset.headerId,
+        )
+      ) {
         return;
       }
 
@@ -1506,7 +1534,10 @@ function useDataGrid<TData extends RowData>({
         const isInDataGrid = contains(dataGridElement, target);
         const isInSearchInput = target.closest('[role="search"]') !== null;
 
-        if (isInDataGrid || isInSearchInput || !isInInput) {
+        if (
+          getIsGridShortcutTarget(currentTable, target) &&
+          (isInDataGrid || isInSearchInput || !isInInput)
+        ) {
           event.preventDefault();
           event.stopPropagation();
 
@@ -1537,7 +1568,9 @@ function useDataGrid<TData extends RowData>({
           getIsInPopover(target, dataGridElement) &&
           !target.closest('[role="toolbar"]')
         ) &&
-        (isInDataGrid || !target.closest('[role="grid"]'))
+        (isInDataGrid ||
+          (!target.closest('[role="grid"]') &&
+            getIsGridShortcutTarget(currentTable, target)))
       ) {
         event.preventDefault();
         const isRedo = undoRedoKey === "y" || shiftKey;

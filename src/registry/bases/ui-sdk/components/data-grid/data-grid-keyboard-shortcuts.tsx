@@ -6,6 +6,10 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
+import {
+  getIsGridShortcutTarget,
+  registerDataGridControl,
+} from "@/lib/data-grid-utils";
 import { Button } from "@/registry/bases/ui-sdk/ui/button";
 import {
   Dialog,
@@ -413,20 +417,23 @@ function DataGridKeyboardShortcutsImpl<TData extends RowData>({
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key === SHORTCUT_KEY) {
-        event.preventDefault();
-        setOpen(true);
+      if (!(event.ctrlKey || event.metaKey) || event.key !== SHORTCUT_KEY) {
+        return;
       }
+      if (table && !getIsGridShortcutTarget(table, event.target)) return;
+      event.preventDefault();
+      setOpen(true);
     }
 
     window.addEventListener("keydown", onKeyDown);
 
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [table]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        ref={(element) => registerDataGridControl(table, element)}
         dir={dir}
         className="max-w-2xl px-0"
         initialFocus={getInitialFocus}

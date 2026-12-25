@@ -12,7 +12,10 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
-import { getIsGridShortcutTarget } from "@/lib/data-grid-utils";
+import {
+  getIsGridShortcutTarget,
+  registerDataGridControl,
+} from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { Button } from "@/registry/bases/radix/ui/button";
 import { useDirection } from "@/registry/bases/radix/ui/direction";
@@ -212,6 +215,7 @@ function DataGridSortMenuContent<TData extends RowData>({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            ref={(element) => registerDataGridControl(table, element)}
             dir={dir}
             variant="outline"
             onKeyDown={onTriggerKeyDown}

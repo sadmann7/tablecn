@@ -13,6 +13,7 @@ import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { ColumnSelectOption } from "@/lib/data-grid-types";
 
 import { ActionBarTooltipItem } from "@/components/action-bar-tooltip-item";
+import { registerDataGridControl } from "@/lib/data-grid-utils";
 import {
   ActionBar,
   ActionBarClose,
@@ -86,6 +87,7 @@ function SkatersDataGridActionBarImpl<TData extends RowData>({
 
   return (
     <ActionBar
+      ref={(element) => registerDataGridControl(table, element)}
       data-grid-popover=""
       open={selectedCount > 0}
       onOpenChange={onOpenChange}

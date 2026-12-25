@@ -1663,35 +1663,78 @@ export function registerDataGridRef<TData extends RowData>(
   gridRefsByStore.set(table.store, ref);
 }
 
+const GRID_CONTROL_ATTRIBUTE = "data-grid-control";
+const storesByGridControl = new WeakMap<Element, object>();
+
+export function registerDataGridControl<TData extends RowData>(
+  table: Table<DataGridFeatures, TData> | undefined,
+  element: Element | null,
+) {
+  if (!table || !element) return;
+  element.setAttribute(GRID_CONTROL_ATTRIBUTE, "");
+  storesByGridControl.set(element, table.store);
+}
+
 export function getIsGridShortcutTarget<TData extends RowData>(
   table: Table<DataGridFeatures, TData>,
   target: EventTarget | null,
 ) {
   const gridRef = gridRefsByStore.get(table.store);
-  if (!gridRef) return true;
-  const nearestGrid = getNearestGrid(
+  if (gridRef?.current && !getIsShown(gridRef.current)) return false;
+  const owner = getShortcutOwner(
     target instanceof Element ? target : document.body,
   );
-  return !nearestGrid || nearestGrid === gridRef.current;
+  if (!owner) return true;
+  if (!(owner instanceof Element)) return owner === table.store;
+  return !gridRef || owner === gridRef.current;
 }
 
-function getNearestGrid(target: Element) {
+// Safari before 17.4 has no `checkVisibility`.
+function getIsShown(element: Element) {
+  return element.checkVisibility?.() ?? true;
+}
+
+function getShortcutOwner(target: Element) {
   const ownGrid = target.closest(DATA_GRID_SELECTOR);
   if (ownGrid) return ownGrid;
 
+  const followedPopovers = new Set<Element>();
   let origin = target;
   let element: Element | null = target;
   while (element) {
-    const grids = Array.from(element.querySelectorAll(DATA_GRID_SELECTOR));
+    const grids = Array.from(
+      element.querySelectorAll(DATA_GRID_SELECTOR),
+    ).filter(getIsShown);
     if (grids.length > 0) {
       const nextGrid = grids.find((grid) => getIsBefore(origin, grid));
       return nextGrid ?? grids[0];
     }
-    const opener = getPopoverOpener(element);
-    if (opener) origin = opener;
+    const store = getGridControlStore(element);
+    if (store) return store;
+    const opener: Element | null = followedPopovers.has(element)
+      ? null
+      : getPopoverOpener(element);
+    if (opener) {
+      followedPopovers.add(element);
+      origin = opener;
+    }
     element = opener ?? element.parentElement;
   }
   return null;
+}
+
+function getGridControlStore(element: Element) {
+  const selector = `[${GRID_CONTROL_ATTRIBUTE}]`;
+  const controls = element.matches(selector)
+    ? [element]
+    : element.querySelectorAll(selector);
+  const stores = new Set<object>();
+  for (const control of controls) {
+    const store = storesByGridControl.get(control);
+    if (store) stores.add(store);
+  }
+  const [store] = stores;
+  return stores.size === 1 ? store : null;
 }
 
 function getIsBefore(element: Element, other: Element) {

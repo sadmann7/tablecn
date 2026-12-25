@@ -15,18 +15,21 @@ import type { DataGridFeatures } from "@/lib/data-grid-features";
 
 import { DataGrid as BaseDataGrid } from "@/registry/bases/base/components/data-grid/data-grid";
 import { DataGridFilterMenu as BaseDataGridFilterMenu } from "@/registry/bases/base/components/data-grid/data-grid-filter-menu";
+import { DataGridKeyboardShortcuts as BaseDataGridKeyboardShortcuts } from "@/registry/bases/base/components/data-grid/data-grid-keyboard-shortcuts";
 import { DataGridSortMenu as BaseDataGridSortMenu } from "@/registry/bases/base/components/data-grid/data-grid-sort-menu";
 import { DataGridViewMenu as BaseDataGridViewMenu } from "@/registry/bases/base/components/data-grid/data-grid-view-menu";
 import { useDataGrid as useBaseDataGrid } from "@/registry/bases/base/hooks/use-data-grid";
 import { TooltipProvider as BaseTooltipProvider } from "@/registry/bases/base/ui/tooltip";
 import { DataGrid as RadixDataGrid } from "@/registry/bases/radix/components/data-grid/data-grid";
 import { DataGridFilterMenu as RadixDataGridFilterMenu } from "@/registry/bases/radix/components/data-grid/data-grid-filter-menu";
+import { DataGridKeyboardShortcuts as RadixDataGridKeyboardShortcuts } from "@/registry/bases/radix/components/data-grid/data-grid-keyboard-shortcuts";
 import { DataGridSortMenu as RadixDataGridSortMenu } from "@/registry/bases/radix/components/data-grid/data-grid-sort-menu";
 import { DataGridViewMenu as RadixDataGridViewMenu } from "@/registry/bases/radix/components/data-grid/data-grid-view-menu";
 import { useDataGrid as useRadixDataGrid } from "@/registry/bases/radix/hooks/use-data-grid";
 import { TooltipProvider as RadixTooltipProvider } from "@/registry/bases/radix/ui/tooltip";
 import { DataGrid as UiSdkDataGrid } from "@/registry/bases/ui-sdk/components/data-grid/data-grid";
 import { DataGridFilterMenu as UiSdkDataGridFilterMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-filter-menu";
+import { DataGridKeyboardShortcuts as UiSdkDataGridKeyboardShortcuts } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-keyboard-shortcuts";
 import { DataGridSortMenu as UiSdkDataGridSortMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-sort-menu";
 import { DataGridViewMenu as UiSdkDataGridViewMenu } from "@/registry/bases/ui-sdk/components/data-grid/data-grid-view-menu";
 import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
@@ -82,6 +85,7 @@ describe.each([
     RadixDataGridSortMenu,
     RadixDataGridFilterMenu,
     RadixDataGridViewMenu,
+    RadixDataGridKeyboardShortcuts,
     useRadixDataGrid,
     RadixTooltipProvider,
   ],
@@ -91,6 +95,7 @@ describe.each([
     BaseDataGridSortMenu,
     BaseDataGridFilterMenu,
     BaseDataGridViewMenu,
+    BaseDataGridKeyboardShortcuts,
     useBaseDataGrid,
     BaseTooltipProvider,
   ],
@@ -100,6 +105,7 @@ describe.each([
     UiSdkDataGridSortMenu,
     UiSdkDataGridFilterMenu,
     UiSdkDataGridViewMenu,
+    UiSdkDataGridKeyboardShortcuts,
     useUiSdkDataGrid,
     React.Fragment,
   ],
@@ -111,21 +117,36 @@ describe.each([
     DataGridSortMenu,
     DataGridFilterMenu,
     DataGridViewMenu,
+    DataGridKeyboardShortcuts,
     useDataGrid,
     TooltipProvider,
   ) => {
+    const tables = new Map<
+      string,
+      ReturnType<typeof useDataGrid<Skater>>["table"]
+    >();
+
     function Grid({ label, disabled }: { label: string; disabled?: boolean }) {
+      const [rows, setRows] = React.useState(data);
       const { table, ...props } = useDataGrid<Skater>({
-        data,
+        data: rows,
+        onDataChange: setRows,
         columns,
         getRowId: (row) => row.id,
+        enableSearch: true,
+        enablePaste: true,
       });
+      tables.set(label, table);
       return (
         <section aria-label={label}>
           <div role="toolbar">
             <DataGridSortMenu table={table} disabled={disabled} />
             <DataGridFilterMenu table={table} disabled={disabled} />
             <DataGridViewMenu table={table} />
+            <DataGridKeyboardShortcuts
+              table={table}
+              enableRowCreation={label === "Second"}
+            />
           </div>
           <DataGrid {...props} table={table} aria-label={`${label} grid`} />
         </section>
@@ -294,6 +315,273 @@ describe.each([
       });
     });
 
+    describe("search", () => {
+      it.each(["First", "Second"])(
+        "opens only in the %s grid when pressed inside it",
+        async (label) => {
+          renderGrids();
+          await press(
+            screen.getByRole("grid", { name: `${label} grid` }),
+            "f",
+            {
+              shiftKey: false,
+            },
+          );
+
+          expect(getOpenSearches()).toEqual([label]);
+        },
+      );
+
+      it("opens in the first grid from the rest of the page", async () => {
+        renderGrids();
+        await press(document.body, "f", { shiftKey: false });
+
+        expect(getOpenSearches()).toEqual(["First"]);
+      });
+
+      it("closes from its own field without opening another", async () => {
+        renderGrids();
+        await press(screen.getByRole("grid", { name: "Second grid" }), "f", {
+          shiftKey: false,
+        });
+        await press(screen.getByRole("textbox", { name: /find/i }), "f", {
+          shiftKey: false,
+        });
+
+        expect(getOpenSearches()).toEqual([]);
+      });
+    });
+
+    describe("keyboard shortcuts", () => {
+      it.each([
+        ["First", false],
+        ["Second", true],
+      ] as const)(
+        "open only for the %s grid when pressed inside it",
+        async (label, hasRowCreation) => {
+          renderGrids();
+          await press(
+            screen.getByRole("grid", { name: `${label} grid` }),
+            "/",
+            {
+              shiftKey: false,
+            },
+          );
+
+          const dialogs = await screen.findAllByRole("dialog");
+          expect(dialogs).toHaveLength(1);
+          expect(dialogs[0]?.textContent?.includes("Insert row below")).toBe(
+            hasRowCreation,
+          );
+        },
+      );
+    });
+
+    describe("keyboard shortcuts list", () => {
+      async function openList() {
+        renderGrids();
+        await press(screen.getByRole("grid", { name: "Second grid" }), "/", {
+          shiftKey: false,
+        });
+        return screen.findByRole("dialog");
+      }
+
+      it("stays the only one open when its shortcut is pressed inside it", async () => {
+        const list = await openList();
+        await press(list, "/", { shiftKey: false });
+
+        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      });
+
+      it("opens search in its own grid", async () => {
+        const list = await openList();
+        await press(list, "f", { shiftKey: false });
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(false);
+        expect(tables.get("Second")?.getSearchOpen()).toBe(true);
+      });
+    });
+
+    describe("a grid that isn't shown", () => {
+      function renderWithHiddenGrid() {
+        render(
+          <TooltipProvider>
+            <div style={{ display: "none" }}>
+              <Grid label="First" />
+            </div>
+            <Grid label="Second" />
+          </TooltipProvider>,
+        );
+      }
+
+      it("leaves search to the grid that is", async () => {
+        renderWithHiddenGrid();
+        await press(document.body, "f", { shiftKey: false });
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(false);
+        expect(tables.get("Second")?.getSearchOpen()).toBe(true);
+      });
+
+      it("takes no shortcut through its own toolbar", async () => {
+        render(
+          <TooltipProvider>
+            <div>
+              <button type="button">Outside</button>
+              <div style={{ display: "none" }}>
+                <Grid label="First" />
+              </div>
+            </div>
+            <Grid label="Second" />
+          </TooltipProvider>,
+        );
+        await press(screen.getByRole("button", { name: "Outside" }), "f", {
+          shiftKey: false,
+        });
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(false);
+      });
+
+      it("still finds the grid in a browser that can't say what is shown", async () => {
+        const { checkVisibility } = Element.prototype;
+        Reflect.deleteProperty(Element.prototype, "checkVisibility");
+        try {
+          renderGrids();
+          await press(document.body, "f", { shiftKey: false });
+        } finally {
+          Element.prototype.checkVisibility = checkVisibility;
+        }
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(true);
+        expect(tables.get("Second")?.getSearchOpen()).toBe(false);
+      });
+
+      it("leaves undo to the grid that is", async () => {
+        renderWithHiddenGrid();
+        for (const table of tables.values()) {
+          act(() => table.updateCells({ rowId: "1", values: { name: "Mia" } }));
+        }
+        await press(document.body, "z", { shiftKey: false });
+
+        expect(tables.get("First")?.getCanUndo()).toBe(true);
+        expect(tables.get("Second")?.getCanUndo()).toBe(false);
+      });
+    });
+
+    describe("undo", () => {
+      it("undoes only in the grid whose toolbar has focus", async () => {
+        renderGrids();
+        for (const table of tables.values()) {
+          act(() => table.updateCells({ rowId: "1", values: { name: "Mia" } }));
+        }
+
+        await press(getButton("Second", "Sort"), "z", { shiftKey: false });
+
+        expect(tables.get("First")?.getCanUndo()).toBe(true);
+        expect(tables.get("Second")?.getCanUndo()).toBe(false);
+      });
+    });
+
+    describe.each(menus)("%s from outside the grid", (name, key) => {
+      it("opens for the grid above its toolbar when nothing wraps them", async () => {
+        function FlatGrid({ label }: { label: string }) {
+          const { table, ...props } = useDataGrid<Skater>({ data, columns });
+          return (
+            <>
+              <DataGrid {...props} table={table} />
+              <section aria-label={label}>
+                <DataGridSortMenu table={table} />
+                <DataGridFilterMenu table={table} />
+                <button type="button">Export</button>
+              </section>
+            </>
+          );
+        }
+        render(
+          <TooltipProvider>
+            <FlatGrid label="First" />
+            <FlatGrid label="Second" />
+          </TooltipProvider>,
+        );
+        await press(within(getSection("First")).getByText("Export"), key);
+
+        expect(getOpenMenus(name)).toEqual(["First"]);
+      });
+
+      it("opens only its own menu from a toolbar whose grid isn't on the page", async () => {
+        function Menu() {
+          const { table } = useDataGrid<Skater>({ data, columns });
+          return (
+            <section aria-label="First">
+              <DataGridSortMenu table={table} />
+              <DataGridFilterMenu table={table} />
+            </section>
+          );
+        }
+        render(
+          <TooltipProvider>
+            <Menu />
+            <Grid label="Second" />
+          </TooltipProvider>,
+        );
+        await press(getButton("First", name), key);
+
+        expect(getOpenMenus(name)).toEqual(["First"]);
+      });
+
+      it("opens for the first grid from popovers that open each other", async () => {
+        renderGrids();
+        render(
+          <>
+            <div id="tricks" role="dialog" aria-label="Tricks">
+              <button type="button" aria-controls="spots">
+                Spots
+              </button>
+            </div>
+            <div id="spots" role="dialog" aria-label="Spots">
+              <button type="button" aria-controls="tricks">
+                Tricks
+              </button>
+            </div>
+          </>,
+        );
+        await press(screen.getByRole("dialog", { name: "Tricks" }), key);
+
+        expect(getOpenMenus(name)).toEqual(["First"]);
+      });
+
+      it("opens for the grid whose paste dialog has focus", async () => {
+        renderGrids();
+        act(() => {
+          tables.get("Second")?.setPasteDialog({
+            open: true,
+            rowsNeeded: 2,
+            clipboardText: "Kickflip",
+          });
+        });
+        await press(await screen.findByRole("dialog"), key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
+      it("opens for the grid whose shortcut list has focus", async () => {
+        renderGrids();
+        await press(screen.getByRole("grid", { name: "Second grid" }), "/", {
+          shiftKey: false,
+        });
+        await press(await screen.findByRole("dialog"), key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
+      it("opens for the grid whose context menu has focus", async () => {
+        renderGrids();
+        act(() => tables.get("Second")?.openContextMenu({ x: 0, y: 0 }));
+        await press(await screen.findByRole("menu"), key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+    });
+
     it("lists the columns inside groups in the view menu", async () => {
       renderGrids();
       fireEvent.click(
@@ -338,8 +626,18 @@ function getOpenMenus(name: string) {
     );
 }
 
-async function press(target: Element, key: string) {
+function getOpenSearches() {
+  return screen
+    .queryAllByRole("search")
+    .map((search) => search.closest("section")?.getAttribute("aria-label"));
+}
+
+async function press(
+  target: Element,
+  key: string,
+  init: KeyboardEventInit = {},
+) {
   await act(async () => {
-    fireEvent.keyDown(target, { key, ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(target, { key, ctrlKey: true, shiftKey: true, ...init });
   });
 }
