@@ -127,8 +127,10 @@ describe.each([
     >();
 
     function Grid({ label, disabled }: { label: string; disabled?: boolean }) {
+      const [rows, setRows] = React.useState(data);
       const { table, ...props } = useDataGrid<Skater>({
-        data,
+        data: rows,
+        onDataChange: setRows,
         columns,
         getRowId: (row) => row.id,
         enableSearch: true,
@@ -397,6 +399,20 @@ describe.each([
 
         expect(tables.get("First")?.getSearchOpen()).toBe(false);
         expect(tables.get("Second")?.getSearchOpen()).toBe(true);
+      });
+    });
+
+    describe("undo", () => {
+      it("undoes only in the grid whose toolbar has focus", async () => {
+        renderGrids();
+        for (const table of tables.values()) {
+          act(() => table.updateCells({ rowId: "1", values: { name: "Mia" } }));
+        }
+
+        await press(getButton("Second", "Sort"), "z", { shiftKey: false });
+
+        expect(tables.get("First")?.getCanUndo()).toBe(true);
+        expect(tables.get("Second")?.getCanUndo()).toBe(false);
       });
     });
 

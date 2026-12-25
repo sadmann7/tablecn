@@ -1568,7 +1568,9 @@ function useDataGrid<TData extends RowData>({
           getIsInPopover(target, dataGridElement) &&
           !target.closest('[role="toolbar"]')
         ) &&
-        (isInDataGrid || !target.closest('[role="grid"]'))
+        (isInDataGrid ||
+          (!target.closest('[role="grid"]') &&
+            getIsGridShortcutTarget(currentTable, target)))
       ) {
         event.preventDefault();
         const isRedo = undoRedoKey === "y" || shiftKey;
