@@ -3,12 +3,13 @@
 import * as React from "react";
 
 import type { Task } from "@/db/schema";
-import type { InferDataTableQuery } from "@/lib/data-table-config";
 import type { Direction, FilterMode } from "@/lib/flag";
 
 import { matchesFilter } from "@/lib/data-table-filters";
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
+
+import type { getTaskFacets } from "../lib/queries";
 
 import { tasksTableConfig } from "../lib/validations";
 import { tasksTableColumns } from "./tasks-table-columns";
@@ -27,14 +28,14 @@ export function TasksClientTable({
   ...props
 }: TasksClientTableProps) {
   const queryState = useDataTableUrlState(tasksTableConfig);
-  const { query } = queryState;
+  const { filters, joinOperator } = queryState.query;
   const facets = React.useMemo(
     () => ({
-      status: getCounts(data, "status", query),
-      priority: getCounts(data, "priority", query),
+      status: getCounts(data, "status", { filters, joinOperator }),
+      priority: getCounts(data, "priority", { filters, joinOperator }),
       estimatedHours,
     }),
-    [data, query, estimatedHours],
+    [data, filters, joinOperator, estimatedHours],
   );
 
   const { table } = useDataTable({
@@ -54,20 +55,20 @@ export function TasksClientTable({
 function getCounts(
   data: Task[],
   columnId: "status" | "priority",
-  { filters, joinOperator }: InferDataTableQuery<typeof tasksTableConfig>,
+  { filters, joinOperator }: Parameters<typeof getTaskFacets>[0],
 ) {
   const otherFilters = filters.filter((filter) => filter.id !== columnId);
   const counts: Record<string, number> = {};
 
   for (const task of data) {
-    const matches = otherFilters.map((filter) =>
+    const value = task[columnId];
+    const matches = otherFilters.filter((filter) =>
       matchesFilter(task[filter.id], filter),
     );
     const isCounted =
-      joinOperator === "or" && matches.length > 0
-        ? matches.includes(true)
-        : !matches.includes(false);
-    if (isCounted) counts[task[columnId]] = (counts[task[columnId]] ?? 0) + 1;
+      matches.length === otherFilters.length ||
+      (joinOperator === "or" && matches.length > 0);
+    if (isCounted) counts[value] = (counts[value] ?? 0) + 1;
   }
 
   return counts;
