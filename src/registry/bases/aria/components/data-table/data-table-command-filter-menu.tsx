@@ -23,6 +23,7 @@ import type {
   FilterOperator,
 } from "@/lib/data-table-types";
 
+import { getColumnLabel } from "@/lib/column-label";
 import {
   coerceFilterValue,
   getColumnSelectOptions,
@@ -298,7 +299,7 @@ function DataTableCommandFilterMenuContent<TData extends RowData>({
             <CommandInput
               placeholder={
                 selectedColumn
-                  ? (selectedColumn.columnDef.meta?.label ?? selectedColumn.id)
+                  ? getColumnLabel(selectedColumn)
                   : "Search fields..."
               }
               onKeyDown={onInputKeyDown}
@@ -372,8 +373,6 @@ function DataTableFilterItem<TData extends RowData>({
   const column = columns.find((column) => column.id === filter.id);
   if (!column) return null;
 
-  const columnMeta = column.columnDef.meta;
-
   function getSelectorProps(selector: FilterSelector) {
     return {
       open: activeSelector === selector,
@@ -406,7 +405,7 @@ function DataTableFilterItem<TData extends RowData>({
       />
       <FilterOperatorSelector
         filter={filter}
-        label={columnMeta?.label ?? column.id}
+        label={getColumnLabel(column)}
         onFilterUpdate={onFilterUpdate}
         {...getSelectorProps("operator")}
       />
@@ -419,7 +418,7 @@ function DataTableFilterItem<TData extends RowData>({
       />
       <Button
         aria-controls={filterItemId}
-        aria-label={`Remove ${columnMeta?.label ?? column.id} filter`}
+        aria-label={`Remove ${getColumnLabel(column)} filter`}
         variant="ghost"
         className="h-full shrink-0 rounded-none rounded-e-md border border-s-0 border-input px-1.5 dark:bg-input/30"
         onPress={() => onFilterRemove(filter.filterId)}
@@ -481,7 +480,7 @@ function FilterFieldSelector<TData extends RowData>({
         {columnMeta?.icon && (
           <columnMeta.icon className="text-muted-foreground" />
         )}
-        <bdi className="truncate">{columnMeta?.label ?? column.id}</bdi>
+        <bdi className="truncate">{getColumnLabel(column)}</bdi>
       </FacetedTrigger>
       <FacetedContent dir={dir} className="w-48">
         <FacetedInput placeholder="Search fields..." />
@@ -493,7 +492,7 @@ function FilterFieldSelector<TData extends RowData>({
               <FacetedItem
                 key={column.id}
                 value={column.id}
-                textValue={column.columnDef.meta?.label ?? column.id}
+                keywords={[getColumnLabel(column)]}
               >
                 <ColumnLabel column={column} />
                 <FacetedItemIndicator />
@@ -571,7 +570,7 @@ function FilterValueInput<TData extends RowData>(
       <div
         id={inputId}
         role="status"
-        aria-label={`${columnMeta?.label ?? column.id} filter is ${
+        aria-label={`${getColumnLabel(column)} filter is ${
           filter.operator === "isEmpty" ? "empty" : "not empty"
         }`}
         aria-live="polite"
@@ -599,7 +598,7 @@ function FilterValueInput<TData extends RowData>(
         <Input
           id={inputId}
           type={filter.variant === "text" ? "text" : "number"}
-          aria-label={`${columnMeta?.label ?? column.id} filter value`}
+          aria-label={`${getColumnLabel(column)} filter value`}
           inputMode={filter.variant === "text" ? undefined : "numeric"}
           placeholder={columnMeta?.placeholder ?? "Enter value..."}
           className="h-full w-24 min-w-0 shrink rounded-none px-1.5"
@@ -635,7 +634,7 @@ function BooleanFilterValue<TData extends RowData>({
   const dir = useDirection();
   return (
     <Select
-      aria-label={`${column.columnDef.meta?.label ?? column.id} boolean filter`}
+      aria-label={`${getColumnLabel(column)} boolean filter`}
       isOpen={open}
       onOpenChange={onOpenChange}
       placeholder="Select value"
@@ -693,7 +692,7 @@ function SelectFilterValue<TData extends RowData>({
     >
       <FacetedTrigger
         id={inputId}
-        aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
+        aria-label={`${getColumnLabel(column)} filter value${multiple ? "s" : ""}`}
         variant="ghost"
         className="h-full min-w-16 shrink rounded-none border border-input px-1.5 dark:bg-input/30"
       >
@@ -707,7 +706,7 @@ function SelectFilterValue<TData extends RowData>({
       </FacetedTrigger>
       <FacetedContent dir={dir} className="w-48">
         <FacetedInput
-          aria-label={`Search ${columnMeta?.label ?? column.id} options`}
+          aria-label={`Search ${getColumnLabel(column)} options`}
           placeholder={columnMeta?.placeholder ?? "Search options..."}
         />
         <FacetedList
@@ -787,7 +786,7 @@ function DateFilterValue<TData extends RowData>({
   onFilterUpdate,
 }: FilterValueInputProps<TData>) {
   const dir = useDirection();
-  const label = column.columnDef.meta?.label ?? column.id;
+  const label = getColumnLabel(column);
   const [startDate, endDate] = getFilterDates(filter.value);
 
   return (
@@ -983,7 +982,7 @@ function FilterFieldOptions<TData extends RowData>({
         <CommandItem
           key={column.id}
           id={column.id}
-          textValue={column.id}
+          textValue={`${column.id} ${getColumnLabel(column)}`}
           onAction={() => onSelect(column)}
         >
           <ColumnLabel column={column} />
@@ -1005,7 +1004,7 @@ function ColumnLabel<TData extends RowData>({
   return (
     <>
       {columnMeta?.icon && <columnMeta.icon />}
-      <bdi className="truncate">{columnMeta?.label ?? column.id}</bdi>
+      <bdi className="truncate">{getColumnLabel(column)}</bdi>
     </>
   );
 }

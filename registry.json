@@ -86,6 +86,10 @@
           "target": "src/hooks/use-data-table.ts"
         },
         {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-table-utils.ts",
           "type": "registry:lib"
         },
@@ -266,6 +270,10 @@
           "target": "src/components/ui/direction.tsx"
         },
         {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-table-utils.ts",
           "type": "registry:lib"
         },
@@ -332,6 +340,10 @@
           "path": "src/registry/bases/radix/ui/direction.tsx",
           "type": "registry:ui",
           "target": "src/components/ui/direction.tsx"
+        },
+        {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
         },
         {
           "path": "src/lib/data-table-utils.ts",
@@ -403,6 +415,10 @@
           "path": "src/registry/bases/radix/ui/direction.tsx",
           "type": "registry:ui",
           "target": "src/components/ui/direction.tsx"
+        },
+        {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
         },
         {
           "path": "src/lib/data-table-utils.ts",
@@ -535,6 +551,10 @@
           "type": "registry:hook"
         },
         {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-grid-utils.ts",
           "type": "registry:lib"
         },
@@ -582,6 +602,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-grid-utils.ts",
           "type": "registry:lib"
         },
@@ -610,6 +634,10 @@
         },
         {
           "path": "src/lib/data-grid-row-models.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/column-label.ts",
           "type": "registry:lib"
         },
         {
@@ -665,6 +693,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-grid-utils.ts",
           "type": "registry:lib"
         },
@@ -693,6 +725,10 @@
         },
         {
           "path": "src/lib/data-grid-row-models.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/column-label.ts",
           "type": "registry:lib"
         },
         {
@@ -737,6 +773,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "src/lib/column-label.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/lib/data-grid-utils.ts",
           "type": "registry:lib"
         },
@@ -770,6 +810,10 @@
         },
         {
           "path": "src/lib/data-grid-row-models.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/column-label.ts",
           "type": "registry:lib"
         },
         {
@@ -824,6 +868,10 @@
         },
         {
           "path": "src/lib/data-grid-filters.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/column-label.ts",
           "type": "registry:lib"
         },
         {

@@ -14,7 +14,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
-import { getIsGridShortcutTarget } from "@/lib/data-grid-utils";
+import { getColumnLabel, getIsGridShortcutTarget } from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/base/ui/badge";
 import { Button } from "@/registry/bases/base/ui/button";
 import { useDirection } from "@/registry/bases/base/ui/direction";
@@ -98,7 +98,7 @@ function DataGridSortMenuContent<TData extends RowData>({
     for (const column of table.getAllLeafColumns()) {
       if (!column.getCanSort()) continue;
 
-      const label = column.columnDef.meta?.label ?? column.id;
+      const label = getColumnLabel(column);
       labels.set(column.id, label);
 
       if (!sortingIds.has(column.id)) {

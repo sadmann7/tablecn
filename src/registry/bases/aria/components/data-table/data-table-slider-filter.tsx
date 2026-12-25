@@ -7,6 +7,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import {
   getColumnNumberOptions,
   getRangeFilterBounds,
@@ -55,7 +56,7 @@ export function DataTableSliderFilter<TData extends RowData>({
 
 function DataTableSliderFilterContent<TData extends RowData>({
   column,
-  title = column.columnDef.meta?.label ?? column.id,
+  title = getColumnLabel(column),
   columnFilterValue: columnFilterValueProp,
 }: DataTableSliderFilterProps<TData> & {
   columnFilterValue: unknown;
