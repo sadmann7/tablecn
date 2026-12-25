@@ -2415,34 +2415,71 @@ describe("useDataGrid", () => {
         expect(result.current.table.getFocusedCell()?.id).toBe("3_name");
       });
 
-      it("keeps checked rows selected through a re-sort after one value fills them", async () => {
+      it.each(["name", "select"])(
+        "keeps checked rows selected through a re-sort after a fill with the %s cell focused",
+        async (columnId) => {
+          mockClipboard.readText.mockResolvedValue("50");
+          const { result } = renderEditableGrid({
+            columns: [{ id: "select" }, ...testColumns],
+          });
+
+          act(() => {
+            result.current.table.setSorting([{ id: "score", desc: false }]);
+          });
+          act(() => {
+            result.current.table.setFocusedCell("3", columnId);
+          });
+          act(() => {
+            result.current.table.setRowSelection({ "1": true, "3": true });
+          });
+          const getSelectedRowIds = () => [
+            ...new Set(
+              result.current.table.getSelectedCells().map(({ rowId }) => rowId),
+            ),
+          ];
+          expect(getSelectedRowIds()).toEqual(["3", "1"]);
+          await act(async () => {
+            await result.current.table.pasteCells();
+          });
+          expect(getSelectedRowIds()).toEqual(["1", "3"]);
+
+          act(() => {
+            result.current.table.setSorting([{ id: "score", desc: true }]);
+          });
+          expect(getSelectedRowIds().sort()).toEqual(["1", "3"]);
+        },
+      );
+
+      it("selects only the filled row when another row was dropped from the selection", async () => {
         mockClipboard.readText.mockResolvedValue("50");
         const { result } = renderEditableGrid();
 
         act(() => {
           result.current.table.setSorting([{ id: "score", desc: false }]);
         });
-        act(() => {
-          result.current.table.setFocusedCell("3", "name");
-        });
-        act(() => {
-          result.current.table.setRowSelection({ "1": true, "3": true });
-        });
-        const getSelectedRowIds = () => [
-          ...new Set(
-            result.current.table.getSelectedCells().map(({ rowId }) => rowId),
-          ),
-        ];
-        expect(getSelectedRowIds()).toEqual(["3", "1"]);
+        for (const [mode, anchorRowId] of [
+          ["replace", "1"],
+          ["exclude", "2"],
+        ] as const) {
+          act(() => {
+            result.current.table.selectCellRange(
+              {
+                anchorRowId,
+                anchorColumnId: "trick",
+                focusRowId: "2",
+                focusColumnId: "score",
+              },
+              { mode },
+            );
+          });
+        }
         await act(async () => {
           await result.current.table.pasteCells();
         });
-        expect(getSelectedRowIds()).toEqual(["1", "3"]);
-
-        act(() => {
-          result.current.table.setSorting([{ id: "score", desc: true }]);
-        });
-        expect(getSelectedRowIds().sort()).toEqual(["1", "3"]);
+        expect(result.current.table.getSelectedCellIds().sort()).toEqual([
+          "1_score",
+          "1_trick",
+        ]);
       });
 
       it("selects only filled cells when a cell was dropped from checked rows", async () => {

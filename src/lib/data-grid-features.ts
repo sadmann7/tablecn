@@ -2496,7 +2496,9 @@ async function pasteCells(
       const startRange = pastedRanges[0];
       if (
         startRange &&
-        pastedRanges.length > 1 &&
+        (pastedRanges.length > 1 ||
+          (target.filledCellKeys &&
+            table.atoms.cellSelection.get().length > 1)) &&
         !getIsRowOrderFixed(table, targetRowIds)
       ) {
         const isFocusedCellFilled = target.filledCellKeys?.has(
@@ -2513,7 +2515,8 @@ async function pasteCells(
           : startRange;
         const checkedRows = table.atoms.rowSelection.get();
         const isCheckedRowsFill =
-          isFocusedCellFilled &&
+          (isFocusedCellFilled || !getIsDataColumn(focusedCell.column)) &&
+          !!target.filledCellKeys &&
           pastedRanges.length ===
             table.getRowModel().rows.filter((row) => checkedRows[row.id])
               .length &&
