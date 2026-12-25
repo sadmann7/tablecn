@@ -58,6 +58,7 @@ import {
   getIsDataColumn,
   getIsEditableTarget,
   getIsEventOnScrollbar,
+  getIsGridShortcutTarget,
   getIsInPopover,
   getIsSameCellValue,
   getRowDisplayIndex,
@@ -1506,7 +1507,10 @@ function useDataGrid<TData extends RowData>({
         const isInDataGrid = contains(dataGridElement, target);
         const isInSearchInput = target.closest('[role="search"]') !== null;
 
-        if (isInDataGrid || isInSearchInput || !isInInput) {
+        if (
+          getIsGridShortcutTarget(currentTable, target) &&
+          (isInDataGrid || isInSearchInput || !isInInput)
+        ) {
           event.preventDefault();
           event.stopPropagation();
 
