@@ -2182,26 +2182,34 @@ function useDataGrid<TData extends RowData>({
 
         if (relX < leftZoneWidth) {
           const columns = isActuallyRtl
-            ? tbl.getEndVisibleLeafColumns()
+            ? [...tbl.getEndVisibleLeafColumns()]
             : tbl.getStartVisibleLeafColumns();
-          columnId = columns[0]?.id ?? columnIds[0] ?? "";
+          if (isActuallyRtl) columns.reverse();
+          columnId =
+            (columns.find(getIsDataColumn) ?? columns[0])?.id ??
+            columnIds[0] ??
+            "";
           let cx = 0;
           for (const col of columns) {
             if (relX < cx + col.getSize()) {
-              columnId = col.id;
+              if (getIsDataColumn(col)) columnId = col.id;
               break;
             }
             cx += col.getSize();
           }
         } else if (relX > rect.width - rightZoneWidth) {
           const columns = isActuallyRtl
-            ? tbl.getStartVisibleLeafColumns()
+            ? [...tbl.getStartVisibleLeafColumns()]
             : tbl.getEndVisibleLeafColumns();
-          columnId = columns[0]?.id ?? columnIds[columnIds.length - 1] ?? "";
+          if (isActuallyRtl) columns.reverse();
+          columnId =
+            (columns.filter(getIsDataColumn).at(-1) ?? columns.at(-1))?.id ??
+            columnIds[columnIds.length - 1] ??
+            "";
           let cx = rect.width - rightZoneWidth;
           for (const col of columns) {
             if (relX < cx + col.getSize()) {
-              columnId = col.id;
+              if (getIsDataColumn(col)) columnId = col.id;
               break;
             }
             cx += col.getSize();
