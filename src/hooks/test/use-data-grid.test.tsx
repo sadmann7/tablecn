@@ -2482,6 +2482,45 @@ describe("useDataGrid", () => {
         ]);
       });
 
+      it("leaves a dropped checked row unselected when a fill hides the filled row", async () => {
+        mockClipboard.readText.mockResolvedValue("50");
+        const { result } = renderHook(
+          () => {
+            const [data, setData] = useState(testData);
+            return useDataGrid({
+              data,
+              onDataChange: (nextData) => flushSync(() => setData(nextData)),
+              columns: [{ id: "select" }, ...testColumns],
+              getRowId: (row) => row.id,
+              initialState: { columnFilters: [{ id: "name", value: "h" }] },
+            });
+          },
+          { wrapper: createWrapper() },
+        );
+
+        act(() => {
+          result.current.table.setRowSelection({ "1": true, "3": true });
+        });
+        act(() => {
+          result.current.table.selectCellRange(
+            {
+              anchorRowId: "3",
+              anchorColumnId: "select",
+              focusRowId: "3",
+              focusColumnId: "score",
+            },
+            { mode: "exclude" },
+          );
+        });
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+        expect(
+          result.current.table.getRowModel().rows.map((row) => row.id),
+        ).not.toContain("1");
+        expect(result.current.table.getSelectedCellIds()).toEqual([]);
+      });
+
       it("selects only filled cells when a cell was dropped from checked rows", async () => {
         mockClipboard.readText.mockResolvedValue("A");
         const { result } = renderEditableGrid({}, [

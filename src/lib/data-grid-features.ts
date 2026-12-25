@@ -2479,6 +2479,23 @@ async function pasteCells(
           ...cell,
           value: getEmptyValueForColumn(table, cell.columnId),
         }));
+      const isFocusedCellFilled = target.filledCellKeys?.has(
+        getCellKey(focusedCell.row.id, focusedCell.column.id),
+      );
+      const checkedRows = table.atoms.rowSelection.get();
+      const isCheckedRowsFill =
+        (isFocusedCellFilled || !getIsDataColumn(focusedCell.column)) &&
+        !!target.filledCellKeys &&
+        pastedRanges.length ===
+          table.getRowModel().rows.filter((row) => checkedRows[row.id])
+            .length &&
+        pastedRanges.every(
+          (range) =>
+            checkedRows[range.anchorRowId] &&
+            range.anchorColumnId === dataColumnIds[0] &&
+            range.focusColumnId === dataColumnIds.at(-1),
+        );
+
       table.resetCutCellGrid(true);
       runWithReason(table, "paste", () => {
         const store = getCellUpdateStore(table);
@@ -2501,9 +2518,6 @@ async function pasteCells(
             table.atoms.cellSelection.get().length > 1)) &&
         !getIsRowOrderFixed(table, targetRowIds)
       ) {
-        const isFocusedCellFilled = target.filledCellKeys?.has(
-          getCellKey(focusedCell.row.id, focusedCell.column.id),
-        );
         const activeRange: CellSelectionState[number] = target.filledCellKeys
           ? {
               anchorRowId: focusedCell.row.id,
@@ -2513,19 +2527,6 @@ async function pasteCells(
               operation: isFocusedCellFilled ? "include" : "exclude",
             }
           : startRange;
-        const checkedRows = table.atoms.rowSelection.get();
-        const isCheckedRowsFill =
-          (isFocusedCellFilled || !getIsDataColumn(focusedCell.column)) &&
-          !!target.filledCellKeys &&
-          pastedRanges.length ===
-            table.getRowModel().rows.filter((row) => checkedRows[row.id])
-              .length &&
-          pastedRanges.every(
-            (range) =>
-              checkedRows[range.anchorRowId] &&
-              range.anchorColumnId === dataColumnIds[0] &&
-              range.focusColumnId === dataColumnIds.at(-1),
-          );
         if (isCheckedRowsFill) {
           // `useDataGrid` rebuilds the cell selection from the checked rows here.
           table.setRowSelection((rowSelection) => rowSelection);
