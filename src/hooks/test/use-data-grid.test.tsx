@@ -2383,104 +2383,127 @@ describe("useDataGrid", () => {
         expect(getSelectedNames(result)).toEqual(["Aaron", "Zoe"]);
       });
 
-      it("selects only filled rows when one value fills a selection in the sorted column", async () => {
-        mockClipboard.readText.mockResolvedValue("A");
-        const { result } = renderEditableGrid({}, [
-          { id: "1", name: "B", trick: "", score: 1 },
-          { id: "2", name: "A", trick: "", score: 2 },
-          { id: "3", name: "C", trick: "", score: 3 },
-        ]);
-
-        act(() => {
-          result.current.table.setSorting([{ id: "name", desc: false }]);
-        });
-        act(() => {
-          result.current.table.selectCellRange({
-            anchorRowId: "3",
-            anchorColumnId: "name",
-            focusRowId: "1",
-            focusColumnId: "name",
-          });
-        });
-        await act(async () => {
-          await result.current.table.pasteCells();
-        });
-        expect(
-          result.current.table.getRowModel().rows.map((row) => row.id),
-        ).toEqual(["1", "2", "3"]);
-        expect(result.current.table.getSelectedCellIds()).toEqual([
-          "1_name",
-          "3_name",
-        ]);
-        expect(result.current.table.getFocusedCell()?.id).toBe("3_name");
-      });
-
-      it.each(["name", "select"])(
-        "keeps checked rows selected through a re-sort after a fill with the %s cell focused",
-        async (columnId) => {
+      it.each([
+        {
+          view: "sorted",
+          shownIds: ["3", "1", "2"],
+          sorting: [{ id: "score", desc: false }],
+        },
+        {
+          view: "filtered",
+          shownIds: ["1", "3"],
+          columnFilters: [{ id: "name", value: "h" }],
+        },
+      ])(
+        "selects the first written cell after one value fills a $view grid",
+        async ({ shownIds, sorting = [], columnFilters = [] }) => {
           mockClipboard.readText.mockResolvedValue("50");
           const { result } = renderEditableGrid({
-            columns: [{ id: "select" }, ...testColumns],
+            columns: testColumns.map((column) =>
+              column.id === "name"
+                ? { ...column, enableCellEditing: false }
+                : column,
+            ),
+            initialState: { sorting, columnFilters },
           });
+          expect(
+            result.current.table.getRowModel().rows.map((row) => row.id),
+          ).toEqual(shownIds);
+          const [firstRowId = "", secondRowId = ""] = shownIds;
+
+          act(() => {
+            result.current.table.selectCellRange({
+              anchorRowId: secondRowId,
+              anchorColumnId: "score",
+              focusRowId: firstRowId,
+              focusColumnId: "name",
+            });
+          });
+          await act(async () => {
+            await result.current.table.pasteCells();
+          });
+          const firstCellId = `${firstRowId}_trick`;
+          expect(result.current.table.getFocusedCell()?.id).toBe(firstCellId);
+          expect(result.current.table.getSelectedCellIds()).toEqual([
+            firstCellId,
+          ]);
+
+          undo(result);
+          expect(result.current.table.getSelectedCellIds()).toEqual([
+            firstCellId,
+          ]);
+          redo(result);
+          expect(result.current.table.getSelectedCellIds()).toEqual([
+            firstCellId,
+          ]);
+
+          const filledData = result.current.data;
+          act(() => {
+            result.current.table.clearCells(
+              result.current.table.getSelectedCells(),
+            );
+          });
+          expect(result.current.data).toEqual(
+            filledData.map((row) =>
+              row.id === firstRowId ? { ...row, trick: "" } : row,
+            ),
+          );
+        },
+      );
+
+      it.each([
+        { rows: "selected", checkedIds: [] },
+        { rows: "checked", checkedIds: ["1", "2", "3"] },
+      ])(
+        "keeps Delete off a cell dropped from $rows rows after a fill",
+        async ({ checkedIds }) => {
+          mockClipboard.readText.mockResolvedValue("50");
+          const { result } = renderEditableGrid();
 
           act(() => {
             result.current.table.setSorting([{ id: "score", desc: false }]);
           });
           act(() => {
-            result.current.table.setFocusedCell("3", columnId);
+            result.current.table.selectCellRange({
+              anchorRowId: "1",
+              anchorColumnId: "name",
+              focusRowId: "3",
+              focusColumnId: "name",
+            });
           });
           act(() => {
-            result.current.table.setRowSelection({ "1": true, "3": true });
+            if (checkedIds.length > 0) {
+              result.current.table.setRowSelection(
+                Object.fromEntries(checkedIds.map((id) => [id, true])),
+              );
+            }
           });
-          const getSelectedRowIds = () => [
-            ...new Set(
-              result.current.table.getSelectedCells().map(({ rowId }) => rowId),
-            ),
-          ];
-          expect(getSelectedRowIds()).toEqual(["3", "1"]);
-          await act(async () => {
-            await result.current.table.pasteCells();
-          });
-          expect(getSelectedRowIds()).toEqual(["1", "3"]);
-
-          act(() => {
-            result.current.table.setSorting([{ id: "score", desc: true }]);
-          });
-          expect(getSelectedRowIds().sort()).toEqual(["1", "3"]);
-        },
-      );
-
-      it("selects only the filled row when another row was dropped from the selection", async () => {
-        mockClipboard.readText.mockResolvedValue("50");
-        const { result } = renderEditableGrid();
-
-        act(() => {
-          result.current.table.setSorting([{ id: "score", desc: false }]);
-        });
-        for (const [mode, anchorRowId] of [
-          ["replace", "1"],
-          ["exclude", "2"],
-        ] as const) {
           act(() => {
             result.current.table.selectCellRange(
               {
-                anchorRowId,
-                anchorColumnId: "trick",
+                anchorRowId: "2",
+                anchorColumnId: "name",
                 focusRowId: "2",
-                focusColumnId: "score",
+                focusColumnId: "name",
               },
-              { mode },
+              { mode: "exclude" },
             );
           });
-        }
-        await act(async () => {
-          await result.current.table.pasteCells();
-        });
-        expect(result.current.table.getSelectedCellIds().sort()).toEqual([
-          "1_score",
-          "1_trick",
-        ]);
-      });
+          expect(result.current.table.getFocusedCell()?.id).toBe("2_name");
+          await act(async () => {
+            await result.current.table.pasteCells();
+          });
+          act(() => {
+            result.current.table.clearCells(
+              result.current.table.getSelectedCells(),
+            );
+          });
+          expect(getNames(result).filter((name) => name === "")).toHaveLength(
+            1,
+          );
+          expect(result.current.data[1]?.name).toBe("Rodney Mullen");
+        },
+      );
 
       it("leaves a dropped checked row unselected when a fill hides the filled row", async () => {
         mockClipboard.readText.mockResolvedValue("50");
@@ -2556,93 +2579,6 @@ describe("useDataGrid", () => {
             .filter(({ rowId }) => rowId === "2"),
         ).toEqual([]);
       });
-
-      it("selects only checked rows after a fill when a cell was dropped and put back", async () => {
-        mockClipboard.readText.mockResolvedValue("50");
-        const { result } = renderEditableGrid({}, [
-          { id: "1", name: "A", trick: "", score: 1 },
-          { id: "2", name: "B", trick: "", score: 50 },
-          { id: "3", name: "C", trick: "", score: 2 },
-        ]);
-
-        act(() => {
-          result.current.table.setSorting([{ id: "score", desc: false }]);
-        });
-        act(() => {
-          result.current.table.setRowSelection({ "1": true, "3": true });
-        });
-        for (const mode of ["exclude", "include"] as const) {
-          act(() => {
-            result.current.table.selectCellRange(
-              {
-                anchorRowId: "1",
-                anchorColumnId: "trick",
-                focusRowId: "1",
-                focusColumnId: "trick",
-              },
-              { mode },
-            );
-          });
-        }
-        await act(async () => {
-          await result.current.table.pasteCells();
-        });
-        expect(
-          result.current.table.getRowModel().rows.map((row) => row.id),
-        ).toEqual(["1", "2", "3"]);
-        expect(
-          new Set(
-            result.current.table.getSelectedCells().map(({ rowId }) => rowId),
-          ),
-        ).toEqual(new Set(["1", "3"]));
-      });
-
-      it.each([
-        { name: "a cell", columnId: "name", checkedIds: ["1", "2", "3"] },
-        { name: "a whole row", columnId: "score", checkedIds: ["1", "2", "3"] },
-        {
-          name: "a cell in another row",
-          columnId: "name",
-          checkedIds: ["1", "3"],
-        },
-      ])(
-        "leaves $name dropped from checked rows unselected after a fill",
-        async ({ columnId, checkedIds }) => {
-          mockClipboard.readText.mockResolvedValue("50");
-          const { result } = renderEditableGrid();
-
-          act(() => {
-            result.current.table.setSorting([{ id: "score", desc: false }]);
-          });
-          act(() => {
-            result.current.table.setFocusedCell("2", "name");
-          });
-          act(() => {
-            result.current.table.setRowSelection(
-              Object.fromEntries(checkedIds.map((id) => [id, true])),
-            );
-          });
-          act(() => {
-            result.current.table.selectCellRange(
-              {
-                anchorRowId: "2",
-                anchorColumnId: "name",
-                focusRowId: "2",
-                focusColumnId: columnId,
-              },
-              { mode: "exclude" },
-            );
-          });
-          const filled = result.current.table.getSelectedCellIds();
-          await act(async () => {
-            await result.current.table.pasteCells();
-          });
-          expect(result.current.data[1]?.name).toBe("Rodney Mullen");
-          expect(result.current.table.getSelectedCellIds().sort()).toEqual(
-            filled.sort(),
-          );
-        },
-      );
 
       it("selects only the first row after a large paste behind a sort", async () => {
         const data = Array.from({ length: 101 }, (_, index) => ({

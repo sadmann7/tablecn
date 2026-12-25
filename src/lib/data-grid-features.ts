@@ -2399,13 +2399,22 @@ async function pasteCells(
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
     const startRowId = targetRowIds[0];
-    if (!startRowId) return;
+    const startColumnId = dataColumnIds[target.columnIndex];
+    if (!startRowId || !startColumnId) return;
     const pastedRanges: CellSelectionState = [];
     let endColumnIndex = target.columnIndex;
 
     for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
       const rowId = targetRowIds[pasteRowIndex];
       if (!rowId) break;
+
+      const pastedRange = {
+        anchorRowId: rowId,
+        anchorColumnId: startColumnId,
+        focusRowId: rowId,
+        focusColumnId: startColumnId,
+      };
+      pastedRanges.push(pastedRange);
 
       for (const [pasteColumnIndex, text] of pasteRow.entries()) {
         const columnIndex = target.columnIndex + pasteColumnIndex;
@@ -2418,20 +2427,7 @@ async function pasteCells(
           continue;
         }
 
-        const lastRange = pastedRanges.at(-1);
-        if (
-          lastRange?.anchorRowId === rowId &&
-          lastRange.focusColumnId === dataColumnIds[columnIndex - 1]
-        ) {
-          lastRange.focusColumnId = columnId;
-        } else {
-          pastedRanges.push({
-            anchorRowId: rowId,
-            anchorColumnId: columnId,
-            focusRowId: rowId,
-            focusColumnId: columnId,
-          });
-        }
+        pastedRange.focusColumnId = columnId;
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
@@ -2479,23 +2475,6 @@ async function pasteCells(
           ...cell,
           value: getEmptyValueForColumn(table, cell.columnId),
         }));
-      const isFocusedCellFilled = target.filledCellKeys?.has(
-        getCellKey(focusedCell.row.id, focusedCell.column.id),
-      );
-      const checkedRows = table.atoms.rowSelection.get();
-      const isCheckedRowsFill =
-        (isFocusedCellFilled || !getIsDataColumn(focusedCell.column)) &&
-        !!target.filledCellKeys &&
-        pastedRanges.length ===
-          table.getRowModel().rows.filter((row) => checkedRows[row.id])
-            .length &&
-        pastedRanges.every(
-          (range) =>
-            checkedRows[range.anchorRowId] &&
-            range.anchorColumnId === dataColumnIds[0] &&
-            range.focusColumnId === dataColumnIds.at(-1),
-        );
-
       table.resetCutCellGrid(true);
       runWithReason(table, "paste", () => {
         const store = getCellUpdateStore(table);
@@ -2507,48 +2486,25 @@ async function pasteCells(
         }
       });
 
-      const startColumnId = dataColumnIds[target.columnIndex];
-      const endColumnId = dataColumnIds[endColumnIndex];
-      const endRowId = pastedRanges.at(-1)?.anchorRowId;
-      const startRange = pastedRanges[0];
-      if (
-        startRange &&
-        (pastedRanges.length > 1 ||
-          (target.filledCellKeys &&
-            table.atoms.cellSelection.get().length > 1)) &&
-        !getIsRowOrderFixed(table, targetRowIds)
-      ) {
-        const activeRange: CellSelectionState[number] = target.filledCellKeys
-          ? {
-              anchorRowId: focusedCell.row.id,
-              anchorColumnId: focusedCell.column.id,
-              focusRowId: focusedCell.row.id,
-              focusColumnId: focusedCell.column.id,
-              operation: isFocusedCellFilled ? "include" : "exclude",
-            }
-          : startRange;
-        if (isCheckedRowsFill) {
-          // `useDataGrid` rebuilds the cell selection from the checked rows here.
-          table.setRowSelection((rowSelection) => rowSelection);
-        } else {
-          table.setCellSelection(
-            pastedRanges.length > MAX_PASTED_RANGES
-              ? [activeRange]
-              : [...pastedRanges, activeRange],
-          );
+      const isRowOrderFixed = getIsRowOrderFixed(table, targetRowIds);
+      const firstUpdate = updates[0];
+      if (target.filledCellKeys) {
+        if (firstUpdate && !isRowOrderFixed) {
+          table.setFocusedCell(firstUpdate.rowId, firstUpdate.columnId);
         }
-      } else if (
-        !target.filledCellKeys &&
-        startColumnId &&
-        endRowId &&
-        endColumnId
-      ) {
+      } else if (isRowOrderFixed) {
         table.selectCellRange({
           anchorRowId: startRowId,
           anchorColumnId: startColumnId,
-          focusRowId: endRowId,
-          focusColumnId: endColumnId,
+          focusRowId: targetRowIds.at(-1) ?? startRowId,
+          focusColumnId: dataColumnIds[endColumnIndex] ?? startColumnId,
         });
+      } else {
+        table.setCellSelection(
+          pastedRanges.length > MAX_PASTED_RANGES
+            ? pastedRanges.slice(0, 1)
+            : pastedRanges.reverse(),
+        );
       }
 
       notify?.({
@@ -2582,14 +2538,12 @@ async function pasteCells(
 
 function getIsRowOrderFixed(table: DataGridInstance, rowIds: string[]) {
   const { rows } = table.getRowModel();
-  if (
-    table.atoms.sorting.get().length > 0 ||
-    rows !== table.getCoreRowModel().rows
-  ) {
-    return false;
-  }
   const startIndex = rows.findIndex((row) => row.id === rowIds[0]);
-  return rowIds.every((rowId, index) => rows[startIndex + index]?.id === rowId);
+  return (
+    table.atoms.sorting.get().length === 0 &&
+    rows === table.getCoreRowModel().rows &&
+    rowIds.every((rowId, index) => rows[startIndex + index]?.id === rowId)
+  );
 }
 
 function getPasteErrorMessage(text: string) {
