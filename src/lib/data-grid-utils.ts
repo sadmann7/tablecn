@@ -1679,13 +1679,19 @@ export function getIsGridShortcutTarget<TData extends RowData>(
   table: Table<DataGridFeatures, TData>,
   target: EventTarget | null,
 ) {
+  const gridRef = gridRefsByStore.get(table.store);
+  if (gridRef?.current && !getIsShown(gridRef.current)) return false;
   const owner = getShortcutOwner(
     target instanceof Element ? target : document.body,
   );
   if (!owner) return true;
   if (!(owner instanceof Element)) return owner === table.store;
-  const gridRef = gridRefsByStore.get(table.store);
   return !gridRef || owner === gridRef.current;
+}
+
+// Safari before 17.4 has no `checkVisibility`.
+function getIsShown(element: Element) {
+  return element.checkVisibility?.() ?? true;
 }
 
 function getShortcutOwner(target: Element) {
@@ -1698,7 +1704,7 @@ function getShortcutOwner(target: Element) {
   while (element) {
     const grids = Array.from(
       element.querySelectorAll(DATA_GRID_SELECTOR),
-    ).filter((grid) => grid.checkVisibility());
+    ).filter(getIsShown);
     if (grids.length > 0) {
       const nextGrid = grids.find((grid) => getIsBefore(origin, grid));
       return nextGrid ?? grids[0];

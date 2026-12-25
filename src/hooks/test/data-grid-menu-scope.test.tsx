@@ -422,6 +422,39 @@ describe.each([
         expect(tables.get("Second")?.getSearchOpen()).toBe(true);
       });
 
+      it("takes no shortcut through its own toolbar", async () => {
+        render(
+          <TooltipProvider>
+            <div>
+              <button type="button">Outside</button>
+              <div style={{ display: "none" }}>
+                <Grid label="First" />
+              </div>
+            </div>
+            <Grid label="Second" />
+          </TooltipProvider>,
+        );
+        await press(screen.getByRole("button", { name: "Outside" }), "f", {
+          shiftKey: false,
+        });
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(false);
+      });
+
+      it("still finds the grid in a browser that can't say what is shown", async () => {
+        const { checkVisibility } = Element.prototype;
+        Reflect.deleteProperty(Element.prototype, "checkVisibility");
+        try {
+          renderGrids();
+          await press(document.body, "f", { shiftKey: false });
+        } finally {
+          Element.prototype.checkVisibility = checkVisibility;
+        }
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(true);
+        expect(tables.get("Second")?.getSearchOpen()).toBe(false);
+      });
+
       it("leaves undo to the grid that is", async () => {
         renderWithHiddenGrid();
         for (const table of tables.values()) {
