@@ -41,6 +41,7 @@ import {
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
+  getHasDateObjects,
   getLineCount,
   getNumberCellValue,
   getOptionCellValue,
@@ -772,10 +773,10 @@ export function MultiSelectCell<TData extends RowData>(
   );
 
   const removeValue = React.useCallback(
-    (valueToRemove: string, event?: React.MouseEvent) => {
+    (valueToRemove: string, event: React.MouseEvent) => {
       if (readOnly) return;
-      event?.stopPropagation();
-      event?.preventDefault();
+      event.stopPropagation();
+      event.preventDefault();
       commitValues(selectedValues.filter((v) => v !== valueToRemove));
     },
     [readOnly, commitValues, selectedValues],
@@ -994,7 +995,11 @@ export function DateCell<TData extends RowData>(
     (date: Date | undefined) => {
       if (!date || readOnly) return;
 
-      cell.setValue(formatDateToString(date));
+      cell.setValue(
+        getHasDateObjects(cell.table, cell.column.id)
+          ? date
+          : formatDateToString(date),
+      );
       cell.table.stopEditing();
     },
     [cell, readOnly],
@@ -1436,9 +1441,7 @@ export function FileCell<TData extends RowData>(
                         data-pending={isFilePending ? "" : undefined}
                         className="flex items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5 data-pending:opacity-60"
                       >
-                        {FileIcon && (
-                          <FileIcon className="size-4 shrink-0 text-muted-foreground" />
-                        )}
+                        <FileIcon className="size-4 shrink-0 text-muted-foreground" />
                         <div className="flex-1 overflow-hidden">
                           <p className="truncate text-sm">{file.name}</p>
                           <p className="text-xs text-muted-foreground">
@@ -1513,7 +1516,7 @@ export function FileCell<TData extends RowData>(
                 variant="secondary"
                 className={cn(CELL_BADGE_CLASS_NAME, "gap-1")}
               >
-                {FileIcon && <FileIcon className="size-3 shrink-0" />}
+                <FileIcon className="size-3 shrink-0" />
                 <span dir="auto" className="max-w-25 truncate">
                   {file.name}
                 </span>

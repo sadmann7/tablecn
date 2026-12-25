@@ -8,6 +8,7 @@ const BASES_SPECS = [
   "**/a11y.spec.ts",
   "**/data-grid-checked-rows.spec.ts",
   "**/data-grid-column-header.spec.ts",
+  "**/data-grid-drag-pinned.spec.ts",
   "**/data-grid-editor-pinned.spec.ts",
   "**/hide-column.spec.ts",
 ];

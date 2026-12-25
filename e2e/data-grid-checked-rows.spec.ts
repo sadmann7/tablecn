@@ -137,6 +137,8 @@ function getCheckedRows(page: Page) {
 async function copyValues(page: Page) {
   await page.evaluate(() => navigator.clipboard.writeText(""));
   await expect(page.getByRole("menu")).toHaveCount(0);
+  // Radix returns focus to the grid a moment after its menu is gone.
+  await expect(page.locator("[role=grid]:focus-within")).toHaveCount(1);
   await page.keyboard.press("ControlOrMeta+c");
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))

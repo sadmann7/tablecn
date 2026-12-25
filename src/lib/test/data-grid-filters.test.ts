@@ -44,6 +44,38 @@ describe("getFilterFn", () => {
     ).toBe(false);
   });
 
+  it("leaves empty cells out of number comparisons", () => {
+    const filters: FilterValue[] = [
+      { operator: "greaterThan", value: 5 },
+      { operator: "greaterThanOrEqual", value: 5 },
+      { operator: "lessThan", value: 5 },
+      { operator: "lessThanOrEqual", value: 5 },
+      { operator: "isBetween", value: 1, endValue: 100 },
+    ];
+
+    for (const filter of filters) {
+      for (const cellValue of [null, undefined, "", Number.NaN]) {
+        expect(matches(cellValue, filter), filter.operator).toBe(false);
+      }
+    }
+    expect(matches(0, { operator: "lessThan", value: 5 })).toBe(true);
+    expect(matches(0, { operator: "isBetween", value: -1, endValue: 1 })).toBe(
+      true,
+    );
+  });
+
+  it("shows every row until a number range has both ends", () => {
+    expect(matches(null, { operator: "isBetween", value: 1 })).toBe(true);
+    expect(matches(0, { operator: "isBetween", value: 1 })).toBe(true);
+    expect(
+      matches(null, {
+        operator: "isBetween",
+        value: undefined,
+        endValue: 100,
+      }),
+    ).toBe(true);
+  });
+
   it("should compare dates only for date operators", () => {
     expect(
       matches("2021-03-04", { operator: "after", value: "2021-01-01" }),
