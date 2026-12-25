@@ -2354,7 +2354,10 @@ async function pasteCells(
         }
         addedRowCount = newRows.length;
         targetRowIds.push(
-          ...(await waitForAddedRows(table, addedRowIds, previousRowIds)),
+          ...(await waitForAddedRows(table, addedRowIds, previousRowIds)).slice(
+            0,
+            rowsNeeded,
+          ),
         );
       }
     }
@@ -2500,10 +2503,11 @@ async function pasteCells(
           focusColumnId: dataColumnIds[endColumnIndex] ?? startColumnId,
         });
       } else {
+        const firstRange = pastedRanges.slice(0, 1);
         table.setCellSelection(
           pastedRanges.length > MAX_PASTED_RANGES
-            ? pastedRanges.slice(0, 1)
-            : pastedRanges.reverse(),
+            ? firstRange
+            : [...pastedRanges.slice(1), ...firstRange],
         );
       }
 
