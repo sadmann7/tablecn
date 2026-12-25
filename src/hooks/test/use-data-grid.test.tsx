@@ -2481,6 +2481,46 @@ describe("useDataGrid", () => {
         ).toEqual([]);
       });
 
+      it("selects only checked rows after a fill when a cell was dropped and put back", async () => {
+        mockClipboard.readText.mockResolvedValue("50");
+        const { result } = renderEditableGrid({}, [
+          { id: "1", name: "A", trick: "", score: 1 },
+          { id: "2", name: "B", trick: "", score: 50 },
+          { id: "3", name: "C", trick: "", score: 2 },
+        ]);
+
+        act(() => {
+          result.current.table.setSorting([{ id: "score", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setRowSelection({ "1": true, "3": true });
+        });
+        for (const mode of ["exclude", "include"] as const) {
+          act(() => {
+            result.current.table.selectCellRange(
+              {
+                anchorRowId: "1",
+                anchorColumnId: "trick",
+                focusRowId: "1",
+                focusColumnId: "trick",
+              },
+              { mode },
+            );
+          });
+        }
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+        expect(
+          result.current.table.getRowModel().rows.map((row) => row.id),
+        ).toEqual(["1", "2", "3"]);
+        expect(
+          new Set(
+            result.current.table.getSelectedCells().map(({ rowId }) => rowId),
+          ),
+        ).toEqual(new Set(["1", "3"]));
+      });
+
       it("selects only the first row after a large paste behind a sort", async () => {
         const data = Array.from({ length: 101 }, (_, index) => ({
           id: String(index),
