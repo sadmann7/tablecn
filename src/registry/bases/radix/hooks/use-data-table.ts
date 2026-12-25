@@ -42,7 +42,6 @@ import {
   asFilterItems,
   DEFAULT_PAGE_SIZE_OPTIONS,
   getActiveFilters,
-  getRowFacets,
 } from "@/lib/data-table-utils";
 
 const TYPING_DEBOUNCE_MS = 300;
@@ -85,16 +84,13 @@ type DataTableBaseProps<TData extends RowData> = Omit<
 > & {
   data: readonly TData[] | undefined;
   isFetching?: boolean;
+  facets?: DataTableFacets;
 };
-
-type FacetColumnId<TConfig extends AnyDataTableConfig> =
-  InferDataTableQuery<TConfig>["filters"][number]["id"];
 
 interface LocalQueryProps {
   queryState?: undefined;
   mode?: undefined;
   rowCount?: undefined;
-  facets?: DataTableFacets | true;
   enableGlobalFilter?: boolean;
   pageSizeOptions?: readonly number[];
   initialState?: InitialTableState;
@@ -121,12 +117,10 @@ type UseDataTableProps<
     | (ControlledQueryProps<TData, TConfig> & {
         mode?: "server";
         rowCount?: number;
-        facets?: DataTableFacets<FacetColumnId<TConfig>>;
       })
     | (ControlledQueryProps<TData, TConfig> & {
         mode: "client";
         rowCount?: never;
-        facets?: DataTableFacets<FacetColumnId<TConfig>> | true;
       })
   );
 
@@ -182,23 +176,14 @@ function useDataTable<
   const isManual = resolved !== undefined && mode !== "client";
   const configColumns = resolved?.columns;
 
-  const [rowFacets, setRowFacets] = React.useState<DataTableFacets>();
-  const columnFacets = facets === true ? rowFacets : facets;
-
-  const ruledColumns = React.useMemo(
-    () =>
-      configColumns
-        ? columns.map((column) => applyColumnConfig(column, configColumns))
-        : columns.map(applyLocalColumnRules),
-    [columns, configColumns],
-  );
-  const tableColumns = React.useMemo(
-    () =>
-      columnFacets
-        ? ruledColumns.map((column) => applyColumnFacet(column, columnFacets))
-        : ruledColumns,
-    [ruledColumns, columnFacets],
-  );
+  const tableColumns = React.useMemo(() => {
+    const ruledColumns = configColumns
+      ? columns.map((column) => applyColumnConfig(column, configColumns))
+      : columns.map(applyLocalColumnRules);
+    return facets
+      ? ruledColumns.map((column) => applyColumnFacet(column, facets))
+      : ruledColumns;
+  }, [columns, configColumns, facets]);
 
   const warnedKeysRef = React.useRef(new Set<string>());
   React.useEffect(() => {
@@ -509,13 +494,6 @@ function useDataTable<
     },
     selectTableState,
   );
-
-  if (facets === true && data !== undefined) {
-    const nextFacets = getRowFacets(table);
-    if (JSON.stringify(nextFacets) !== JSON.stringify(rowFacets)) {
-      setRowFacets(nextFacets);
-    }
-  }
 
   React.useLayoutEffect(() => {
     if (isManual) {

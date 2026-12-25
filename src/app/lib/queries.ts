@@ -5,7 +5,6 @@ import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 
 import type { InferDataTableQuery } from "@/lib/data-table-config";
-import type { DataTableFacets } from "@/lib/data-table-types";
 
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
@@ -95,20 +94,25 @@ export async function getTaskFacets({
       );
   }
 
-  const [status, priority, [hours]] = await Promise.all([
+  const [status, priority, estimatedHours] = await Promise.all([
     getCounts("status"),
     getCounts("priority"),
-    db
-      .select({
-        min: min(tasks.estimatedHours),
-        max: max(tasks.estimatedHours),
-      })
-      .from(tasks),
+    getEstimatedHoursRange(),
   ]);
 
   return {
     status,
     priority,
-    estimatedHours: [hours?.min ?? 0, hours?.max ?? 0],
-  } satisfies DataTableFacets;
+    estimatedHours,
+  };
+}
+
+export async function getEstimatedHoursRange(): Promise<[number, number]> {
+  cacheLife("hours");
+  cacheTag("estimated-hours-range");
+
+  const [range] = await db
+    .select({ min: min(tasks.estimatedHours), max: max(tasks.estimatedHours) })
+    .from(tasks);
+  return [range?.min ?? 0, range?.max ?? 0];
 }

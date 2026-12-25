@@ -109,27 +109,6 @@ describe.each(bases)(
       );
     }
 
-    function RowsTable() {
-      const { table } = useDataTable({
-        columns,
-        data,
-        facets: true,
-      });
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => table.getColumn("priority")?.setFilterValue(["low"])}
-          >
-            Low only
-          </button>
-          <DataTable table={table}>
-            <DataTableToolbar table={table} />
-          </DataTable>
-        </>
-      );
-    }
-
     it("keeps the counts in meta until facets arrive, then prefers facets", () => {
       const { rerender } = render(<ServerTable />);
       openFilter("Status");
@@ -173,29 +152,6 @@ describe.each(bases)(
       openFilter("Hours");
       expect(screen.getByLabelText("From")).toHaveProperty("value", "3");
       expect(screen.getByLabelText("to")).toHaveProperty("value", "40");
-    });
-
-    it.each([
-      ["Status", ["Todo1", "Done1"]],
-      ["Priority", ["High1", "Low2"]],
-    ])(
-      "counts %s within the other filters with `facets: true`",
-      (name, counts) => {
-        render(<RowsTable />);
-        fireEvent.click(screen.getByText("Low only"));
-
-        openFilter(name);
-        expect(getOptions()).toEqual(counts);
-      },
-    );
-
-    it("keeps the range of every row with `facets: true`", () => {
-      render(<RowsTable />);
-      fireEvent.click(screen.getByText("Low only"));
-
-      openFilter("Hours");
-      expect(screen.getByLabelText("From")).toHaveProperty("value", "2");
-      expect(screen.getByLabelText("to")).toHaveProperty("value", "9");
     });
   },
 );

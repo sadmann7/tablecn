@@ -205,11 +205,7 @@ export function applyColumnFacet<TData extends RowData>(
     };
   }
 
-  const columnId = getColumnId(column);
-  const facet =
-    columnId !== undefined && Object.hasOwn(facets, columnId)
-      ? facets[columnId]
-      : undefined;
+  const facet = facets[getColumnId(column) ?? ""];
   if (!facet) return column;
 
   if (Array.isArray(facet)) {
@@ -226,7 +222,7 @@ export function applyColumnFacet<TData extends RowData>(
       ...column.meta,
       options: column.meta?.options?.map((option) => ({
         ...option,
-        count: Object.hasOwn(facet, option.value) ? facet[option.value] : 0,
+        count: facet[option.value] ?? 0,
       })),
     },
   };

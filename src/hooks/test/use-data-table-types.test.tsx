@@ -133,22 +133,7 @@ function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
     mode: "client",
     columns,
     data: rows,
-    facets: true,
-  });
-  useDataTable({ columns, data: rows, facets: true });
-  useDataTable({
-    queryState,
-    columns,
-    data: rows,
-    // @ts-expect-error A misspelled column.
-    facets: { statsu: { todo: 1 } },
-  });
-  useDataTable({
-    queryState,
-    columns,
-    data: rows,
-    // @ts-expect-error A server table only has the current page's rows to count.
-    facets: true,
+    facets: { status: { todo: 1 } },
   });
 
   useDataTable({

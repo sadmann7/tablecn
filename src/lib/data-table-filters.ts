@@ -27,7 +27,6 @@ import {
   getIsPlainFilter,
   getPlainFilterValue,
   parseFilterDate,
-  parseNumber,
   stringifyFilterValue,
 } from "@/lib/data-table-utils";
 
@@ -207,6 +206,11 @@ function endOfDay(time: number) {
   const date = new Date(time);
   date.setHours(23, 59, 59, 999);
   return date.getTime();
+}
+
+function parseNumber(value: unknown) {
+  if (value === "" || value == null) return Number.NaN;
+  return typeof value === "number" ? value : Number(value);
 }
 
 function compare(

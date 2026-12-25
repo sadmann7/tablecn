@@ -198,7 +198,6 @@ const { table } = useDataTable({
 - The table works without \`facets\`, so pass \`undefined\` until they load. An option missing from its column's counts shows 0.
 - \`facets\` win over \`count\` on an option and over \`min\` and \`max\` in \`meta\`. Set \`min\` and \`max\` too when a number column's facets load late, so its filter is a slider from the start instead of turning into one.
 - Pass the same object until the facets change, as with \`columns\`. A new object on every render rebuilds the columns each time.
-- With \`mode: "client"\`, or without \`queryState\`, \`facets: true\` works them out from the rows. Counts apply every filter except the column's own, and ranges cover every row.
 
 ### Other places to keep the query
 

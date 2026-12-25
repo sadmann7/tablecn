@@ -10,7 +10,12 @@ import {
   TasksTableControlMenuSkeleton,
 } from "./components/tasks-table-control-menu";
 import { TasksTableSkeleton } from "./components/tasks-table-skeleton";
-import { getRecentTasks, getTaskFacets, getTasks } from "./lib/queries";
+import {
+  getEstimatedHoursRange,
+  getRecentTasks,
+  getTaskFacets,
+  getTasks,
+} from "./lib/queries";
 import { searchParamsCache, tasksTableConfig } from "./lib/validations";
 
 export default function IndexPage(props: PageProps<"/">) {
@@ -33,8 +38,18 @@ async function TasksTableWrapper(props: PageProps<"/">) {
   const { dataMode, dir, filterMode } = searchParamsCache.parse(searchParams);
 
   if (dataMode === "client") {
-    const data = await getRecentTasks();
-    return <TasksClientTable data={data} dir={dir} filterMode={filterMode} />;
+    const [data, estimatedHours] = await Promise.all([
+      getRecentTasks(),
+      getEstimatedHoursRange().catch(() => undefined),
+    ]);
+    return (
+      <TasksClientTable
+        data={data}
+        estimatedHours={estimatedHours}
+        dir={dir}
+        filterMode={filterMode}
+      />
+    );
   }
 
   const query = tasksTableConfig.parse(searchParams);

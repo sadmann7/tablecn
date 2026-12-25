@@ -114,8 +114,9 @@ export interface DataTableQuery<
   globalFilter: string;
 }
 
-export type DataTableFacets<TColumnId extends string = string> = Partial<
-  Record<TColumnId, Record<string, number> | [min: number, max: number]>
+export type DataTableFacets = Record<
+  string,
+  Record<string, number> | [min: number, max: number] | undefined
 >;
 
 export interface DataTableRowAction<TData extends RowData> {
