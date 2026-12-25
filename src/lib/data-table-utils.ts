@@ -171,21 +171,36 @@ export function getRowFacets<TData extends RowData>(
   for (const column of table.getAllLeafColumns()) {
     const { meta } = column.columnDef;
     if (getColumnNumberOptions(meta)) {
-      const [min, max] = column.getFacetedMinMaxValues() ?? [];
-      if (typeof min === "number" && typeof max === "number") {
-        facets[column.id] = [min, max];
-      }
+      const range = getColumnRange(table, column.id);
+      if (range) facets[column.id] = range;
     } else if (getColumnSelectOptions(meta).length > 0) {
-      facets[column.id] = Object.fromEntries(
-        [...column.getFacetedUniqueValues()].map(([value, count]) => [
-          stringifyFilterValue(value),
-          count,
-        ]),
-      );
+      const counts = new Map<string, number>();
+      for (const [value, count] of column.getFacetedUniqueValues()) {
+        const key = stringifyFilterValue(value);
+        counts.set(key, (counts.get(key) ?? 0) + count);
+      }
+      facets[column.id] = Object.fromEntries(counts);
     }
   }
 
   return facets;
+}
+
+function getColumnRange<TData extends RowData>(
+  table: Table<DataTableFeatures, TData>,
+  columnId: string,
+): [number, number] | undefined {
+  let min = Infinity;
+  let max = -Infinity;
+
+  for (const row of table.getPreFilteredRowModel().flatRows) {
+    const value = row.getValue(columnId);
+    if (typeof value !== "number" || Number.isNaN(value)) continue;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+
+  return min > max ? undefined : [min, max];
 }
 
 export function getDefaultFilter<TData extends RowData>(

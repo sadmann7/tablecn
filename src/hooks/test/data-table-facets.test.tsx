@@ -1,4 +1,6 @@
-import { createColumnHelper } from "@tanstack/react-table";
+import type * as React from "react";
+
+import { type Column, createColumnHelper } from "@tanstack/react-table";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -186,12 +188,23 @@ describe.each(bases)(
         expect(getOptions()).toEqual(counts);
       },
     );
+
+    it("keeps the range of every row with `facets: true`", () => {
+      render(<RowsTable />);
+      fireEvent.click(screen.getByText("Low only"));
+
+      openFilter("Hours");
+      expect(screen.getByLabelText("From")).toHaveProperty("value", "2");
+      expect(screen.getByLabelText("to")).toHaveProperty("value", "9");
+    });
   },
 );
 
-function getColumns(
-  Header: typeof RadixColumnHeader | typeof BaseColumnHeader,
-) {
+type HeaderComponent = (props: {
+  column: Column<DataTableFeatures, Task, string>;
+}) => React.ReactNode;
+
+function getColumns(Header: HeaderComponent) {
   return columnHelper.columns([
     columnHelper.accessor("status", {
       header: ({ column }) => <Header column={column} />,

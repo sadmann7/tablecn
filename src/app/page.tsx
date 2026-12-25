@@ -38,9 +38,10 @@ async function TasksTableWrapper(props: PageProps<"/">) {
   }
 
   const query = tasksTableConfig.parse(searchParams);
+  const { filters, joinOperator } = query;
   const [tasks, facets] = await Promise.all([
     getTasks(query).catch(() => ({ error: "The tasks couldn't be loaded." })),
-    getTaskFacets(query).catch(() => undefined),
+    getTaskFacets({ filters, joinOperator }).catch(() => undefined),
   ]);
 
   return (
