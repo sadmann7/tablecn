@@ -1,16 +1,18 @@
 import { virtual } from "@guidepup/virtual-screen-reader";
-import { createColumnHelper } from "@tanstack/react-table";
+import { createColumnHelper, useTable } from "@tanstack/react-table";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DataTableFeatures } from "@/lib/data-table-features";
-
 import {
   createDataTableConfig,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
+import {
+  type DataTableFeatures,
+  dataTableFeatures,
+} from "@/lib/data-table-features";
 import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
 import { DataTableToolbar as AriaDataTableToolbar } from "@/registry/bases/aria/components/data-table/data-table-toolbar";
 import * as ariaHooks from "@/registry/bases/aria/hooks/use-data-table";
@@ -107,6 +109,7 @@ const columns = columnHelper.columns([
 ]);
 
 type Query = InferDataTableQuery<typeof config>;
+type TaskTable = ReturnType<typeof radixHooks.useDataTable<Task>>["table"];
 
 interface AsyncProps {
   data: Task[] | undefined;
@@ -141,6 +144,67 @@ describe.each(bases)("useDataTable async states ($name)", (ui) => {
 
     expect(getTable(ui).getAttribute("aria-busy")).toBe("true");
     expect(screen.getByText("Task 1")).toBeDefined();
+  });
+
+  it.each([
+    {
+      name: "search",
+      type: (table: TaskTable, text: string) => table.setGlobalFilter(text),
+    },
+    {
+      name: "a text filter",
+      type: (table: TaskTable, text: string) =>
+        table.getColumn("title")?.setFilterValue(text),
+    },
+  ])("dims the rows for a request but not while $name waits", ({ type }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const props = { data: tasks.slice(0, 2), rowCount: 6 };
+    const { rerender, getInstance } = renderAsync(ui, props);
+
+    act(() => type(getInstance(), "T"));
+    expect(getTable(ui).getAttribute("aria-busy")).toBe("true");
+    expect(getIsDimmed(ui)).toBe(false);
+
+    advance(300);
+    rerender({ ...props, isFetching: true });
+    expect(getIsDimmed(ui)).toBe(true);
+
+    act(() => type(getInstance(), "Ta"));
+    expect(getIsDimmed(ui)).toBe(true);
+
+    rerender({ ...props, isFetching: false });
+    expect(getTable(ui).getAttribute("aria-busy")).toBe("true");
+    expect(getIsDimmed(ui)).toBe(false);
+  });
+
+  it("keeps the rows of a failed refresh dimmed while typed text waits", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { getInstance } = renderAsync(ui, {
+      data: tasks.slice(0, 2),
+      rowCount: 6,
+      error: new Error("Server is down."),
+    });
+    expect(getIsDimmed(ui)).toBe(true);
+
+    act(() => getInstance().setGlobalFilter("T"));
+
+    expect(getInstance().options.status).toBe("refreshing");
+    expect(getIsDimmed(ui)).toBe(true);
+  });
+
+  it("dims the rows for a refreshing status set without isFetching", () => {
+    function Harness() {
+      const table = useTable({
+        features: dataTableFeatures,
+        columns,
+        data: tasks,
+        status: "refreshing",
+      });
+      return <ui.DataTable aria-label="Tasks" table={table} />;
+    }
+    render(<Harness />);
+
+    expect(getIsDimmed(ui)).toBe(true);
   });
 
   it("shows skeleton rows while the data is undefined, even after rows", () => {
@@ -827,6 +891,7 @@ describe.each(bases)(
       advance(100);
       expect(app.getQuery().page).toBe(2);
       expect(app.getTable().options.status).toBe("refreshing");
+      expect(app.getTable().options.isFetching).toBe(true);
       advance(800);
 
       expect(app.shownPages).toEqual([1, 2, 3, 2]);
@@ -911,6 +976,21 @@ describe.each(bases)(
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     });
     afterEach(() => vi.useRealTimers());
+
+    it("counts as fetching from sending typed text until its promise settles", async () => {
+      const app = renderAnswering(hooks);
+
+      act(() => app.getTable().setGlobalFilter("bug"));
+      expect(app.getTable().options.status).toBe("refreshing");
+      expect(app.getTable().options.isFetching).toBe(false);
+
+      advance(300);
+      expect(app.queries).toHaveLength(1);
+      expect(app.getTable().options.isFetching).toBe(true);
+
+      await app.settle(0);
+      expect(app.getTable().options.isFetching).toBe(false);
+    });
 
     it("goes back to page 3 when the app answers page 4 with page 3", async () => {
       const app = renderAnswering(hooks, { page: 3 });
@@ -1276,6 +1356,15 @@ describe.each(bases)(
       app.update({ isFetching: false });
       expect(app.getPage()).toBe(2);
       expect(app.onQueryChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves a client table idle while text is typed", () => {
+      const app = renderPaged(hooks, { mode: "client", page: 1, data: tasks });
+
+      app.act((table) => table.setGlobalFilter("Task"));
+
+      expect(app.getTable().options.status).toBe("idle");
+      expect(app.getTable().options.isFetching).toBe(false);
     });
 
     it("moves a client table whose refresh failed", () => {
@@ -1650,6 +1739,7 @@ function createDeferred() {
 
 function renderAsync(ui: Base, props: AsyncProps) {
   const { hooks } = ui;
+  const ref: { table?: TaskTable } = {};
 
   function Harness(harnessProps: AsyncProps) {
     const [query, setQuery] = React.useState<Query>(config.defaultQuery);
@@ -1659,6 +1749,7 @@ function renderAsync(ui: Base, props: AsyncProps) {
       getRowId: (row) => row.id,
       ...harnessProps,
     });
+    ref.table = table;
     return <ui.DataTable aria-label="Tasks" table={table} />;
   }
 
@@ -1666,6 +1757,10 @@ function renderAsync(ui: Base, props: AsyncProps) {
   return {
     ...view,
     rerender: (next: AsyncProps) => view.rerender(<Harness {...next} />),
+    getInstance: () => {
+      if (!ref.table) throw new Error("Table did not render");
+      return ref.table;
+    },
   };
 }
 
@@ -2027,6 +2122,11 @@ function getIsDisabled(element: HTMLElement) {
 
 function getTable(ui: Base) {
   return screen.getByRole(ui.tableRole, { name: "Tasks" });
+}
+
+function getIsDimmed(ui: Base) {
+  const body = getTable(ui).querySelector("tbody");
+  return !!body?.classList.contains("opacity-60");
 }
 
 function getPagerButton(name: string) {

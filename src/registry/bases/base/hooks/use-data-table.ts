@@ -84,7 +84,6 @@ type DataTableBaseProps<TData extends RowData> = Omit<
   ManagedTableOption
 > & {
   data: readonly TData[] | undefined;
-  isFetching?: boolean;
 };
 
 interface LocalQueryProps {
@@ -225,11 +224,10 @@ function useDataTable<
     activePending?.isSent && activePending.isAnswered && !activePending.answer
       ? activePending
       : null;
-  const isAwaitingRows =
+  const isAwaitingAnswer =
     pendingQuery !== null &&
-    (typingQuery !== null ||
-      settlingPending !== null ||
-      !!activePending?.answer);
+    (settlingPending !== null || !!activePending?.answer);
+  const isAwaitingSend = pendingQuery !== null && typingQuery !== null;
   const query: DataTableQuery | undefined = pendingQuery ?? queryProp;
 
   const latestPendingRef = React.useRef<PendingQuery | null>(null);
@@ -307,9 +305,10 @@ function useDataTable<
   }, [settlingPending, isFetching]);
 
   const hasError = error !== undefined && error !== null;
+  const isRequesting = isFetching || (isManual && isAwaitingAnswer);
   const status = getDataTableStatus({
     hasData: data !== undefined,
-    isFetching: isFetching || (isManual && isAwaitingRows),
+    isFetching: isRequesting || (isManual && isAwaitingSend),
     hasError,
   });
 
@@ -474,6 +473,7 @@ function useDataTable<
       pageSizeOptions: resolved ? resolved.pageSizeOptions : pageSizeOptions,
       initialState: initialTableState,
       status,
+      isFetching: isRequesting,
       error: hasError ? error : undefined,
       onRetry,
       ...(resolved && query

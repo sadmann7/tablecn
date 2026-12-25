@@ -265,7 +265,10 @@ function DataTableBody<TData extends RowData>({
 
   const bodyClassName = cn(
     "transition-opacity",
-    status === "refreshing" && "opacity-60 delay-200 starting:opacity-100",
+    status === "refreshing" &&
+      (table.options.isFetching !== false ||
+        table.options.error !== undefined) &&
+      "opacity-60 delay-200 starting:opacity-100",
   );
 
   if (!rows.length) {

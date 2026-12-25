@@ -77,6 +77,7 @@ interface Table_DataTableFiltering {
 
 interface TableOptions_DataTableStatus {
   status?: DataTableStatus;
+  isFetching?: boolean;
   error?: unknown;
   onRetry?: () => void;
 }
