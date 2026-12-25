@@ -134,6 +134,26 @@ describe.each([
     expect(getWidth("Details")).toBe("600");
   });
 
+  it("resizes only the focused part of a group split by pinning", () => {
+    const grid = renderGrid();
+    act(() => grid.getTable().getColumn("city")?.pin("start"));
+    const [cityPart, trickPart] = screen.getAllByRole("separator", {
+      name: "Resize Details column",
+    });
+    const trigger = trickPart
+      ?.closest("[role=columnheader]")
+      ?.querySelector("button");
+    if (!trigger) throw new Error("Missing the unpinned Details header");
+
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: "ArrowRight", altKey: true });
+
+    expect(trickPart?.getAttribute("aria-valuenow")).toBe("160");
+    expect(cityPart?.getAttribute("aria-valuenow")).toBe("100");
+    expect(getWidth("Trick")).toBe("160");
+    expect(getWidth("City")).toBe("100");
+  });
+
   it("reports a changed width limit", () => {
     const grid = renderGrid();
     expect(getResizer("Name").getAttribute("aria-valuemax")).toBe("220");

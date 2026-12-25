@@ -1051,7 +1051,7 @@ function useDataGrid<TData extends RowData>({
   }, [getColumnIds, getNavigableColumnIds, getFirstVisibleRowIndex, focusCell]);
 
   const onColumnHeaderKeyDown = React.useCallback(
-    (event: KeyboardEvent, columnId: string) => {
+    (event: KeyboardEvent, columnId: string, headerId?: string) => {
       const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
       const isHorizontalArrow = key === "ArrowLeft" || key === "ArrowRight";
       if (ctrlKey || metaKey || (altKey && (shiftKey || !isHorizontalArrow))) {
@@ -1075,13 +1075,16 @@ function useDataGrid<TData extends RowData>({
 
       function resizeColumnBy(delta: number) {
         const currentTable = tableRef.current;
-        const column = currentTable?.getColumn(columnId);
-        if (!currentTable || !column?.getCanResize()) return;
+        const header = currentTable
+          ?.getFlatHeaders()
+          .find((flatHeader) => flatHeader.id === headerId);
+        if (!currentTable || !header?.column.getCanResize()) return;
 
         const defaultColumnDef = currentTable.getDefaultColumnDef();
-        const leafColumns = column
-          .getLeafColumns()
-          .filter((leafColumn) => leafColumn.getIsVisible());
+        const leafColumns = header
+          .getLeafHeaders()
+          .filter((leafHeader) => leafHeader.subHeaders.length === 0)
+          .map((leafHeader) => leafHeader.column);
         const totalSize = leafColumns.reduce(
           (total, leafColumn) => total + leafColumn.getSize(),
           0,
@@ -1230,7 +1233,14 @@ function useDataGrid<TData extends RowData>({
             )
           : null;
       const headerColumnId = headerCell?.dataset.columnId;
-      if (headerColumnId && onColumnHeaderKeyDown(event, headerColumnId)) {
+      if (
+        headerColumnId &&
+        onColumnHeaderKeyDown(
+          event,
+          headerColumnId,
+          headerCell?.dataset.headerId,
+        )
+      ) {
         return;
       }
 

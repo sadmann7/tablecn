@@ -950,6 +950,7 @@ function DataGridHeaderImpl<TData extends RowData>({
                       }
                       data-slot="data-grid-header-cell"
                       data-column-id={header.column.id}
+                      data-header-id={header.id}
                       tabIndex={-1}
                       onMouseDown={onHeaderCellMouseDown}
                       className={cn("group/header relative", {
