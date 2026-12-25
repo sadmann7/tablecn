@@ -337,8 +337,6 @@ function DataGridViewport<TData extends RowData>({
     scrollPaddingEnd: insets.start + insets.end + VIEWPORT_OFFSET,
   });
 
-  const centerColumnsRef = useValueAsRef(centerColumns);
-
   const columnRangeExtractor = React.useCallback(
     (range: Range) => {
       const indexes = defaultRangeExtractor(range);
@@ -348,14 +346,14 @@ function DataGridViewport<TData extends RowData>({
       ];
       for (const columnId of activeColumnIds) {
         if (!columnId) continue;
-        const index = centerColumnsRef.current.findIndex(
+        const index = centerColumns.findIndex(
           (column) => column.id === columnId,
         );
         if (index !== -1 && !indexes.includes(index)) indexes.push(index);
       }
       return indexes.sort((a, b) => a - b);
     },
-    [table, centerColumnsRef],
+    [table, centerColumns],
   );
 
   const columnVirtualizer = useVirtualizer({
