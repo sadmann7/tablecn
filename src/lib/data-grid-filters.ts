@@ -15,6 +15,7 @@ import type {
 import {
   getColumnValueReader,
   getIsBlankValue,
+  getNumberCellValue,
   parseDateText,
   stringifyUnknown,
 } from "@/lib/data-grid-utils";
@@ -88,6 +89,14 @@ const DATE_OPERATORS = new Set<FilterOperator>([
   "after",
   "onOrBefore",
   "onOrAfter",
+  "isBetween",
+]);
+
+const NUMBER_OPERATORS = new Set<FilterOperator>([
+  "greaterThan",
+  "greaterThanOrEqual",
+  "lessThan",
+  "lessThanOrEqual",
   "isBetween",
 ]);
 
@@ -235,14 +244,19 @@ export function getFilterFn<TData extends RowData>(): FilterFn<
         .endsWith(filter.lowerValueText);
     }
 
-    if (typeof cellValue === "number" && typeof value === "number") {
-      if (operator === "greaterThan") return cellValue > value;
-      if (operator === "greaterThanOrEqual") return cellValue >= value;
-      if (operator === "lessThan") return cellValue < value;
-      if (operator === "lessThanOrEqual") return cellValue <= value;
-      if (operator === "isBetween" && typeof endValue === "number") {
-        return cellValue >= value && cellValue <= endValue;
+    if (typeof value === "number" && NUMBER_OPERATORS.has(operator)) {
+      const cellNumber = getNumberCellValue(cellValue);
+      if (operator === "isBetween") {
+        if (typeof endValue !== "number") return true;
+        return (
+          cellNumber !== null && cellNumber >= value && cellNumber <= endValue
+        );
       }
+      if (cellNumber === null) return false;
+      if (operator === "greaterThan") return cellNumber > value;
+      if (operator === "greaterThanOrEqual") return cellNumber >= value;
+      if (operator === "lessThan") return cellNumber < value;
+      return cellNumber <= value;
     }
 
     if (DATE_OPERATORS.has(operator) && filter.valueDay !== null) {

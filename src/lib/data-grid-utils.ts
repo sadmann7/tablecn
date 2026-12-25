@@ -170,6 +170,16 @@ export function getDateCellValue(value: unknown): string {
   return "";
 }
 
+export function getHasDateObjects<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  columnId: string,
+): boolean {
+  const readValue = getColumnValueReader(table.getColumn(columnId));
+  return table
+    .getCoreRowModel()
+    .flatRows.some((row) => readValue(row) instanceof Date);
+}
+
 export function getOptionCellValue(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }

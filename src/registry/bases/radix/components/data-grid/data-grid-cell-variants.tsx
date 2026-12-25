@@ -41,6 +41,7 @@ import {
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
+  getHasDateObjects,
   getLineCount,
   getNumberCellValue,
   getOptionCellValue,
@@ -994,7 +995,11 @@ export function DateCell<TData extends RowData>(
     (date: Date | undefined) => {
       if (!date || readOnly) return;
 
-      cell.setValue(formatDateToString(date));
+      cell.setValue(
+        getHasDateObjects(cell.table, cell.column.id)
+          ? date
+          : formatDateToString(date),
+      );
       cell.table.stopEditing();
     },
     [cell, readOnly],
