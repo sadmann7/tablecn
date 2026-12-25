@@ -44,6 +44,10 @@ import type {
   RowHeightValue,
 } from "@/lib/data-grid-types";
 
+import { getColumnLabel } from "@/lib/column-label";
+
+export { getColumnLabel };
+
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
 const DAY_TEXT_REGEX = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
@@ -552,15 +556,6 @@ export function getColumnValueReader<TData extends RowData>(
   const accessorFn = column?.accessorFn;
 
   return (row) => accessorFn?.(row.original, row.index);
-}
-
-export function getColumnLabel<TData extends RowData, TValue = unknown>(
-  column: Column<DataGridFeatures, TData, TValue>,
-): string {
-  const { header, meta } = column.columnDef;
-  if (meta?.label) return meta.label;
-
-  return typeof header === "string" ? header : column.id;
 }
 
 export function getColumnVariantOptions<

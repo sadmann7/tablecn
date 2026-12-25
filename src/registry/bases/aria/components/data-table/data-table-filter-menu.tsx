@@ -18,6 +18,7 @@ import type {
   JoinOperator,
 } from "@/lib/data-table-types";
 
+import { getColumnLabel } from "@/lib/column-label";
 import {
   coerceFilterValue,
   getColumnSelectOptions,
@@ -317,7 +318,7 @@ function DataTableFilterItem<TData extends RowData>({
   const column = columns.find((column) => column.id === filter.id);
   if (!column) return null;
 
-  const label = column.columnDef.meta?.label ?? column.id;
+  const label = getColumnLabel(column);
 
   function getSelectorProps(selector: FilterSelector) {
     return {
@@ -338,7 +339,7 @@ function DataTableFilterItem<TData extends RowData>({
   return (
     <SortableItem
       value={filter.filterId}
-      textValue={column.columnDef.meta?.label ?? filter.id}
+      textValue={getColumnLabel(column)}
       className="col-span-full grid grid-cols-subgrid items-center gap-y-2"
       onKeyDown={onItemKeyDown}
     >
@@ -491,8 +492,8 @@ function FilterFieldSelector<TData extends RowData>({
         variant="outline"
         className="w-full max-w-48 min-w-32 max-md:min-w-0"
       >
-        <bdi className="truncate" title={column.columnDef.meta?.label}>
-          {column.columnDef.meta?.label ?? "Select field"}
+        <bdi className="truncate" title={getColumnLabel(column)}>
+          {getColumnLabel(column)}
         </bdi>
         <IconPlaceholder
           lucide="ChevronsUpDown"
@@ -513,11 +514,9 @@ function FilterFieldSelector<TData extends RowData>({
               <FacetedItem
                 key={column.id}
                 value={column.id}
-                textValue={column.columnDef.meta?.label ?? column.id}
+                keywords={[getColumnLabel(column)]}
               >
-                <bdi className="truncate">
-                  {column.columnDef.meta?.label ?? column.id}
-                </bdi>
+                <bdi className="truncate">{getColumnLabel(column)}</bdi>
                 <FacetedItemIndicator />
               </FacetedItem>
             ))}
@@ -596,7 +595,7 @@ function FilterValueInput<TData extends RowData>(
       <div
         id={inputId}
         role="status"
-        aria-label={`${columnMeta?.label ?? column.id} filter is ${
+        aria-label={`${getColumnLabel(column)} filter is ${
           filter.operator === "isEmpty" ? "empty" : "not empty"
         }`}
         aria-live="polite"
@@ -623,7 +622,7 @@ function FilterValueInput<TData extends RowData>(
         <Input
           id={inputId}
           type={filter.variant === "text" ? "text" : "number"}
-          aria-label={`${columnMeta?.label ?? column.id} filter value`}
+          aria-label={`${getColumnLabel(column)} filter value`}
           inputMode={filter.variant === "text" ? undefined : "numeric"}
           placeholder={columnMeta?.placeholder ?? "Enter a value..."}
           defaultValue={
@@ -660,7 +659,7 @@ function BooleanFilterValue<TData extends RowData>({
   const dir = useDirection();
   return (
     <Select
-      aria-label={`${column.columnDef.meta?.label ?? column.id} boolean filter`}
+      aria-label={`${getColumnLabel(column)} boolean filter`}
       placeholder="Select value"
       isOpen={open}
       onOpenChange={onOpenChange}
@@ -709,7 +708,7 @@ function SelectFilterValue<TData extends RowData>({
     >
       <FacetedTrigger
         id={inputId}
-        aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
+        aria-label={`${getColumnLabel(column)} filter value${multiple ? "s" : ""}`}
         variant="outline"
         className="w-full hover:bg-muted/50 aria-expanded:bg-background dark:aria-expanded:bg-input/30"
       >
@@ -721,7 +720,7 @@ function SelectFilterValue<TData extends RowData>({
       </FacetedTrigger>
       <FacetedContent dir={dir} className="w-50">
         <FacetedInput
-          aria-label={`Search ${columnMeta?.label ?? column.id} options`}
+          aria-label={`Search ${getColumnLabel(column)} options`}
           placeholder={columnMeta?.placeholder ?? "Search options..."}
         />
         <FacetedList
@@ -757,7 +756,7 @@ function DateFilterValue<TData extends RowData>({
   onFilterUpdate,
 }: FilterValueInputProps<TData>) {
   const dir = useDirection();
-  const label = column.columnDef.meta?.label ?? column.id;
+  const label = getColumnLabel(column);
   const [startDate, endDate] = getFilterDates(filter.value);
 
   return (
