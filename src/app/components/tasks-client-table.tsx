@@ -62,12 +62,12 @@ function getCounts(
 
   for (const task of data) {
     const value = task[columnId];
-    const matches = otherFilters.filter((filter) =>
-      matchesFilter(task[filter.id], filter),
-    );
+    const matches = (filter: (typeof otherFilters)[number]) =>
+      matchesFilter(task[filter.id], filter);
     const isCounted =
-      matches.length === otherFilters.length ||
-      (joinOperator === "or" && matches.length > 0);
+      joinOperator === "or" && otherFilters.length > 0
+        ? otherFilters.some(matches)
+        : otherFilters.every(matches);
     if (isCounted) counts[value] = (counts[value] ?? 0) + 1;
   }
 

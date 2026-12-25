@@ -180,7 +180,7 @@ const { table } = useDataTable({
 
 ### Filter counts and ranges
 
-\`facets\` puts a count beside each filter option and sets the bounds of number filters. It's keyed by column id: counts by option value, or \`[min, max]\`. The columns stay defined once, outside the component:
+\`facets\` puts a count beside each option of a select filter and sets the bounds of number filters. It's keyed by column id: counts by option value, or \`[min, max]\`. The columns stay defined once, outside the component:
 
 \`\`\`tsx
 const facets = useQuery({
