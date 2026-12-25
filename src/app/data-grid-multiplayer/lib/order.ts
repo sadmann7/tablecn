@@ -1,7 +1,10 @@
 import type { SkaterSchema } from "./validation";
 
 // Orders are fractional, so a row inserted below another sits halfway to the next one.
-export function getInsertOrder(skaters: SkaterSchema[], afterRowId?: string) {
+export function getInsertOrder(
+  skaters: readonly SkaterSchema[],
+  afterRowId?: string,
+) {
   const maxOrder = skaters.reduce(
     (max, skater) => Math.max(max, skater.order),
     0,
