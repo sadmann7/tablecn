@@ -5,6 +5,7 @@ import {
   type Cell,
   type CellData,
   cellSelectionFeature,
+  type CellSelectionState,
   type Column,
   columnFilteringFeature,
   columnOrderingFeature,
@@ -1967,6 +1968,8 @@ const DEFAULT_PASTE_DIALOG: PasteDialogState = {
   rowsNeeded: 0,
   clipboardText: "",
 };
+// Resolving 2,000 scattered ranges takes the table seconds.
+const MAX_PASTED_RANGES = 100;
 const ROWS_ADD_POLL_INTERVAL_MS = 100;
 const ROWS_ADD_POLL_ATTEMPTS = 50;
 
@@ -2397,8 +2400,7 @@ async function pasteCells(
     let skippedCount = 0;
     const startRowId = targetRowIds[0];
     if (!startRowId) return;
-    const startDisplayIndex = getRowDisplayIndex(table, startRowId);
-    let endRowId = startRowId;
+    const pastedRanges: CellSelectionState = [];
     let endColumnIndex = target.columnIndex;
 
     for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
@@ -2416,11 +2418,19 @@ async function pasteCells(
           continue;
         }
 
+        const lastRange = pastedRanges.at(-1);
         if (
-          getRowDisplayIndex(table, rowId) ===
-          startDisplayIndex + pasteRowIndex
+          lastRange?.anchorRowId === rowId &&
+          lastRange.focusColumnId === dataColumnIds[columnIndex - 1]
         ) {
-          endRowId = rowId;
+          lastRange.focusColumnId = columnId;
+        } else {
+          pastedRanges.push({
+            anchorRowId: rowId,
+            anchorColumnId: columnId,
+            focusRowId: rowId,
+            focusColumnId: columnId,
+          });
         }
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
@@ -2482,7 +2492,32 @@ async function pasteCells(
 
       const startColumnId = dataColumnIds[target.columnIndex];
       const endColumnId = dataColumnIds[endColumnIndex];
-      if (!target.filledCellKeys && startColumnId && endColumnId) {
+      const endRowId = pastedRanges.at(-1)?.anchorRowId;
+      const startRange = pastedRanges[0];
+      if (
+        startRange &&
+        pastedRanges.length > 1 &&
+        !getIsRowOrderFixed(table, targetRowIds)
+      ) {
+        const activeRange = target.filledCellKeys
+          ? {
+              anchorRowId: focusedCell.row.id,
+              anchorColumnId: focusedCell.column.id,
+              focusRowId: focusedCell.row.id,
+              focusColumnId: focusedCell.column.id,
+            }
+          : startRange;
+        table.setCellSelection(
+          pastedRanges.length > MAX_PASTED_RANGES
+            ? [activeRange]
+            : [...pastedRanges, activeRange],
+        );
+      } else if (
+        !target.filledCellKeys &&
+        startColumnId &&
+        endRowId &&
+        endColumnId
+      ) {
         table.selectCellRange({
           anchorRowId: startRowId,
           anchorColumnId: startColumnId,
@@ -2518,6 +2553,18 @@ async function pasteCells(
           : "Failed to paste. Please try again.",
     });
   }
+}
+
+function getIsRowOrderFixed(table: DataGridInstance, rowIds: string[]) {
+  const { rows } = table.getRowModel();
+  if (
+    table.atoms.sorting.get().length > 0 ||
+    rows !== table.getCoreRowModel().rows
+  ) {
+    return false;
+  }
+  const startIndex = rows.findIndex((row) => row.id === rowIds[0]);
+  return rowIds.every((rowId, index) => rows[startIndex + index]?.id === rowId);
 }
 
 function getPasteErrorMessage(text: string) {
