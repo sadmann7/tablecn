@@ -1,7 +1,8 @@
 import type { ColumnDef, Table } from "@tanstack/react-table";
 
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Task } from "@/db/schema";
@@ -55,6 +56,46 @@ describe.each([
       });
     });
     expect(getSelectionText()).toBe("6cellsselected");
+  });
+
+  it("sends undo from its buttons to its own grid", () => {
+    const tables: Table<DataGridFeatures, Person>[] = [];
+    function Grid({ index }: { index: number }) {
+      const [data, setData] = React.useState(people);
+      const { table, dataGridRef } = useDataGrid({
+        data,
+        onDataChange: setData,
+        columns: personColumns,
+        getRowId: (row) => row.id,
+      });
+      tables[index] = table;
+      return (
+        <>
+          <div ref={dataGridRef} data-slot="data-grid" role="grid" />
+          <ActionBar table={table} />
+        </>
+      );
+    }
+    render(
+      <>
+        <Grid index={0} />
+        <Grid index={1} />
+      </>,
+      { wrapper: TooltipProvider },
+    );
+    const rowId = people[0]?.id ?? "";
+    for (const table of tables) {
+      act(() => table.getRow(rowId).toggleSelected(true));
+      act(() => table.updateCells({ rowId, values: { name: "Mia" } }));
+    }
+
+    const button = document
+      .querySelectorAll("[data-grid-popover]")[1]
+      ?.querySelector("button");
+    if (!button) throw new Error("The second action bar has no button");
+    fireEvent.keyDown(button, { key: "z", ctrlKey: true });
+
+    expect(tables.map((table) => table.getCanUndo())).toEqual([true, false]);
   });
 });
 
