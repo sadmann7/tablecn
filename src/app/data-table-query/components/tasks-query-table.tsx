@@ -8,8 +8,8 @@ import { DataTableToolbar } from "@/registry/bases/radix/components/data-table/d
 import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
-import { tasksApiColumns } from "../../components/tasks-api-columns";
-import { fetchTasks } from "../../lib/fetch-tasks";
+import { taskColumns } from "../../components/tasks-table-columns";
+import { fetchTaskFacets, fetchTasks } from "../../lib/fetch-tasks";
 import { tasksTableConfig } from "../../lib/validations";
 
 export function TasksQueryTable() {
@@ -21,12 +21,18 @@ export function TasksQueryTable() {
     placeholderData: keepPreviousData,
     retry: 1,
   });
+  const facets = useQuery({
+    queryKey: ["task-facets", query.filters, query.joinOperator],
+    queryFn: ({ signal }) => fetchTaskFacets(query, { signal }),
+    placeholderData: keepPreviousData,
+  });
 
   const { table } = useDataTable({
     queryState,
-    columns: tasksApiColumns,
+    columns: taskColumns,
     data: tasks.data?.rows,
     rowCount: tasks.data?.rowCount,
+    facets: facets.data,
     isFetching: tasks.fetchStatus !== "idle",
     error: tasks.error,
     onRetry: () => void tasks.refetch(),

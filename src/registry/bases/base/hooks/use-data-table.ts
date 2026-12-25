@@ -13,6 +13,7 @@ import * as React from "react";
 
 import type {
   ColumnFilterItem,
+  DataTableFacets,
   DataTableQuery,
   DataTableStatus,
   FilterVariant,
@@ -22,12 +23,14 @@ import type {
 import {
   type AnyDataTableConfig,
   applyColumnConfig,
+  applyColumnFacet,
   applyLocalColumnRules,
   type DataTableConfigRow,
   type DataTableQueryChangeOptions,
   type DataTableQueryState,
   getColumnRuleWarnings,
   getResolvedConfig,
+  type InferDataTableFacets,
   type InferDataTableQuery,
   type ResolvedConfig,
 } from "@/lib/data-table-config";
@@ -88,6 +91,7 @@ interface LocalQueryProps {
   queryState?: undefined;
   mode?: undefined;
   rowCount?: undefined;
+  facets?: DataTableFacets;
   enableGlobalFilter?: boolean;
   pageSizeOptions?: readonly number[];
   initialState?: InitialTableState;
@@ -100,6 +104,7 @@ interface ControlledQueryProps<
   queryState: DataTableQueryState<TConfig> & {
     config: DataTableConfigRow<NoInfer<TData>>;
   };
+  facets?: InferDataTableFacets<TConfig>;
   enableGlobalFilter?: never;
   pageSizeOptions?: never;
   initialState?: Omit<InitialTableState, QueryStateKey>;
@@ -155,6 +160,7 @@ function useDataTable<
   queryState,
   mode,
   rowCount,
+  facets,
   data,
   isFetching = false,
   error,
@@ -172,13 +178,14 @@ function useDataTable<
   const isManual = resolved !== undefined && mode !== "client";
   const configColumns = resolved?.columns;
 
-  const tableColumns = React.useMemo(
-    () =>
-      configColumns
-        ? columns.map((column) => applyColumnConfig(column, configColumns))
-        : columns.map(applyLocalColumnRules),
-    [columns, configColumns],
-  );
+  const tableColumns = React.useMemo(() => {
+    const ruledColumns = configColumns
+      ? columns.map((column) => applyColumnConfig(column, configColumns))
+      : columns.map(applyLocalColumnRules);
+    return facets
+      ? ruledColumns.map((column) => applyColumnFacet(column, facets))
+      : ruledColumns;
+  }, [columns, configColumns, facets]);
 
   const warnedKeysRef = React.useRef(new Set<string>());
   React.useEffect(() => {

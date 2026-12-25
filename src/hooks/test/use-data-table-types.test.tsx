@@ -9,6 +9,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { Task } from "@/db/schema";
 import type { DataTableFeatures } from "@/lib/data-table-features";
+import type { DataTableFacets } from "@/lib/data-table-types";
 
 import { tasksTableConfig } from "@/app/lib/validations";
 import {
@@ -16,6 +17,7 @@ import {
   createDataTableConfig,
   type DataTableQueryState,
   getColumnRuleWarnings,
+  type InferDataTableFacets,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
 import {
@@ -27,12 +29,63 @@ import { useDataTable } from "@/registry/bases/radix/hooks/use-data-table";
 import { useDataTableUrlState } from "@/registry/bases/radix/hooks/use-data-table-url-state";
 
 type TasksQuery = InferDataTableQuery<typeof tasksTableConfig>;
+type TasksFacets = InferDataTableFacets<typeof tasksTableConfig>;
 
 describe("useDataTable types", () => {
   it("compiles the working calls and rejects the misuse cases", () => {
     expect(typeof useTypeCases).toBe("function");
     expect(typeof createConfigCases).toBe("function");
     expect(typeof useReadonlyCases).toBe("function");
+  });
+});
+
+describe("InferDataTableFacets", () => {
+  it("follows each column's variant in the config", () => {
+    expectTypeOf<TasksFacets>().toEqualTypeOf<{
+      title?: never;
+      status?: Record<string, number>;
+      priority?: Record<string, number>;
+      estimatedHours?: [min: number, max: number];
+      createdAt?: never;
+    }>();
+    expectTypeOf<
+      InferDataTableFacets<AnyDataTableConfig>
+    >().toEqualTypeOf<DataTableFacets>();
+
+    const config = createDataTableConfig<Task>()({
+      columns: { status: {}, archived: { variant: "boolean" } },
+    });
+    expectTypeOf<InferDataTableFacets<typeof config>>().toEqualTypeOf<{
+      status?: never;
+      archived?: never;
+    }>();
+  });
+
+  it("checks what a facets function returns", async () => {
+    const counts: Record<string, number> = { todo: 1 };
+    const range: [number, number] = [0, 24];
+
+    async function getFacets(): Promise<TasksFacets> {
+      const [status, estimatedHours] = await Promise.all([
+        Promise.resolve(counts),
+        Promise.resolve(range),
+      ]);
+      return { status, estimatedHours };
+    }
+    async function getMisspelledFacets(): Promise<TasksFacets> {
+      const [staus, estimatedHours] = await Promise.all([
+        Promise.resolve(counts),
+        Promise.resolve(range),
+      ]);
+      // @ts-expect-error `staus` isn't a column.
+      return { staus, estimatedHours };
+    }
+
+    expect(await getFacets()).toEqual({
+      status: counts,
+      estimatedHours: range,
+    });
+    expect(typeof getMisspelledFacets).toBe("function");
   });
 });
 
@@ -119,6 +172,54 @@ function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
     ...(isClientMode ? { mode: "client" } : { rowCount: 0 }),
     columns,
     data: rows,
+  });
+
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    facets: { status: { todo: 1 }, estimatedHours: [0, 24] },
+  });
+  useDataTable({ queryState, columns, data: rows, facets: undefined });
+  useDataTable({
+    queryState,
+    mode: "client",
+    columns,
+    data: rows,
+    facets: { status: { todo: 1 } },
+  });
+  useDataTable({
+    columns,
+    data: rows,
+    facets: { title: { bug: 1 }, anything: [0, 24] },
+  });
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    // @ts-expect-error `staus` isn't a column.
+    facets: { staus: { todo: 1 } },
+  });
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    // @ts-expect-error A select column takes counts.
+    facets: { status: [0, 24] },
+  });
+  // @ts-expect-error A number column takes a range.
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    facets: { estimatedHours: { 8: 1 } },
+  });
+  // @ts-expect-error A text column has no facets.
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    facets: { title: { bug: 1 } },
   });
 
   useDataTable({

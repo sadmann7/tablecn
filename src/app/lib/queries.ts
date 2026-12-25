@@ -1,10 +1,13 @@
 "use cache";
 
-import { asc, count, desc, sql } from "drizzle-orm";
+import { asc, count, desc, max, min } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 
-import type { InferDataTableQuery } from "@/lib/data-table-config";
+import type {
+  InferDataTableFacets,
+  InferDataTableQuery,
+} from "@/lib/data-table-config";
 
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
@@ -28,8 +31,8 @@ export async function getTasks(
     joinOperator: input.joinOperator,
   });
 
-  const { data, total } = await db.transaction(async (tx) => {
-    const data = await tx
+  const [data, rowCount] = await Promise.all([
+    db
       .select()
       .from(tasks)
       .limit(input.perPage)
@@ -42,24 +45,11 @@ export async function getTasks(
             )
           : [asc(tasks.createdAt)]),
         asc(tasks.id),
-      );
+      ),
+    db.$count(tasks, where),
+  ]);
 
-    const total = await tx
-      .select({
-        count: count(),
-      })
-      .from(tasks)
-      .where(where)
-      .execute()
-      .then((res) => res[0]?.count ?? 0);
-
-    return {
-      data,
-      total,
-    };
-  });
-
-  return { data, rowCount: total };
+  return { data, rowCount };
 }
 
 export async function getRecentTasks() {
@@ -77,81 +67,55 @@ export async function getRecentTasks() {
   }
 }
 
-type TaskFacetInput = Pick<
+export async function getTaskFacets({
+  filters,
+  joinOperator,
+}: Pick<
   InferDataTableQuery<typeof tasksTableConfig>,
   "filters" | "joinOperator"
->;
-
-export async function getTaskStatusCounts(input: TaskFacetInput) {
+>): Promise<InferDataTableFacets<typeof tasksTableConfig>> {
   cacheLife({ revalidate: 1, stale: 1, expire: 60 });
   cacheTag("tasks");
 
-  try {
-    return getCountRecord(
-      tasks.status.enumValues,
-      await getFacetCounts("status", input),
-    );
-  } catch {
-    return null;
+  function getCounts(columnId: "status" | "priority") {
+    const column = tasks[columnId];
+    const where = filterColumns({
+      table: tasks,
+      filters: sanitizeEnumFilters(filters).filter(
+        (filter) => filter.id !== columnId,
+      ),
+      joinOperator,
+    });
+
+    return db
+      .select({ value: column, count: count() })
+      .from(tasks)
+      .where(where)
+      .groupBy(column)
+      .then((rows) =>
+        Object.fromEntries(rows.map((row) => [row.value, row.count])),
+      );
   }
+
+  const [status, priority, estimatedHours] = await Promise.all([
+    getCounts("status"),
+    getCounts("priority"),
+    getEstimatedHoursRange(),
+  ]);
+
+  return {
+    status,
+    priority,
+    estimatedHours,
+  };
 }
 
-export async function getTaskPriorityCounts(input: TaskFacetInput) {
-  cacheLife({ revalidate: 1, stale: 1, expire: 60 });
-  cacheTag("tasks");
-
-  try {
-    return getCountRecord(
-      tasks.priority.enumValues,
-      await getFacetCounts("priority", input),
-    );
-  } catch {
-    return null;
-  }
-}
-
-export async function getEstimatedHoursRange() {
+export async function getEstimatedHoursRange(): Promise<[number, number]> {
   cacheLife("hours");
   cacheTag("estimated-hours-range");
 
-  try {
-    return await db
-      .select({
-        min: sql<number>`min(${tasks.estimatedHours})`,
-        max: sql<number>`max(${tasks.estimatedHours})`,
-      })
-      .from(tasks)
-      .then((res) => res[0] ?? { min: 0, max: 0 });
-  } catch {
-    return { min: 0, max: 0 };
-  }
-}
-
-async function getFacetCounts(
-  columnId: "status" | "priority",
-  { filters, joinOperator }: TaskFacetInput,
-) {
-  const column = tasks[columnId];
-  const where = filterColumns({
-    table: tasks,
-    filters: sanitizeEnumFilters(filters).filter(
-      (filter) => filter.id !== columnId,
-    ),
-    joinOperator,
-  });
-
-  return db
-    .select({ value: column, count: count() })
-    .from(tasks)
-    .where(where)
-    .groupBy(column);
-}
-
-function getCountRecord<TKey extends string>(
-  keys: TKey[],
-  rows: { value: string; count: number }[],
-) {
-  return Object.fromEntries(
-    keys.map((key) => [key, rows.find((row) => row.value === key)?.count ?? 0]),
-  ) as Record<TKey, number>;
+  const [range] = await db
+    .select({ min: min(tasks.estimatedHours), max: max(tasks.estimatedHours) })
+    .from(tasks);
+  return [range?.min ?? 0, range?.max ?? 0];
 }

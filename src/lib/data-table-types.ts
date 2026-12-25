@@ -114,6 +114,11 @@ export interface DataTableQuery<
   globalFilter: string;
 }
 
+export type DataTableFacets = Record<
+  string,
+  Record<string, number> | [min: number, max: number] | undefined
+>;
+
 export interface DataTableRowAction<TData extends RowData> {
   row: Row<DataTableFeatures, TData>;
   variant: "update" | "delete";

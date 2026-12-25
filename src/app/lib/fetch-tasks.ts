@@ -2,6 +2,8 @@ import type { InferDataTableQuery } from "@/lib/data-table-config";
 
 import { type Task } from "@/db/schema";
 
+import type { getTaskFacets } from "./queries";
+
 import { tasksTableConfig } from "./validations";
 
 export interface TasksPage {
@@ -36,4 +38,18 @@ export async function fetchTasks(
       updatedAt: row.updatedAt ? new Date(row.updatedAt) : null,
     })),
   };
+}
+
+export async function fetchTaskFacets(
+  { filters, joinOperator }: Parameters<typeof getTaskFacets>[0],
+  { signal }: FetchTasksContext,
+): ReturnType<typeof getTaskFacets> {
+  const search = tasksTableConfig.serialize({ filters, joinOperator });
+  const response = await fetch(`/api/tasks/facets${search}`, { signal });
+  if (!response.ok) {
+    throw new Error(
+      `The filter counts request failed with ${response.status}.`,
+    );
+  }
+  return response.json();
 }
