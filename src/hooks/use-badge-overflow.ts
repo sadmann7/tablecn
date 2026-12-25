@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { getRootFontScale } from "@/lib/data-grid-utils";
 
-const MAX_CACHED_BADGE_WIDTHS = 1000;
+const MAX_BADGE_WIDTH_CACHE_SIZE = 1000;
 const badgeWidthCache = new Map<string, number>();
 
 const DEFAULT_CONTAINER_PADDING = 16; // px-2 on both sides.
@@ -202,7 +202,7 @@ function measureBadgeWidth({
   );
 
   if (document.fonts?.status !== "loading") {
-    if (badgeWidthCache.size >= MAX_CACHED_BADGE_WIDTHS) {
+    if (badgeWidthCache.size >= MAX_BADGE_WIDTH_CACHE_SIZE) {
       const oldestKey = badgeWidthCache.keys().next().value;
       if (oldestKey !== undefined) badgeWidthCache.delete(oldestKey);
     }

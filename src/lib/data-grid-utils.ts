@@ -44,6 +44,10 @@ import type {
   RowHeightValue,
 } from "@/lib/data-grid-types";
 
+import { getColumnLabel } from "@/lib/column-label";
+
+export { getColumnLabel };
+
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
 const DAY_TEXT_REGEX = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
@@ -57,8 +61,8 @@ const AMBIGUOUS_NUMBER_REGEX = /^[1-9]\d{0,2}[.,]\d{3}$/;
 type DecimalMark = "." | ",";
 
 const COMMA_THOUSANDS_CURRENCIES = new Set(["$", "£", "¥", "₹", "₩"]);
-const MAX_EXACT_DIGITS = 15;
-const MAX_PRECISION_DIGITS = 100;
+const MAX_EXACT_DIGIT_COUNT = 15;
+const MAX_PRECISION_DIGIT_COUNT = 100;
 
 const TRUTHY_BOOLEANS = new Set(["true", "1", "yes", "checked"]);
 const VALID_BOOLEANS = new Set([
@@ -168,6 +172,16 @@ export function getDateCellValue(value: unknown): string {
     return formatDateToString(value);
   }
   return "";
+}
+
+export function getHasDateObjects<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  columnId: string,
+): boolean {
+  const readValue = getColumnValueReader(table.getColumn(columnId));
+  return table
+    .getCoreRowModel()
+    .flatRows.some((row) => readValue(row) instanceof Date);
 }
 
 export function getOptionCellValue(value: unknown): string | undefined {
@@ -411,7 +425,6 @@ export function parseTsv(
     const tc = countTabs(line);
 
     if (tc === expectedTabCount) {
-      if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"));
       buf = "";
       bufTabCount = 0;
       rows.push(line.split("\t"));
@@ -426,11 +439,14 @@ export function parseTsv(
     }
   }
 
-  if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"));
-
   return rows.length > 0
     ? rows
     : lines.filter((l) => l.length > 0).map((l) => l.split("\t"));
+}
+
+export function getHasKeys(object: object) {
+  for (const _ in object) return true;
+  return false;
 }
 
 export function getCellKey(rowId: string, columnId: string) {
@@ -552,15 +568,6 @@ export function getColumnValueReader<TData extends RowData>(
   const accessorFn = column?.accessorFn;
 
   return (row) => accessorFn?.(row.original, row.index);
-}
-
-export function getColumnLabel<TData extends RowData, TValue = unknown>(
-  column: Column<DataGridFeatures, TData, TValue>,
-): string {
-  const { header, meta } = column.columnDef;
-  if (meta?.label) return meta.label;
-
-  return typeof header === "string" ? header : column.id;
 }
 
 export function getColumnVariantOptions<
@@ -903,7 +910,7 @@ export function getLocaleDecimalMark(): DecimalMark | null {
   return decimal === "." || decimal === "," ? decimal : null;
 }
 
-function getIsBlankValue(value: unknown) {
+export function getIsBlankValue(value: unknown) {
   return (
     value === null ||
     value === undefined ||
@@ -1002,8 +1009,8 @@ function finishNumber(
 ): number | null {
   if (!Number.isFinite(value)) return null;
   const significant = digits.replace(/^0+/, "").replace(/0+$/, "");
-  if (significant.length > MAX_PRECISION_DIGITS) return null;
-  if (significant.length > MAX_EXACT_DIGITS) {
+  if (significant.length > MAX_PRECISION_DIGIT_COUNT) return null;
+  if (significant.length > MAX_EXACT_DIGIT_COUNT) {
     const [mantissa = ""] = value.toPrecision(significant.length).split("e");
     const exact = mantissa
       .replace(/\D/g, "")

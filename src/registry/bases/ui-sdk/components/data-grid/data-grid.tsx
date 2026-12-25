@@ -53,7 +53,7 @@ import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 const VIEWPORT_OFFSET = 1;
 const COLUMN_OVERSCAN = 2;
 const SERVER_VIEWPORT_WIDTH = 1920;
-const SCROLL_JUMP_EXIT_ROWS_PER_COMMIT = 2;
+const SCROLL_JUMP_EXIT_ROW_COUNT_PER_COMMIT = 2;
 
 interface DataGridProps<TData extends RowData>
   extends
@@ -349,8 +349,6 @@ function DataGridViewport<TData extends RowData>({
     scrollPaddingEnd: insets.start + insets.end + VIEWPORT_OFFSET,
   });
 
-  const centerColumnsRef = useValueAsRef(centerColumns);
-
   const columnRangeExtractor = React.useCallback(
     (range: Range) => {
       const indexes = defaultRangeExtractor(range);
@@ -360,14 +358,14 @@ function DataGridViewport<TData extends RowData>({
       ];
       for (const columnId of activeColumnIds) {
         if (!columnId) continue;
-        const index = centerColumnsRef.current.findIndex(
+        const index = centerColumns.findIndex(
           (column) => column.id === columnId,
         );
         if (index !== -1 && !indexes.includes(index)) indexes.push(index);
       }
       return indexes.sort((a, b) => a - b);
     },
-    [table, centerColumnsRef],
+    [table, centerColumns],
   );
 
   const columnVirtualizer = useVirtualizer({
@@ -420,7 +418,7 @@ function DataGridViewport<TData extends RowData>({
     scrollDelta >
       rowSize *
         (committedScrollRef.current.isJumping
-          ? SCROLL_JUMP_EXIT_ROWS_PER_COMMIT
+          ? SCROLL_JUMP_EXIT_ROW_COUNT_PER_COMMIT
           : rowVirtualizer.options.overscan * 2);
   // Pinned rows are transformed, which would put the editor over the pinned cells.
   const isRowsPinned = isScrollJumping && !isEditorBehindPinned;

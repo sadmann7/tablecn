@@ -24,6 +24,7 @@ import {
 import {
   formatDateToString,
   getCalendarLocale,
+  getColumnLabel,
   getIsGridShortcutTarget,
 } from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/radix/ui/badge";
@@ -116,7 +117,7 @@ function DataGridFilterMenuContent<TData extends RowData>({
     for (const column of table.getAllLeafColumns()) {
       if (!column.getCanFilter()) continue;
 
-      const label = column.columnDef.meta?.label ?? column.id;
+      const label = getColumnLabel(column);
       const variant = column.columnDef.meta?.variant ?? "text";
 
       labels.set(column.id, label);
@@ -780,6 +781,7 @@ function DataGridFilterInput<TData extends RowData>({
               weekStartsOn={calendarLocale.weekStartsOn}
               formatters={calendarLocale.formatters}
               mode="range"
+              defaultMonth={startDate}
               selected={
                 startDate && endDate
                   ? { from: startDate, to: endDate }
@@ -843,6 +845,7 @@ function DataGridFilterInput<TData extends RowData>({
             weekStartsOn={calendarLocale.weekStartsOn}
             formatters={calendarLocale.formatters}
             mode="single"
+            defaultMonth={dateValue}
             selected={dateValue}
             onSelect={(date) => {
               const newValue = date ? formatDateToString(date) : undefined;

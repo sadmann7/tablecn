@@ -7,7 +7,7 @@
 const DOOM_BASE = "/doom/";
 const SCREEN_WIDTH = 320;
 const SCREEN_HEIGHT = 200;
-const AUDIO_AHEAD_BUFFERS = 3;
+const AUDIO_AHEAD_BUFFER_COUNT = 3;
 
 interface WorkerModule {
   HEAPU8?: Uint8Array;
@@ -209,7 +209,7 @@ function startAudio(port: MessagePort) {
   const pump = () => {
     if (!processor?.onaudioprocess) return;
     const { bufferSize, channels } = processor;
-    while (sent - played < bufferSize * AUDIO_AHEAD_BUFFERS) {
+    while (sent - played < bufferSize * AUDIO_AHEAD_BUFFER_COUNT) {
       const data = Array.from(
         { length: channels },
         () => new Float32Array(bufferSize),

@@ -10,6 +10,7 @@ import * as React from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { ColumnFilterItem } from "@/lib/data-table-types";
 
+import { getColumnLabel } from "@/lib/column-label";
 import {
   getColumnNumberOptions,
   getRangeFilterBounds,
@@ -121,7 +122,7 @@ export function DataTableRangeFilter<TData extends RowData>({
       <Input
         id={`${inputId}-min`}
         type="number"
-        aria-label={`${meta?.label} minimum value`}
+        aria-label={`${getColumnLabel(column)} minimum value`}
         aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
         data-slot="data-table-range-filter-min"
         inputMode="numeric"
@@ -140,7 +141,7 @@ export function DataTableRangeFilter<TData extends RowData>({
       <Input
         id={`${inputId}-max`}
         type="number"
-        aria-label={`${meta?.label} maximum value`}
+        aria-label={`${getColumnLabel(column)} maximum value`}
         aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
         data-slot="data-table-range-filter-max"
         inputMode="numeric"

@@ -12,6 +12,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import { hideColumn } from "@/lib/hide-column";
 import { useDirection } from "@/registry/bases/ui-sdk/ui/direction";
 import {
@@ -32,7 +33,7 @@ interface DataTableColumnHeaderProps<
 
 export function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
-  label = column.columnDef.meta?.label ?? column.id,
+  label = getColumnLabel(column),
   className,
   ...props
 }: DataTableColumnHeaderProps<TData, TValue>) {

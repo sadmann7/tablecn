@@ -2148,6 +2148,459 @@ describe("useDataGrid", () => {
         ]);
       });
 
+      function renderPasteRowsGrid(
+        options: Partial<UseDataGridProps<TestData>> = {},
+      ) {
+        let nextId = 4;
+        mockClipboard.readText.mockResolvedValue("Aaron\nMark\nZoe");
+        return renderEditableGrid({
+          enablePaste: true,
+          createRow: () => ({
+            id: String(nextId++),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+          ...options,
+        });
+      }
+
+      it("pastes into the focused row and the rows it adds behind a sort", async () => {
+        const { result } = renderPasteRowsGrid();
+        const pasted = [
+          { ...testData[0], name: "Aaron" },
+          testData[1],
+          testData[2],
+          { id: "4", name: "Mark", trick: "", score: 0 },
+          { id: "5", name: "Zoe", trick: "", score: 0 },
+        ];
+
+        act(() => {
+          result.current.table.setSorting([{ id: "name", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setFocusedCell("1", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(result.current.data).toEqual(pasted);
+        expect(getShownNames(result)).toEqual([
+          "Aaron",
+          "Mark",
+          "Nyjah Huston",
+          "Rodney Mullen",
+          "Zoe",
+        ]);
+        expect(getSelectedNames(result)).toEqual(["Aaron", "Mark", "Zoe"]);
+
+        undo(result);
+        expect(result.current.data).toEqual(testData);
+        expect(result.current.table.getCanUndo()).toBe(false);
+
+        redo(result);
+        expect(result.current.data).toEqual(pasted);
+      });
+
+      it("pastes into rows a filter hides when they are added", async () => {
+        const { result } = renderPasteRowsGrid();
+        const pasted = ["Tony Hawk", "Rodney Mullen", "Aaron", "Mark", "Zoe"];
+
+        act(() => {
+          result.current.table.setColumnFilters([{ id: "name", value: "a" }]);
+        });
+        expect(getShownNames(result)).toEqual(["Tony Hawk", "Nyjah Huston"]);
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result)).toEqual(pasted);
+        expect(getShownNames(result)).toEqual(["Tony Hawk", "Aaron", "Mark"]);
+        expect(result.current.table.getSelectedCellIds()).toEqual([
+          "3_name",
+          "4_name",
+        ]);
+
+        undo(result);
+        expect(result.current.data).toEqual(testData);
+
+        redo(result);
+        expect(getNames(result)).toEqual(pasted);
+      });
+
+      it("pastes down added rows in the order the app keeps them", async () => {
+        let nextId = 9;
+        const { result } = renderPasteRowsGrid({
+          createRow: () => ({
+            id: String(nextId--),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+          onDataChange: (data) => sortData(data),
+        });
+        function sortData(data: TestData[]) {
+          result.current.setData(
+            [...data].sort((a, b) => Number(a.id) - Number(b.id)),
+          );
+        }
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result)).toEqual([
+          "Tony Hawk",
+          "Rodney Mullen",
+          "Aaron",
+          "Mark",
+          "Zoe",
+        ]);
+        expect(result.current.table.getSelectedCellIds()).toEqual([
+          "3_name",
+          "8_name",
+          "9_name",
+        ]);
+      });
+
+      it("pastes into added rows that the app gives its own ids", async () => {
+        const { result } = renderPasteRowsGrid({
+          onDataChange: (data) => saveData(data),
+        });
+        function saveData(data: TestData[]) {
+          result.current.setData(
+            data.map((row) =>
+              Number(row.id) > 3 ? { ...row, id: `saved-${row.id}` } : row,
+            ),
+          );
+        }
+
+        act(() => {
+          result.current.table.setSorting([{ id: "name", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setFocusedCell("1", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(result.current.data.map(({ id, name }) => [id, name])).toEqual([
+          ["1", "Aaron"],
+          ["2", "Rodney Mullen"],
+          ["3", "Nyjah Huston"],
+          ["saved-4", "Mark"],
+          ["saved-5", "Zoe"],
+        ]);
+      });
+
+      function getSelectedNames(result: {
+        current: { table: Table<DataGridFeatures, TestData> };
+      }) {
+        return result.current.table
+          .getSelectedCells()
+          .map(({ rowId }) => result.current.table.getRow(rowId).original.name);
+      }
+
+      it("selects only pasted rows when added ones sort apart", async () => {
+        const { result } = renderPasteRowsGrid();
+
+        act(() => {
+          result.current.table.setSorting([{ id: "name", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setFocusedCell("1", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getSelectedNames(result).sort()).toEqual([
+          "Aaron",
+          "Mark",
+          "Zoe",
+        ]);
+        expect(result.current.table.getFocusedCell()?.id).toBe("1_name");
+
+        undo(result);
+        expect(getSelectedNames(result)).toEqual(["Tony Hawk"]);
+
+        redo(result);
+        expect(getSelectedNames(result).sort()).toEqual([
+          "Aaron",
+          "Mark",
+          "Zoe",
+        ]);
+
+        act(() => {
+          result.current.table.clearCells(
+            result.current.table.getSelectedCells(),
+          );
+        });
+        expect(getNames(result).slice(1, 3)).toEqual([
+          "Rodney Mullen",
+          "Nyjah Huston",
+        ]);
+      });
+
+      it("selects only pasted rows when another row arrives with added ones", async () => {
+        const { result } = renderPasteRowsGrid({
+          onDataChange: (data) => saveData(data),
+        });
+        function saveData(data: TestData[]) {
+          result.current.setData(
+            [
+              ...data.map((row) =>
+                Number(row.id) > 3 ? { ...row, id: `saved-${row.id}` } : row,
+              ),
+              ...(data.length > 3
+                ? [{ id: "other", name: "Other", trick: "", score: 0 }]
+                : []),
+            ].filter(
+              (row, index, rows) =>
+                rows.findIndex(({ id }) => id === row.id) === index,
+            ),
+          );
+        }
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result).at(-1)).toBe("Other");
+        expect(getSelectedNames(result)).toEqual(["Aaron", "Mark", "Zoe"]);
+      });
+
+      it("selects only pasted rows when the app puts added ones first", async () => {
+        const { result } = renderPasteRowsGrid({
+          onDataChange: (data) => {
+            result.current.setData(
+              [...data].sort(
+                (a, b) => Number(Number(b.id) > 3) - Number(Number(a.id) > 3),
+              ),
+            );
+          },
+        });
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result)).toEqual([
+          "Mark",
+          "Zoe",
+          "Tony Hawk",
+          "Rodney Mullen",
+          "Aaron",
+        ]);
+        expect(getSelectedNames(result).sort()).toEqual([
+          "Aaron",
+          "Mark",
+          "Zoe",
+        ]);
+      });
+
+      it("selects only pasted rows when existing ones sort apart", async () => {
+        mockClipboard.readText.mockResolvedValue("Aaron\nZoe");
+        const { result } = renderEditableGrid();
+
+        act(() => {
+          result.current.table.setSorting([{ id: "name", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+        expect(getShownNames(result)).toEqual(["Aaron", "Tony Hawk", "Zoe"]);
+        expect(getSelectedNames(result)).toEqual(["Aaron", "Zoe"]);
+
+        undo(result);
+        expect(getSelectedNames(result)).toEqual([
+          "Nyjah Huston",
+          "Rodney Mullen",
+        ]);
+
+        redo(result);
+        expect(getSelectedNames(result)).toEqual(["Aaron", "Zoe"]);
+      });
+
+      it.each([
+        {
+          view: "sorted",
+          shownIds: ["3", "1", "2"],
+          sorting: [{ id: "score", desc: false }],
+        },
+        {
+          view: "filtered",
+          shownIds: ["1", "3"],
+          columnFilters: [{ id: "name", value: "h" }],
+        },
+      ])(
+        "selects the first written cell after one value fills a $view grid",
+        async ({ shownIds, sorting = [], columnFilters = [] }) => {
+          mockClipboard.readText.mockResolvedValue("50");
+          const { result } = renderEditableGrid({
+            columns: testColumns.map((column) =>
+              column.id === "name"
+                ? { ...column, enableCellEditing: false }
+                : column,
+            ),
+            initialState: { sorting, columnFilters },
+          });
+          expect(
+            result.current.table.getRowModel().rows.map((row) => row.id),
+          ).toEqual(shownIds);
+          const [firstRowId = "", secondRowId = ""] = shownIds;
+
+          act(() => {
+            result.current.table.selectCellRange({
+              anchorRowId: secondRowId,
+              anchorColumnId: "score",
+              focusRowId: firstRowId,
+              focusColumnId: "name",
+            });
+          });
+          await act(async () => {
+            await result.current.table.pasteCells();
+          });
+          const firstCellId = `${firstRowId}_trick`;
+          expect(result.current.table.getFocusedCell()?.id).toBe(firstCellId);
+          expect(result.current.table.getSelectedCellIds()).toEqual([
+            firstCellId,
+          ]);
+
+          undo(result);
+          expect(result.current.table.getSelectedCellIds()).toEqual([
+            firstCellId,
+          ]);
+          redo(result);
+          expect(result.current.table.getSelectedCellIds()).toEqual([
+            firstCellId,
+          ]);
+
+          const filledData = result.current.data;
+          act(() => {
+            result.current.table.clearCells(
+              result.current.table.getSelectedCells(),
+            );
+          });
+          expect(result.current.data).toEqual(
+            filledData.map((row) =>
+              row.id === firstRowId ? { ...row, trick: "" } : row,
+            ),
+          );
+        },
+      );
+
+      it.each([
+        { rows: "selected", checkedIds: [] },
+        { rows: "checked", checkedIds: ["1", "2", "3"] },
+      ])(
+        "keeps Delete off a cell dropped from $rows rows after a fill",
+        async ({ checkedIds }) => {
+          mockClipboard.readText.mockResolvedValue("50");
+          const { result } = renderEditableGrid();
+
+          act(() => {
+            result.current.table.setSorting([{ id: "score", desc: false }]);
+          });
+          act(() => {
+            result.current.table.selectCellRange({
+              anchorRowId: "1",
+              anchorColumnId: "name",
+              focusRowId: "3",
+              focusColumnId: "name",
+            });
+          });
+          act(() => {
+            if (checkedIds.length > 0) {
+              result.current.table.setRowSelection(
+                Object.fromEntries(checkedIds.map((id) => [id, true])),
+              );
+            }
+          });
+          act(() => {
+            result.current.table.selectCellRange(
+              {
+                anchorRowId: "2",
+                anchorColumnId: "name",
+                focusRowId: "2",
+                focusColumnId: "name",
+              },
+              { mode: "exclude" },
+            );
+          });
+          expect(result.current.table.getFocusedCell()?.id).toBe("2_name");
+          await act(async () => {
+            await result.current.table.pasteCells();
+          });
+          act(() => {
+            result.current.table.clearCells(
+              result.current.table.getSelectedCells(),
+            );
+          });
+          expect(getNames(result).filter((name) => name === "")).toHaveLength(
+            1,
+          );
+          expect(result.current.data[1]?.name).toBe("Rodney Mullen");
+        },
+      );
+
+      it("selects only the first row after a large paste behind a sort", async () => {
+        const data = Array.from({ length: 101 }, (_, index) => ({
+          id: String(index),
+          name: `Skater ${index}`,
+          trick: "",
+          score: index,
+        }));
+        mockClipboard.readText.mockResolvedValue(
+          data.map((row) => `${row.name}\tOllie`).join("\n"),
+        );
+        const { result } = renderEditableGrid({}, data);
+
+        act(() => {
+          result.current.table.setSorting([{ id: "score", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setFocusedCell("0", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+        expect(result.current.data[100]?.trick).toBe("Ollie");
+        expect(result.current.table.getSelectedCellIds()).toEqual([
+          "0_name",
+          "0_trick",
+        ]);
+      });
+
+      it("keeps an unsorted paste selected as one block", async () => {
+        const { result } = renderPasteRowsGrid();
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(result.current.table.atoms.cellSelection.get()).toEqual([
+          {
+            anchorRowId: "3",
+            anchorColumnId: "name",
+            focusRowId: "5",
+            focusColumnId: "name",
+          },
+        ]);
+      });
+
       it("keeps history across view changes", () => {
         const { result } = renderEditableGrid();
 
@@ -7595,6 +8048,59 @@ describe("useDataGrid", () => {
       });
       await waitFor(() =>
         expect(getAnnouncement()).toContain("Undo: 1 row added"),
+      );
+    });
+
+    it("announces the cells and rows of an undone or redone paste together", async () => {
+      const getAnnouncements = () =>
+        Array.from(
+          document.querySelectorAll('[data-live-announcer="polite"] > *'),
+          (node) => node.textContent,
+        );
+      const { result } = renderPasteGrid();
+      await paste(result, "3", "name", "Bob\nEric\nMia", { expandRows: true });
+      await waitFor(() =>
+        expect(getAnnouncements()).toEqual(["3 cells pasted, 2 rows added"]),
+      );
+
+      act(() => {
+        result.current.table.undo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncements().slice(1)).toEqual([
+          "Undo: Name updated, 2 rows added",
+        ]),
+      );
+
+      act(() => {
+        result.current.table.redo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncements().slice(2)).toEqual([
+          "Redo: Name updated, 2 rows added",
+        ]),
+      );
+    });
+
+    it("announces each undo on its own", async () => {
+      const { result } = renderAnnouncedGrid();
+      for (const columnId of ["name", "trick"]) {
+        act(() => {
+          result.current.table.updateCells({ rowId: "1", columnId, value: "" });
+        });
+      }
+
+      act(() => {
+        result.current.table.undo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncement()).toContain("Undo: Trick updated"),
+      );
+      act(() => {
+        result.current.table.undo();
+      });
+      await waitFor(() =>
+        expect(getAnnouncement()).toContain("Undo: Skater updated"),
       );
     });
 

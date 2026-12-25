@@ -12,7 +12,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
-import { getIsGridShortcutTarget } from "@/lib/data-grid-utils";
+import { getColumnLabel, getIsGridShortcutTarget } from "@/lib/data-grid-utils";
 import { Badge } from "@/registry/bases/radix/ui/badge";
 import { Button } from "@/registry/bases/radix/ui/button";
 import { useDirection } from "@/registry/bases/radix/ui/direction";
@@ -96,7 +96,7 @@ function DataGridSortMenuContent<TData extends RowData>({
     for (const column of table.getAllLeafColumns()) {
       if (!column.getCanSort()) continue;
 
-      const label = column.columnDef.meta?.label ?? column.id;
+      const label = getColumnLabel(column);
       labels.set(column.id, label);
 
       if (!sortingIds.has(column.id)) {
@@ -270,7 +270,7 @@ function DataGridSortMenuContent<TData extends RowData>({
                 className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1"
               >
                 {sorting.map((sort) => (
-                  <DataTableSortItem
+                  <DataGridSortItem
                     key={sort.id}
                     sort={sort}
                     sortItemId={`${id}-sort-${sort.id}`}
@@ -308,7 +308,7 @@ function DataGridSortMenuContent<TData extends RowData>({
   );
 }
 
-interface DataTableSortItemProps {
+interface DataGridSortItemProps {
   sort: ColumnSort;
   sortItemId: string;
   dir: "ltr" | "rtl";
@@ -318,7 +318,7 @@ interface DataTableSortItemProps {
   onSortRemove: (sortId: string) => void;
 }
 
-function DataTableSortItem({
+function DataGridSortItem({
   sort,
   sortItemId,
   dir,
@@ -326,7 +326,7 @@ function DataTableSortItem({
   columnLabels,
   onSortUpdate,
   onSortRemove,
-}: DataTableSortItemProps) {
+}: DataGridSortItemProps) {
   const fieldListboxId = `${sortItemId}-field-listbox`;
   const fieldTriggerId = `${sortItemId}-field-trigger`;
   const directionListboxId = `${sortItemId}-direction-listbox`;

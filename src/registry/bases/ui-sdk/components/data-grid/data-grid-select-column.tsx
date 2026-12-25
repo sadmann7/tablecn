@@ -15,6 +15,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
+import { getHasKeys } from "@/lib/data-grid-utils";
 import { Checkbox } from "@/registry/bases/ui-sdk/ui/checkbox";
 
 const UNTABBABLE_BUTTON = <button tabIndex={-1} />;
@@ -147,9 +148,11 @@ function DataGridSelectCheckbox({
 }: DataGridSelectCheckboxProps) {
   const id = React.useId();
 
-  if (rowNumber !== undefined) {
-    return (
-      <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
+  const hasRowNumber = rowNumber !== undefined;
+
+  return (
+    <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
+      {hasRowNumber && (
         <div
           aria-hidden="true"
           className={cn(
@@ -159,28 +162,14 @@ function DataGridSelectCheckbox({
         >
           {rowNumber}
         </div>
-        <Checkbox
-          id={id}
-          render={UNTABBABLE_BUTTON}
-          className={cn(
-            "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
-            className,
-          )}
-          checked={checked}
-          {...props}
-        />
-      </DataGridSelectHitbox>
-    );
-  }
-
-  return (
-    <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
+      )}
       <Checkbox
         id={id}
         render={UNTABBABLE_BUTTON}
         className={cn(
           "relative translate-y-[3.5px] transition-none hover:border-primary/40",
+          hasRowNumber &&
+            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
           className,
         )}
         checked={checked}
@@ -222,11 +211,6 @@ function DataGridSelectHitbox({
       />
     </div>
   );
-}
-
-function getHasKeys(object: object) {
-  for (const _ in object) return true;
-  return false;
 }
 
 interface DataGridSelectCellProps<TData extends RowData> extends Pick<
