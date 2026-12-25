@@ -103,15 +103,18 @@ function DataGridSearchContentImpl<TData extends RowData>({
     table.setSearchQuery(query);
   }, 150);
 
+  function onQueryChange(query: string) {
+    setHasQuery(query.length > 0);
+    debouncedSearch(query);
+  }
+
   function onCompositionStart() {
     isComposingRef.current = true;
   }
 
   function onCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
     isComposingRef.current = false;
-    const value = event.currentTarget.value;
-    setHasQuery(value.length > 0);
-    debouncedSearch(value);
+    onQueryChange(event.currentTarget.value);
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
@@ -130,9 +133,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
 
   function onChange(event: React.ChangeEvent<HTMLInputElement>) {
     if (isComposingRef.current) return;
-    const value = event.target.value;
-    setHasQuery(value.length > 0);
-    debouncedSearch(value);
+    onQueryChange(event.target.value);
   }
 
   function onClose() {

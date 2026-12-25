@@ -76,6 +76,7 @@ import {
   getHasCustomCell,
   getHasCustomCellContent,
   getHasDateObjects,
+  getHasKeys,
   getIsDataColumn,
   getIsSameCellValue,
   getLineCount,
@@ -1052,11 +1053,6 @@ function getRowCopy(store: CellUpdateStore, rowId: string, current: RowValues) {
   });
   store.pending.add(rowId);
   return copy;
-}
-
-function getHasKeys(object: object) {
-  for (const _ in object) return true;
-  return false;
 }
 
 function updateEditableCells(
@@ -2058,27 +2054,21 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
 
   let cutCellGrid = isCut ? serialized.cellGrid : [];
   let cellCount = serialized.cellCount;
-  if (
-    isCut &&
-    !getDataColumnIds(table).every((columnId) =>
-      getCanEditCell(table, columnId),
-    )
-  ) {
-    const canEditByColumnId = new Map<string, boolean>();
-    cellCount = 0;
-    cutCellGrid = serialized.cellGrid.map((row) =>
-      row.map((cell) => {
-        if (!cell) return null;
-        let canEdit = canEditByColumnId.get(cell.columnId);
-        if (canEdit === undefined) {
-          canEdit = getCanEditCell(table, cell.columnId);
-          canEditByColumnId.set(cell.columnId, canEdit);
-        }
-        if (!canEdit) return null;
-        cellCount++;
-        return cell;
-      }),
+  if (isCut) {
+    const columnIds = getDataColumnIds(table);
+    const editableColumnIds = new Set(
+      columnIds.filter((columnId) => getCanEditCell(table, columnId)),
     );
+    if (editableColumnIds.size < columnIds.length) {
+      cellCount = 0;
+      cutCellGrid = serialized.cellGrid.map((row) =>
+        row.map((cell) => {
+          if (!cell || !editableColumnIds.has(cell.columnId)) return null;
+          cellCount++;
+          return cell;
+        }),
+      );
+    }
   }
 
   try {

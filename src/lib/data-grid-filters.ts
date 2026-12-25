@@ -14,6 +14,7 @@ import type {
 
 import {
   getColumnValueReader,
+  getIsBlankValue,
   getNumberCellValue,
   parseDateText,
   stringifyUnknown,
@@ -199,8 +200,8 @@ export function getFilterFn<TData extends RowData>(): FilterFn<
     }
     const cellValue = filter.readValue(row);
 
-    if (operator === "isEmpty") return getIsEmptyValue(cellValue);
-    if (operator === "isNotEmpty") return !getIsEmptyValue(cellValue);
+    if (operator === "isEmpty") return getIsBlankValue(cellValue);
+    if (operator === "isNotEmpty") return !getIsBlankValue(cellValue);
     if (operator === "isTrue") return cellValue === true;
     if (operator === "isFalse") return !cellValue;
 
@@ -323,14 +324,5 @@ function getDayNumber(date: Date | null) {
   if (!date || Number.isNaN(date.getTime())) return null;
   return (
     date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate()
-  );
-}
-
-function getIsEmptyValue(value: unknown) {
-  return (
-    value === null ||
-    value === undefined ||
-    value === "" ||
-    (Array.isArray(value) && value.length === 0)
   );
 }
