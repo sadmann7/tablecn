@@ -31,6 +31,7 @@ import {
   getCellLayoutStyle,
   getColumnBorderVisibility,
   getFocusedCellPosition,
+  getHasKeys,
   getIsCellSelectedAt,
   getIsDataColumn,
   getIsInPopover,
@@ -158,11 +159,6 @@ function selectRowState<TData extends RowData>(
     presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
     isRowSelected,
   };
-}
-
-function getHasKeys(object: object) {
-  for (const _ in object) return true;
-  return false;
 }
 
 interface DataGridRowContentProps<TData extends RowData> extends Omit<
