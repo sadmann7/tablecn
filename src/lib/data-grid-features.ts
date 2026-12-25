@@ -2395,7 +2395,10 @@ async function pasteCells(
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
-    let endRowId = targetRowIds[0];
+    const startRowId = targetRowIds[0];
+    if (!startRowId) return;
+    const startDisplayIndex = getRowDisplayIndex(table, startRowId);
+    let endRowId = startRowId;
     let endColumnIndex = target.columnIndex;
 
     for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
@@ -2413,7 +2416,12 @@ async function pasteCells(
           continue;
         }
 
-        if (getRowDisplayIndex(table, rowId) !== -1) endRowId = rowId;
+        if (
+          getRowDisplayIndex(table, rowId) ===
+          startDisplayIndex + pasteRowIndex
+        ) {
+          endRowId = rowId;
+        }
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
@@ -2472,16 +2480,9 @@ async function pasteCells(
         }
       });
 
-      const startRowId = targetRowIds[0];
       const startColumnId = dataColumnIds[target.columnIndex];
       const endColumnId = dataColumnIds[endColumnIndex];
-      if (
-        !target.filledCellKeys &&
-        startRowId &&
-        startColumnId &&
-        endRowId &&
-        endColumnId
-      ) {
+      if (!target.filledCellKeys && startColumnId && endColumnId) {
         table.selectCellRange({
           anchorRowId: startRowId,
           anchorColumnId: startColumnId,
@@ -2635,7 +2636,8 @@ async function waitForAddedRows(
     .getCoreRowModel()
     .rows.map((row) => row.id)
     .filter((rowId) => !previousRowIds.has(rowId));
-  const ownRowIds = newRowIds.filter((rowId) => addedRowIds.includes(rowId));
+  const addedRowIdSet = new Set(addedRowIds);
+  const ownRowIds = newRowIds.filter((rowId) => addedRowIdSet.has(rowId));
   return ownRowIds.length === addedRowIds.length ? ownRowIds : newRowIds;
 }
 

@@ -2192,6 +2192,7 @@ describe("useDataGrid", () => {
           "Rodney Mullen",
           "Zoe",
         ]);
+        expect(result.current.table.getSelectedCellIds()).toEqual(["1_name"]);
 
         undo(result);
         expect(result.current.data).toEqual(testData);
@@ -2255,6 +2256,11 @@ describe("useDataGrid", () => {
           "Aaron",
           "Mark",
           "Zoe",
+        ]);
+        expect(result.current.table.getSelectedCellIds()).toEqual([
+          "3_name",
+          "8_name",
+          "9_name",
         ]);
       });
 
