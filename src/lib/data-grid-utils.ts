@@ -174,6 +174,16 @@ export function getDateCellValue(value: unknown): string {
   return "";
 }
 
+export function getHasDateObjects<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+  columnId: string,
+): boolean {
+  const readValue = getColumnValueReader(table.getColumn(columnId));
+  return table
+    .getCoreRowModel()
+    .flatRows.some((row) => readValue(row) instanceof Date);
+}
+
 export function getOptionCellValue(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
@@ -415,7 +425,6 @@ export function parseTsv(
     const tc = countTabs(line);
 
     if (tc === expectedTabCount) {
-      if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"));
       buf = "";
       bufTabCount = 0;
       rows.push(line.split("\t"));
@@ -430,11 +439,14 @@ export function parseTsv(
     }
   }
 
-  if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"));
-
   return rows.length > 0
     ? rows
     : lines.filter((l) => l.length > 0).map((l) => l.split("\t"));
+}
+
+export function getHasKeys(object: object) {
+  for (const _ in object) return true;
+  return false;
 }
 
 export function getCellKey(rowId: string, columnId: string) {
@@ -898,7 +910,7 @@ export function getLocaleDecimalMark(): DecimalMark | null {
   return decimal === "." || decimal === "," ? decimal : null;
 }
 
-function getIsBlankValue(value: unknown) {
+export function getIsBlankValue(value: unknown) {
   return (
     value === null ||
     value === undefined ||

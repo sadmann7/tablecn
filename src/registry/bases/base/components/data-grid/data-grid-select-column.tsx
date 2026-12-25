@@ -1,5 +1,7 @@
 "use client";
 
+import type { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+
 import {
   type CellContext,
   type ColumnDef,
@@ -13,6 +15,7 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
+import { getHasKeys } from "@/lib/data-grid-utils";
 import { Checkbox } from "@/registry/bases/base/ui/checkbox";
 
 type HitboxSize = "default" | "sm" | "lg";
@@ -144,9 +147,11 @@ function DataGridSelectCheckbox({
 }: DataGridSelectCheckboxProps) {
   const id = React.useId();
 
-  if (rowNumber !== undefined) {
-    return (
-      <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
+  const hasRowNumber = rowNumber !== undefined;
+
+  return (
+    <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
+      {hasRowNumber && (
         <div
           aria-hidden="true"
           className={cn(
@@ -156,33 +161,22 @@ function DataGridSelectCheckbox({
         >
           {rowNumber}
         </div>
+      )}
+      {/* Holds Base UI's fixed hidden input, which scrolls the grid when it takes focus at the row's edge. */}
+      <div className="contain-layout">
         <Checkbox
           id={id}
           tabIndex={-1}
           className={cn(
             "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
+            hasRowNumber &&
+              "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
             className,
           )}
           checked={checked}
           {...props}
         />
-      </DataGridSelectHitbox>
-    );
-  }
-
-  return (
-    <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
-      <Checkbox
-        id={id}
-        tabIndex={-1}
-        className={cn(
-          "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-          className,
-        )}
-        checked={checked}
-        {...props}
-      />
+      </div>
     </DataGridSelectHitbox>
   );
 }
@@ -221,11 +215,6 @@ function DataGridSelectHitbox({
   );
 }
 
-function getHasKeys(object: object) {
-  for (const _ in object) return true;
-  return false;
-}
-
 interface DataGridSelectCellProps<TData extends RowData> extends Pick<
   CellContext<DataGridFeatures, TData>,
   "row" | "column" | "table"
@@ -254,17 +243,9 @@ function DataGridSelectCell<TData extends RowData>({
   );
 
   const onCheckedChange = React.useCallback(
-    (value: boolean) => onToggle(value, false),
+    (value: boolean, { event }: CheckboxPrimitive.Root.ChangeEventDetails) =>
+      onToggle(value, "shiftKey" in event && event.shiftKey === true),
     [onToggle],
-  );
-
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
-      if (!event.shiftKey) return;
-      event.preventDefault();
-      onToggle(!row.getIsSelected(), true);
-    },
-    [row, onToggle],
   );
 
   // `row` is stable, so selection and numbering come from a subscription.
@@ -289,7 +270,6 @@ function DataGridSelectCell<TData extends RowData>({
             hitboxSize={hitboxSize}
             debug={debug}
             onCheckedChange={onCheckedChange}
-            onClick={onClick}
           />
         )
       }

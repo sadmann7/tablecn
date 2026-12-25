@@ -287,7 +287,7 @@ function DataGridSortMenuContent<TData extends RowData>({
               }
             >
               {sorting.map((sort) => (
-                <DataTableSortItem
+                <DataGridSortItem
                   key={sort.id}
                   sort={sort}
                   sortItemId={`${id}-sort-${sort.id}`}
@@ -324,7 +324,7 @@ function DataGridSortMenuContent<TData extends RowData>({
   );
 }
 
-interface DataTableSortItemProps {
+interface DataGridSortItemProps {
   sort: ColumnSort;
   sortItemId: string;
   dir: "ltr" | "rtl";
@@ -334,7 +334,7 @@ interface DataTableSortItemProps {
   onSortRemove: (sortId: string) => void;
 }
 
-function DataTableSortItem({
+function DataGridSortItem({
   sort,
   sortItemId,
   dir,
@@ -342,7 +342,7 @@ function DataTableSortItem({
   columnLabels,
   onSortUpdate,
   onSortRemove,
-}: DataTableSortItemProps) {
+}: DataGridSortItemProps) {
   const fieldListboxId = `${sortItemId}-field-listbox`;
   const fieldTriggerId = `${sortItemId}-field-trigger`;
   const directionListboxId = `${sortItemId}-direction-listbox`;
