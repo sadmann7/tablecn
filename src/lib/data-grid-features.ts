@@ -2319,10 +2319,13 @@ async function pasteCells(
     );
     if (target.rowIndex === -1 || target.columnIndex === -1) return;
 
-    const rowCount = table.getRowModel().rows.length;
+    const targetRowIds = table
+      .getRowModel()
+      .rows.slice(target.rowIndex, target.rowIndex + target.values.length)
+      .map((row) => row.id);
     let addedRowCount = 0;
     let addedRowsEntry: HistoryEntry | undefined;
-    const rowsNeeded = target.rowIndex + target.values.length - rowCount;
+    const rowsNeeded = target.values.length - targetRowIds.length;
 
     if (rowsNeeded > 0 && createRow) {
       if (!expandRows && !pasteDialog.clipboardText) {
@@ -2337,16 +2340,22 @@ async function pasteCells(
         }
         const store = getCellUpdateStore(table);
         const lastEntry = store.undoStack.at(-1);
-        runWithReason(table, "paste", () => table.addRows(newRows));
+        const previousRowIds = new Set(
+          table.getCoreRowModel().rows.map((row) => row.id),
+        );
+        const addedRowIds = runWithReason(table, "paste", () =>
+          table.addRows(newRows),
+        );
         if (store.undoStack.at(-1) !== lastEntry) {
           addedRowsEntry = store.undoStack.at(-1);
         }
         addedRowCount = newRows.length;
-        await waitForRowCount(table, rowCount + addedRowCount);
+        targetRowIds.push(
+          ...(await waitForAddedRows(table, addedRowIds, previousRowIds)),
+        );
       }
     }
 
-    const rows = table.getRowModel().rows;
     const cutCellGrid = table.atoms.cutCellGrid.get();
     const gridNumberTexts =
       clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
@@ -2386,12 +2395,11 @@ async function pasteCells(
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
-    let endRowIndex = target.rowIndex;
+    let endRowId = targetRowIds[0];
     let endColumnIndex = target.columnIndex;
 
     for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
-      const rowIndex = target.rowIndex + pasteRowIndex;
-      const rowId = rows[rowIndex]?.id;
+      const rowId = targetRowIds[pasteRowIndex];
       if (!rowId) break;
 
       for (const [pasteColumnIndex, text] of pasteRow.entries()) {
@@ -2405,7 +2413,7 @@ async function pasteCells(
           continue;
         }
 
-        endRowIndex = Math.max(endRowIndex, rowIndex);
+        endRowId = rowId;
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
@@ -2464,9 +2472,8 @@ async function pasteCells(
         }
       });
 
-      const startRowId = rows[target.rowIndex]?.id;
+      const startRowId = targetRowIds[0];
       const startColumnId = dataColumnIds[target.columnIndex];
-      const endRowId = rows[endRowIndex]?.id;
       const endColumnId = dataColumnIds[endColumnIndex];
       if (
         !target.filledCellKeys &&
@@ -2607,17 +2614,28 @@ function getActiveRangeStart(table: DataGridInstance, dataColumnIds: string[]) {
   };
 }
 
-async function waitForRowCount(table: DataGridInstance, rowCount: number) {
+async function waitForAddedRows(
+  table: DataGridInstance,
+  addedRowIds: string[],
+  previousRowIds: Set<string>,
+) {
+  const rowCount = previousRowIds.size + addedRowIds.length;
   for (
     let attempt = 0;
     attempt < ROWS_ADD_POLL_ATTEMPTS &&
-    table.getRowModel().rows.length < rowCount;
+    table.getCoreRowModel().rows.length < rowCount;
     attempt++
   ) {
     await new Promise((resolve) =>
       setTimeout(resolve, ROWS_ADD_POLL_INTERVAL_MS),
     );
   }
+
+  const { rows, rowsById } = table.getCoreRowModel();
+  if (addedRowIds.every((rowId) => rowsById[rowId])) return addedRowIds;
+  return rows
+    .map((row) => row.id)
+    .filter((rowId) => !previousRowIds.has(rowId));
 }
 
 type SearchRow = ReturnType<DataGridInstance["getRowModel"]>["rows"][number];
