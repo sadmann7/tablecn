@@ -38,6 +38,7 @@ import {
   getCellKey,
   getColumnLabel,
   getColumnVariantOptions,
+  getCurrentCellValue,
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
@@ -165,7 +166,10 @@ export function LongTextCell<TData extends RowData>(
     isCancelingRef.current = true;
     clearDraft();
     const editStartValue = editStartValueRef.current;
-    if (!readOnly && getTextCellValue(cell.getValue()) !== editStartValue) {
+    if (
+      !readOnly &&
+      getTextCellValue(getCurrentCellValue(cell)) !== editStartValue
+    ) {
       cell.setValue(editStartValue);
     }
     cell.table.stopEditing();
@@ -1185,7 +1189,7 @@ export function FileCell<TData extends RowData>(
       }
 
       cell.setValue([
-        ...getFilesCellValue(cell.getValue()),
+        ...getFilesCellValue(getCurrentCellValue(cell)),
         ...uploadedFiles.filter((file) => file.url !== undefined),
       ]);
       clearUploadingFiles();
@@ -1241,7 +1245,7 @@ export function FileCell<TData extends RowData>(
       }
 
       cell.setValue(
-        getFilesCellValue(cell.getValue()).filter(
+        getFilesCellValue(getCurrentCellValue(cell)).filter(
           (file) => !idsToDelete.has(file.id),
         ),
       );

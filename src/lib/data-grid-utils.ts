@@ -76,6 +76,8 @@ const VALID_BOOLEANS = new Set([
   "unchecked",
 ]);
 
+export const outdatedCells = new WeakSet();
+
 const CELL_KEY_SEPARATOR = "\u001f";
 const SCROLLBAR_HITBOX_SIZE = 16;
 
@@ -115,6 +117,16 @@ export function getIsFileCellData(item: unknown): item is FileCellData {
     "size" in item &&
     "type" in item
   );
+}
+
+export function getCurrentCellValue<TData extends RowData>(
+  cell: Cell<DataGridFeatures, TData>,
+) {
+  const { table, row, column } = cell;
+  const currentRow = table.getRowModel().rowsById[row.id] ?? row;
+  const value = currentRow.getValue(column.id);
+  if (!Object.is(value, row.getValue(column.id))) outdatedCells.add(cell);
+  return value;
 }
 
 export function getTextCellValue(value: unknown): string {

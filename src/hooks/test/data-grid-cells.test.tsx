@@ -1839,6 +1839,122 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
     });
   });
 
+  describe("rows rendered again after an update", () => {
+    function renderUpdatedGrid(
+      updates: Partial<Skater>,
+      options?: GridOptions,
+    ) {
+      const grid = renderDataGrid({
+        ...options,
+        columns: sponsorColumns,
+        onDataChange: (rows) => grid.rerenderRows(rows),
+      });
+      act(() => {
+        grid.table.updateCells({ rowId: "1", values: updates });
+      });
+      act(() => grid.table.setColumnVisibility({ sponsor: false }));
+      return grid;
+    }
+
+    it.each<[keyof Skater, unknown]>([
+      ["name", "Pasted"],
+      ["website", "https://pasted.com"],
+      ["age", 21],
+      ["bio", "Pasted bio"],
+      ["isPro", false],
+      ["stance", "regular"],
+      ["tricks", ["kickflip"]],
+      ["joined", "2025-03-04"],
+      ["sponsor", { name: "Pasted", phone: "555-0199" }],
+    ])("shows the restored %s after undo", (columnId, value) => {
+      const grid = renderDataGrid({
+        columns: sponsorColumns,
+        onDataChange: (rows) => grid.rerenderRows(rows),
+      });
+      const getShown = () => {
+        const cell = grid.getCell("1", columnId);
+        const checkbox = cell.querySelector('[role="checkbox"]');
+        return checkbox?.getAttribute("aria-checked") ?? cell.textContent;
+      };
+      const before = getShown();
+      act(() => {
+        grid.table.updateCells({ rowId: "1", columnId, value });
+      });
+      const updated = getShown();
+      expect(updated).not.toBe(before);
+      act(() => grid.table.setColumnVisibility({ media: false }));
+
+      act(() => void grid.table.undo());
+      expect(getShown()).toBe(before);
+
+      act(() => grid.table.setColumnVisibility({}));
+      act(() => void grid.table.redo());
+      expect(getShown()).toBe(updated);
+    });
+
+    it("shows an undone value that the app puts back", () => {
+      const grid = renderUpdatedGrid({ name: "Pasted" });
+      act(() => void grid.table.undo());
+
+      grid.rerenderRows(
+        skaters.map((skater) =>
+          skater.id === "1" ? { ...skater, name: "Pasted" } : skater,
+        ),
+      );
+
+      expect(grid.getCell("1", "name").textContent).toBe("Pasted");
+    });
+
+    it("restores long text on Escape after another cell in the row changes", () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const grid = renderDataGrid({
+          onDataChange: (rows) => grid.rerenderRows(rows),
+        });
+        grid.focus("1", "bio");
+        press(grid.getCell("1", "bio"), "Enter");
+        grid.rerenderRows(
+          skaters.map((skater) =>
+            skater.id === "1" ? { ...skater, name: "Changed" } : skater,
+          ),
+        );
+        fireEvent.change(getTextarea(), { target: { value: "Typo" } });
+        act(() => {
+          vi.advanceTimersByTime(400);
+        });
+        expect(grid.getValue("1", "bio")).toBe("Typo");
+
+        press(getTextarea(), "Escape");
+        expect(grid.getValue("1", "bio")).toBe("Landed the 900");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("doesn't bring back undone files on the next upload", async () => {
+      const file = {
+        size: 1,
+        type: "application/pdf",
+        url: "https://cdn.test",
+      };
+      const grid = renderUpdatedGrid(
+        { media: [{ ...file, id: "undone", name: "undone.pdf" }] },
+        { uploadFiles: async () => [{ ...file, id: "new", name: "new.pdf" }] },
+      );
+      act(() => void grid.table.undo());
+
+      await act(async () => {
+        fireEvent.drop(grid.getCell("1", "media"), {
+          dataTransfer: { files: [new File(["a"], "new.pdf")] },
+        });
+      });
+
+      expect(grid.getValue("1", "media")).toEqual([
+        expect.objectContaining({ id: "new" }),
+      ]);
+    });
+  });
+
   describe("select column", () => {
     function getSelectColumns(): ColumnDef<DataGridFeatures, Skater>[] {
       return [

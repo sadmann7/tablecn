@@ -10,6 +10,7 @@ const BASES_SPECS = [
   "**/data-grid-column-header.spec.ts",
   "**/data-grid-drag-pinned.spec.ts",
   "**/data-grid-editor-pinned.spec.ts",
+  "**/data-grid-undo.spec.ts",
   "**/hide-column.spec.ts",
 ];
 
