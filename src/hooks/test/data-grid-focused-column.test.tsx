@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import type * as React from "react";
 
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +15,6 @@ import { useDataGrid as useRadixDataGrid } from "@/registry/bases/radix/hooks/us
 import { TooltipProvider as RadixTooltipProvider } from "@/registry/bases/radix/ui/tooltip";
 import { DataGrid as UiSdkDataGrid } from "@/registry/bases/ui-sdk/components/data-grid/data-grid";
 import { useDataGrid as useUiSdkDataGrid } from "@/registry/bases/ui-sdk/hooks/use-data-grid";
-import { TooltipProvider as UiSdkTooltipProvider } from "@/registry/bases/ui-sdk/ui/tooltip";
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -63,7 +63,7 @@ describe.each(bases)(
     });
 
     function renderGrid() {
-      let grid: ReturnType<typeof useDataGrid<Row>> | undefined;
+      const gridRef: { current?: ReturnType<typeof useDataGrid<Row>> } = {};
 
       function Grid() {
         const dataGrid = useDataGrid({
@@ -71,13 +71,13 @@ describe.each(bases)(
           columns,
           getRowId: () => "row",
         });
-        grid = dataGrid;
+        gridRef.current = dataGrid;
         return <DataGrid {...dataGrid} />;
       }
 
       const { container } = render(<Grid />, { wrapper: TooltipProvider });
-      if (!grid) throw new Error("No grid");
-      const { table } = grid;
+      const table = gridRef.current?.table;
+      if (!table) throw new Error("No table");
       act(() => table.setFocusedCell("row", lastColumnId));
 
       return {
@@ -132,3 +132,7 @@ describe.each(bases)(
     });
   },
 );
+
+function UiSdkTooltipProvider({ children }: { children: React.ReactNode }) {
+  return children;
+}
