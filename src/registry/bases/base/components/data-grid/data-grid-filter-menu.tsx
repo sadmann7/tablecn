@@ -805,6 +805,7 @@ function DataGridFilterInput<TData extends RowData>({
               weekStartsOn={calendarLocale.weekStartsOn}
               formatters={calendarLocale.formatters}
               mode="range"
+              defaultMonth={startDate}
               selected={
                 startDate && endDate
                   ? { from: startDate, to: endDate }
@@ -870,6 +871,7 @@ function DataGridFilterInput<TData extends RowData>({
             weekStartsOn={calendarLocale.weekStartsOn}
             formatters={calendarLocale.formatters}
             mode="single"
+            defaultMonth={dateValue}
             selected={dateValue}
             onSelect={(date) => {
               const newValue = date ? formatDateToString(date) : undefined;
