@@ -736,11 +736,6 @@ interface IndexedRow {
   index: number;
 }
 
-interface RowInsert {
-  row: RowData;
-  index?: number;
-}
-
 interface HistoryEntry {
   changes: CellChange[];
   addedRows: IndexedRow[];
@@ -1462,9 +1457,9 @@ function isAddRowsOptionsList(
 function applyRowChanges(
   table: DataGridInstance,
   store: CellUpdateStore,
-  inserts: RowInsert[],
+  inserts: IndexedRow[],
   removedRowIds: string[],
-  history = true,
+  { history = true }: { history?: boolean } = {},
 ) {
   commitCellUpdates(table, store);
   const data = getCurrentData(table, store);
@@ -1475,40 +1470,29 @@ function applyRowChanges(
     const row = data[index];
     if (index !== -1 && row !== undefined) removedRows.push({ row, index });
   }
+  if (inserts.length === 0 && removedRows.length === 0) return;
   removedRows.sort((a, b) => a.index - b.index);
 
-  let remaining: RowData[] = [...data];
-  if (removedRows.length > 0) {
-    const removedIndexes = new Set(removedRows.map(({ index }) => index));
-    remaining = data.filter((_, index) => !removedIndexes.has(index));
-  }
+  const removedIndexes = new Set(removedRows.map(({ index }) => index));
+  const keptRows =
+    removedRows.length > 0
+      ? data.filter((_, index) => !removedIndexes.has(index))
+      : data;
 
-  const addedRows: IndexedRow[] = inserts
-    .map(({ row, index }) => ({
-      row,
-      index: Math.max(0, index ?? Number.POSITIVE_INFINITY),
-    }))
-    .sort((a, b) => a.index - b.index);
+  const addedRows: IndexedRow[] = [];
   const nextData: RowData[] = [];
-  let insertAt = 0;
-  for (let index = 0; index <= remaining.length; index++) {
-    while (insertAt < addedRows.length) {
-      const insert = addedRows[insertAt];
-      if (!insert || insert.index > nextData.length) break;
-      insert.index = nextData.length;
-      nextData.push(insert.row);
-      insertAt++;
+  let keptCount = 0;
+  for (const { row, index } of [...inserts].sort((a, b) => a.index - b.index)) {
+    while (nextData.length < index && keptCount < keptRows.length) {
+      nextData.push(keptRows[keptCount++] as RowData);
     }
-    if (index < remaining.length) nextData.push(remaining[index] as RowData);
+    addedRows.push({ row, index: nextData.length });
+    nextData.push(row);
   }
-  for (; insertAt < addedRows.length; insertAt++) {
-    const insert = addedRows[insertAt];
-    if (!insert) continue;
-    insert.index = nextData.length;
-    nextData.push(insert.row);
+  while (keptCount < keptRows.length) {
+    nextData.push(keptRows[keptCount++] as RowData);
   }
 
-  if (addedRows.length === 0 && removedRows.length === 0) return addedRows;
   rowChangeHints.set(nextData, {
     from: data,
     removedIndexes: removedRows.map(({ index }) => index),
@@ -1528,7 +1512,6 @@ function applyRowChanges(
     });
     store.isHistorySealed = true;
   }
-  return addedRows;
 }
 
 function deleteRows(table: DataGridInstance, rowIds: string[]) {
@@ -1654,14 +1637,14 @@ function applyHistoryEntry(
           store,
           getMissingRows(entry.removedRows),
           getRowIds(entry.addedRows),
-          false,
+          { history: false },
         )
       : applyRowChanges(
           table,
           store,
           getMissingRows(entry.addedRows),
           getRowIds(entry.removedRows),
-          false,
+          { history: false },
         );
 
   if (isUndo) {

@@ -974,23 +974,22 @@ function parseNumberText(
   if (isParenthesized && sign) return null;
 
   const grouped = normalizeGroups(digits);
-  const decimalMark =
-    getDecimalMark(grouped) ??
-    resolveDecimalMark(
-      grouped,
+  const hasSeparator = /[.,]/.test(grouped);
+  const currencyMark =
+    COMMA_THOUSANDS_CURRENCIES.has(leadingCurrency ?? "") &&
+    grouped.includes(",")
+      ? "."
+      : null;
+  const decimalMark = hasSeparator
+    ? (getDecimalMarkEvidence(grouped) ??
       decimalMarks.pasted ??
-        (COMMA_THOUSANDS_CURRENCIES.has(leadingCurrency ?? "") &&
-        grouped.includes(",")
-          ? "."
-          : null) ??
-        (decimalMarks.locale === undefined
-          ? getLocaleDecimalMark()
-          : decimalMarks.locale),
-    );
-  if (decimalMark === null) return null;
-  const [integer = "", fraction = "", extra] = decimalMark
-    ? grouped.split(decimalMark)
-    : [grouped];
+      currencyMark ??
+      (decimalMarks.locale === undefined
+        ? getLocaleDecimalMark()
+        : decimalMarks.locale))
+    : ".";
+  if (!decimalMark) return null;
+  const [integer = "", fraction = "", extra] = grouped.split(decimalMark);
   if (extra !== undefined || !/^\d*$/.test(fraction)) return null;
   if (integer && !GROUPED_INTEGER_REGEX.test(integer)) return null;
 
@@ -1020,21 +1019,6 @@ function finishNumber(
   }
   if (value === 0) return significant ? null : 0;
   return isNegative ? -Math.abs(value) : value;
-}
-
-function getDecimalMark(digits: string): DecimalMark | "" | null {
-  if (!digits.includes(".") && !digits.includes(",")) return "";
-  const mark = getDecimalMarkEvidence(digits);
-  if (!mark) return null;
-  return digits.includes(mark) ? mark : "";
-}
-
-function resolveDecimalMark(
-  digits: string,
-  decimalMark: DecimalMark | null,
-): DecimalMark | "" | null {
-  if (!decimalMark) return null;
-  return digits.includes(decimalMark) ? decimalMark : "";
 }
 
 function getDecimalMarkEvidence(digits: string): DecimalMark | null {
