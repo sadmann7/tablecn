@@ -14,6 +14,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import { getIsTableShortcutTarget, SORT_ORDERS } from "@/lib/data-table-utils";
 import { Badge } from "@/registry/bases/base/ui/badge";
 import { Button } from "@/registry/bases/base/ui/button";
@@ -97,7 +98,7 @@ function DataTableSortMenuContent<TData extends RowData>({
     for (const column of table.getAllLeafColumns()) {
       if (!column.getCanSort()) continue;
 
-      const label = column.columnDef.meta?.label ?? column.id;
+      const label = getColumnLabel(column);
       labels.set(column.id, label);
 
       if (!sortingIds.has(column.id)) {

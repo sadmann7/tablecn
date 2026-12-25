@@ -10,6 +10,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import { useDirection } from "@/registry/bases/aria/ui/direction";
 import {
   Faceted,
@@ -90,12 +91,10 @@ export function DataTableViewOptions<TData extends RowData>({
                   <FacetedItem
                     key={column.id}
                     value={column.id}
-                    textValue={column.columnDef.meta?.label ?? column.id}
+                    keywords={[getColumnLabel(column)]}
                     onSelect={() => column.toggleVisibility()}
                   >
-                    <bdi className="truncate">
-                      {column.columnDef.meta?.label ?? column.id}
-                    </bdi>
+                    <bdi className="truncate">{getColumnLabel(column)}</bdi>
                     <FacetedItemIndicator />
                   </FacetedItem>
                 ))}

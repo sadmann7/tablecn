@@ -7,6 +7,7 @@ import { type Column, type RowData, Subscribe } from "@tanstack/react-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { ColumnSelectOption } from "@/lib/data-table-types";
 
+import { getColumnLabel } from "@/lib/column-label";
 import { Button } from "@/registry/bases/base/ui/button";
 import { useDirection } from "@/registry/bases/base/ui/direction";
 import {
@@ -67,7 +68,7 @@ interface DataTableFacetedFilterContentProps<
 
 function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   column,
-  title = column?.columnDef.meta?.label ?? column?.id,
+  title = column ? getColumnLabel(column) : undefined,
   options,
   multiple = false,
   columnFilterValue,

@@ -37,6 +37,7 @@ import {
 } from "@/app/lib/utils";
 import { useMultiplayerRoom } from "@/hooks/use-multiplayer-room";
 import { useWindowSize } from "@/hooks/use-window-size";
+import { getColumnLabel } from "@/lib/column-label";
 import { getFilterFn } from "@/lib/data-grid-filters";
 import { generateId } from "@/lib/id";
 import { useUploadThing } from "@/lib/uploadthing";
@@ -485,7 +486,7 @@ export function DataGridMultiplayerDemo({
       const row = table.getRowModel().rowsById[rowId];
       const column = table.getColumn(columnId);
       if (!row || !column) return null;
-      const columnLabel = column.columnDef.meta?.label ?? column.id;
+      const columnLabel = getColumnLabel(column);
       return `${columnLabel} · row ${row.getDisplayIndex() + 1}`;
     },
     [table],

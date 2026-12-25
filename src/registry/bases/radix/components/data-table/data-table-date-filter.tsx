@@ -7,6 +7,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import { formatDate } from "@/lib/format";
 import { Button } from "@/registry/bases/radix/ui/button";
 import { Calendar } from "@/registry/bases/radix/ui/calendar";
@@ -49,7 +50,7 @@ export function DataTableDateFilter<TData extends RowData>({
 
 function DataTableDateFilterContent<TData extends RowData>({
   column,
-  title = column.columnDef.meta?.label ?? column.id,
+  title = getColumnLabel(column),
   multiple,
   columnFilterValue,
 }: DataTableDateFilterProps<TData> & {
