@@ -127,7 +127,6 @@ export function DataTable<TData extends RowData>({
         )}
         onKeyDown={onTableKeyDown}
       >
-        {status === "refreshing" ? <DataTableProgress /> : null}
         <DataTableLayout
           table={table}
           aria-label={ariaLabel}
@@ -287,7 +286,8 @@ function DataTableBody<TData extends RowData>({
     <TableBody
       className={cn(
         "transition-opacity",
-        (status === "refreshing" || status === "error") && "opacity-60",
+        status === "refreshing" && "opacity-60 delay-200 starting:opacity-100",
+        status === "error" && "opacity-60",
       )}
     >
       {rows.map((row) => (
@@ -386,16 +386,6 @@ function DataTableErrorNotice({
         </Button>
       ) : null}
     </div>
-  );
-}
-
-function DataTableProgress() {
-  return (
-    <div
-      aria-hidden="true"
-      data-slot="data-table-progress"
-      className="pointer-events-none sticky top-0 left-0 z-40 -mb-0.5 h-0.5 animate-pulse bg-primary"
-    />
   );
 }
 

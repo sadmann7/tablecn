@@ -128,7 +128,7 @@ ${LINKS}`,
       "A data table whose rows come from TanStack Query, keyed by the table's query.",
     intro: [
       `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's page, sorting and filters live in the URL and become the query key. The table waits until typing pauses before it changes the query, so typing a filter sends one request instead of one per key.`,
-      `The filter counts come from a second query, so the rows never wait for them. The first load shows skeleton rows. Later loads keep the previous rows on screen, dimmed under a progress bar. A failed request shows an error notice with a Retry button.`,
+      `The filter counts come from a second query, so the rows never wait for them. The first load shows skeleton rows. Later loads keep the previous rows on screen and dim them if the load takes more than a moment. A failed request shows an error notice with a Retry button.`,
     ],
     body: `## Usage
 
