@@ -45,12 +45,12 @@ interface PasteDialogProps<
   pasteDialog: PasteDialogState;
 }
 
-const PasteDialog = React.memo(PasteDialogImpl, (prev, next) => {
-  if (prev.table !== next.table) return false;
-  if (prev.pasteDialog.open !== next.pasteDialog.open) return false;
-  if (!next.pasteDialog.open) return true;
-  return prev.pasteDialog.rowsNeeded === next.pasteDialog.rowsNeeded;
-}) as typeof PasteDialogImpl;
+const PasteDialog = React.memo(
+  PasteDialogImpl,
+  (prev, next) =>
+    prev.table === next.table &&
+    prev.pasteDialog.rowsNeeded === next.pasteDialog.rowsNeeded,
+) as typeof PasteDialogImpl;
 
 function PasteDialogImpl<TData extends RowData>({
   table,

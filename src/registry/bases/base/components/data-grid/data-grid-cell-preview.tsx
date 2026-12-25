@@ -277,7 +277,7 @@ function getPreviewContent<TData extends RowData>({
               const FileIcon = getFileIcon(file.type);
               return (
                 <span key={file.id} className={cn(BADGE_CLASS_NAME, "gap-1")}>
-                  {FileIcon && <FileIcon className="size-3 shrink-0" />}
+                  <FileIcon className="size-3 shrink-0" />
                   <span dir="auto" className="max-w-25 truncate">
                     {file.name}
                   </span>
