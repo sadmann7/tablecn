@@ -30,6 +30,7 @@ import {
   type DataTableQueryState,
   getColumnRuleWarnings,
   getResolvedConfig,
+  type InferDataTableFacets,
   type InferDataTableQuery,
   type ResolvedConfig,
 } from "@/lib/data-table-config";
@@ -84,13 +85,13 @@ type DataTableBaseProps<TData extends RowData> = Omit<
 > & {
   data: readonly TData[] | undefined;
   isFetching?: boolean;
-  facets?: DataTableFacets;
 };
 
 interface LocalQueryProps {
   queryState?: undefined;
   mode?: undefined;
   rowCount?: undefined;
+  facets?: DataTableFacets;
   enableGlobalFilter?: boolean;
   pageSizeOptions?: readonly number[];
   initialState?: InitialTableState;
@@ -103,6 +104,7 @@ interface ControlledQueryProps<
   queryState: DataTableQueryState<TConfig> & {
     config: DataTableConfigRow<NoInfer<TData>>;
   };
+  facets?: InferDataTableFacets<TConfig>;
   enableGlobalFilter?: never;
   pageSizeOptions?: never;
   initialState?: Omit<InitialTableState, QueryStateKey>;

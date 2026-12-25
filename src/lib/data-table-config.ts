@@ -120,6 +120,22 @@ export type InferDataTableQuery<
   TConfig extends { parse: (search: never) => unknown },
 > = ReturnType<TConfig["parse"]>;
 
+interface VariantFacets {
+  select: Record<string, number>;
+  number: [min: number, max: number];
+}
+
+export type InferDataTableFacets<TConfig> =
+  TConfig extends DataTableConfig<infer _TData, infer TColumns>
+    ? {
+        -readonly [K in keyof TColumns]?: TColumns[K] extends {
+          variant?: infer TVariant;
+        }
+          ? VariantFacets[Extract<TVariant, keyof VariantFacets>]
+          : never;
+      }
+    : DataTableFacets;
+
 export interface DataTableQueryChangeOptions {
   replace?: boolean;
 }

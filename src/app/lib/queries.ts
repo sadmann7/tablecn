@@ -4,7 +4,10 @@ import { asc, count, desc, max, min } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 
-import type { InferDataTableQuery } from "@/lib/data-table-config";
+import type {
+  InferDataTableFacets,
+  InferDataTableQuery,
+} from "@/lib/data-table-config";
 
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
@@ -70,7 +73,7 @@ export async function getTaskFacets({
 }: Pick<
   InferDataTableQuery<typeof tasksTableConfig>,
   "filters" | "joinOperator"
->) {
+>): Promise<InferDataTableFacets<typeof tasksTableConfig>> {
   cacheLife({ revalidate: 1, stale: 1, expire: 60 });
   cacheTag("tasks");
 

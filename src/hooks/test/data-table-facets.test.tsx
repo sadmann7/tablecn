@@ -5,9 +5,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import type { DataTableFacets } from "@/lib/data-table-types";
 
-import { createDataTableConfig } from "@/lib/data-table-config";
+import {
+  createDataTableConfig,
+  type InferDataTableFacets,
+} from "@/lib/data-table-config";
 import { DataTable as AriaDataTable } from "@/registry/bases/aria/components/data-table/data-table";
 import { DataTableColumnHeader as AriaColumnHeader } from "@/registry/bases/aria/components/data-table/data-table-column-header";
 import { DataTableToolbar as AriaDataTableToolbar } from "@/registry/bases/aria/components/data-table/data-table-toolbar";
@@ -94,7 +96,11 @@ const bases = [
 describe.each(bases)(
   "facets ($name)",
   ({ DataTable, DataTableToolbar, useDataTable, columns }) => {
-    function ServerTable({ facets }: { facets?: DataTableFacets }) {
+    function ServerTable({
+      facets,
+    }: {
+      facets?: InferDataTableFacets<typeof config>;
+    }) {
       const { table } = useDataTable({
         queryState: { config, query: config.defaultQuery, onQueryChange },
         columns,

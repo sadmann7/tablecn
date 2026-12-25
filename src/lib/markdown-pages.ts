@@ -139,6 +139,7 @@ export const tasksTableConfig = createDataTableConfig<Task>()({
   columns: {
     title: { variant: "text" },
     status: { variant: "select" },
+    estimatedHours: { variant: "number" },
     createdAt: { variant: "date" },
   },
   defaultSorting: [{ id: "createdAt", desc: true }],
@@ -180,7 +181,21 @@ const { table } = useDataTable({
 
 ### Filter counts and ranges
 
-\`facets\` puts a count beside each option of a select filter and sets the bounds of number filters. It's keyed by column id: counts by option value, or \`[min, max]\`. The columns stay defined once, outside the component:
+\`facets\` puts a count beside each option of a select filter and sets the bounds of number filters. It's keyed by column id: counts by option value, or \`[min, max]\`. \`InferDataTableFacets\` types it from the config:
+
+\`\`\`tsx
+type TaskFacets = InferDataTableFacets<typeof tasksTableConfig>;
+// { status?: Record<string, number>; estimatedHours?: [min: number, max: number]; ... }
+
+export async function getTaskFacets(
+  query: InferDataTableQuery<typeof tasksTableConfig>,
+): Promise<TaskFacets> {
+  ...
+  return { status: { todo: 12, done: 28 }, estimatedHours: [1, 24] };
+}
+\`\`\`
+
+The columns stay defined once, outside the component:
 
 \`\`\`tsx
 const facets = useQuery({
@@ -190,13 +205,13 @@ const facets = useQuery({
 });
 const { table } = useDataTable({
   ...
-  // { status: { todo: 12, done: 28 }, estimatedHours: [1, 24] }
   facets: facets.data,
 });
 \`\`\`
 
 - The table works without \`facets\`, so pass \`undefined\` until they load. An option missing from its column's counts shows 0.
 - \`facets\` win over \`count\` on an option and over \`min\` and \`max\` in \`meta\`. Set \`min\` and \`max\` too when a number column's facets load late, so its filter is a slider from the start instead of turning into one.
+- With a config, only its \`select\` and \`number\` columns take facets. A misspelled column is a type error where the object is written, so give the function that returns it the type above. Without a config, any column id is accepted.
 - Pass the same object until the facets change, as with \`columns\`. A new object on every render rebuilds the columns each time.
 
 ### Other places to keep the query
