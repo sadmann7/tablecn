@@ -63,6 +63,44 @@ test("counts that load late keep the open filter, its search text and focus", as
   );
 });
 
+test("rows dim during a slow refresh but not during a fast one", async ({
+  page,
+}) => {
+  await page.goto("/data-table-query");
+  const table = page.getByRole("table", { name: "Tasks" });
+  const body = table.locator("tbody");
+  await expect(table).toHaveAttribute("aria-busy", "false");
+  await expect(body.getByRole("row")).toHaveCount(10);
+  const response = await page.request.get("/api/tasks?page=2");
+  const json = await response.json();
+
+  let release = () => {};
+  let isReleased = Promise.resolve();
+  await page.route(isTasksRequest, async (route) => {
+    await isReleased;
+    await route.fulfill({ json });
+  });
+  await body.evaluate((element) => {
+    element.addEventListener("transitionstart", (event) => {
+      if (event.target === element) element.dataset.dimmed = "";
+    });
+  });
+
+  const next = page.getByRole("button", { name: "Go to next page" });
+  await next.click();
+  await expect(body).toContainText(json.rows[0].code);
+  await expect(table).toHaveAttribute("aria-busy", "false");
+  await expect(body).not.toHaveAttribute("data-dimmed");
+
+  isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await next.click();
+  await expect(body).toHaveCSS("opacity", "0.6");
+  release();
+  await expect(body).toHaveCSS("opacity", "1");
+});
+
 function isTasksRequest(url: URL) {
   return url.pathname === "/api/tasks";
 }

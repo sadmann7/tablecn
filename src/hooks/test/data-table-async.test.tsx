@@ -130,7 +130,7 @@ describe.each(bases)("useDataTable async states ($name)", (ui) => {
     expect(getIsDisabled(getPagerButton("Go to next page"))).toBe(true);
   });
 
-  it("keeps the rows dimmed while a request for the same rows runs", () => {
+  it("keeps the rows on screen and busy while a request for the same rows runs", () => {
     const { rerender } = renderAsync(ui, {
       data: tasks.slice(0, 2),
       rowCount: 6,
@@ -141,9 +141,6 @@ describe.each(bases)("useDataTable async states ($name)", (ui) => {
 
     expect(getTable(ui).getAttribute("aria-busy")).toBe("true");
     expect(screen.getByText("Task 1")).toBeDefined();
-    expect(
-      document.querySelector('[data-slot="data-table-progress"]'),
-    ).not.toBeNull();
   });
 
   it("shows skeleton rows while the data is undefined, even after rows", () => {
