@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
 } from "@/registry/bases/radix/ui/tooltip";
 
-const MAX_VISIBLE_USERS = 5;
+const MAX_VISIBLE_USER_COUNT = 5;
 
 type ActiveCell = UserPresence["activeCell"];
 
@@ -46,7 +46,7 @@ export function DataGridPresenceAvatars({
     [users, currentUserId],
   );
 
-  const visibleUsers = userList.slice(0, MAX_VISIBLE_USERS);
+  const visibleUsers = userList.slice(0, MAX_VISIBLE_USER_COUNT);
   const hiddenCount = userList.length - visibleUsers.length;
 
   return (

@@ -49,7 +49,7 @@ import { IconPlaceholder } from "@/registry/icons/icon-placeholder";
 const VIEWPORT_OFFSET = 1;
 const COLUMN_OVERSCAN = 2;
 const SERVER_VIEWPORT_WIDTH = 1920;
-const SCROLL_JUMP_EXIT_ROWS_PER_COMMIT = 2;
+const SCROLL_JUMP_EXIT_ROW_COUNT_PER_COMMIT = 2;
 
 interface DataGridProps<TData extends RowData>
   extends
@@ -406,7 +406,7 @@ function DataGridViewport<TData extends RowData>({
     scrollDelta >
       rowSize *
         (committedScrollRef.current.isJumping
-          ? SCROLL_JUMP_EXIT_ROWS_PER_COMMIT
+          ? SCROLL_JUMP_EXIT_ROW_COUNT_PER_COMMIT
           : rowVirtualizer.options.overscan * 2);
   // Pinned rows are transformed, which would put the editor over the pinned cells.
   const isRowsPinned = isScrollJumping && !isEditorBehindPinned;
