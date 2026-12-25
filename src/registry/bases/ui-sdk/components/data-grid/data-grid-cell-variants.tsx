@@ -165,7 +165,10 @@ export function LongTextCell<TData extends RowData>(
     isCancelingRef.current = true;
     clearDraft();
     const editStartValue = editStartValueRef.current;
-    if (!readOnly && getTextCellValue(cell.getValue()) !== editStartValue) {
+    if (
+      !readOnly &&
+      getTextCellValue(getCurrentCellValue(cell)) !== editStartValue
+    ) {
       cell.setValue(editStartValue);
     }
     cell.table.stopEditing();

@@ -1905,6 +1905,32 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
       expect(grid.getCell("1", "name").textContent).toBe("Pasted");
     });
 
+    it("restores long text on Escape after another cell in the row changes", () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const grid = renderDataGrid({
+          onDataChange: (rows) => grid.rerenderRows(rows),
+        });
+        grid.focus("1", "bio");
+        press(grid.getCell("1", "bio"), "Enter");
+        grid.rerenderRows(
+          skaters.map((skater) =>
+            skater.id === "1" ? { ...skater, name: "Changed" } : skater,
+          ),
+        );
+        fireEvent.change(getTextarea(), { target: { value: "Typo" } });
+        act(() => {
+          vi.advanceTimersByTime(400);
+        });
+        expect(grid.getValue("1", "bio")).toBe("Typo");
+
+        press(getTextarea(), "Escape");
+        expect(grid.getValue("1", "bio")).toBe("Landed the 900");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("doesn't bring back undone files on the next upload", async () => {
       const file = {
         size: 1,
