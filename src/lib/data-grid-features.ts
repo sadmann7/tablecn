@@ -1968,10 +1968,9 @@ const DEFAULT_PASTE_DIALOG: PasteDialogState = {
   rowsNeeded: 0,
   clipboardText: "",
 };
-// Resolving 2,000 scattered ranges takes the table seconds.
-const MAX_PASTED_RANGES = 100;
+const MAX_PASTED_RANGE_COUNT = 100;
 const ROWS_ADD_POLL_INTERVAL_MS = 100;
-const ROWS_ADD_POLL_ATTEMPTS = 50;
+const ROWS_ADD_POLL_ATTEMPT_COUNT = 50;
 
 const dataGridClipboardFeature: TableFeature = {
   getInitialState: (initialState) => ({
@@ -2505,7 +2504,7 @@ async function pasteCells(
       } else {
         const firstRange = pastedRanges.slice(0, 1);
         table.setCellSelection(
-          pastedRanges.length > MAX_PASTED_RANGES
+          pastedRanges.length > MAX_PASTED_RANGE_COUNT
             ? firstRange
             : [...pastedRanges.slice(1), ...firstRange],
         );
@@ -2653,7 +2652,7 @@ async function waitForAddedRows(
   const rowCount = previousRowIds.size + addedRowIds.length;
   for (
     let attempt = 0;
-    attempt < ROWS_ADD_POLL_ATTEMPTS &&
+    attempt < ROWS_ADD_POLL_ATTEMPT_COUNT &&
     table.getCoreRowModel().rows.length < rowCount;
     attempt++
   ) {
