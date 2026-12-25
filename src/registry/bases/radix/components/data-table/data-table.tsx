@@ -263,11 +263,16 @@ function DataTableBody<TData extends RowData>({
     return <DataTableSkeletonBody table={table} />;
   }
 
+  const bodyClassName = cn(
+    "transition-opacity",
+    status === "refreshing" && "opacity-60 delay-200 starting:opacity-100",
+  );
+
   if (!rows.length) {
     return (
       <Subscribe source={table.atoms.columnVisibility}>
         {() => (
-          <TableBody>
+          <TableBody className={bodyClassName}>
             <TableRow>
               <TableCell
                 colSpan={table.getVisibleLeafColumns().length || 1}
@@ -284,11 +289,7 @@ function DataTableBody<TData extends RowData>({
 
   return (
     <TableBody
-      className={cn(
-        "transition-opacity",
-        status === "refreshing" && "opacity-60 delay-200 starting:opacity-100",
-        status === "error" && "opacity-60",
-      )}
+      className={cn(bodyClassName, status === "error" && "opacity-60")}
     >
       {rows.map((row) => (
         <DataTableRow key={row.id} row={row} leafColumns={leafColumns} />
