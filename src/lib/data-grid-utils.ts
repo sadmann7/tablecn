@@ -1696,7 +1696,9 @@ function getShortcutOwner(target: Element) {
   let origin = target;
   let element: Element | null = target;
   while (element) {
-    const grids = Array.from(element.querySelectorAll(DATA_GRID_SELECTOR));
+    const grids = Array.from(
+      element.querySelectorAll(DATA_GRID_SELECTOR),
+    ).filter((grid) => grid.checkVisibility());
     if (grids.length > 0) {
       const nextGrid = grids.find((grid) => getIsBefore(origin, grid));
       return nextGrid ?? grids[0];

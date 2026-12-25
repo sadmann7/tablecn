@@ -402,6 +402,38 @@ describe.each([
       });
     });
 
+    describe("a grid that isn't shown", () => {
+      function renderWithHiddenGrid() {
+        render(
+          <TooltipProvider>
+            <div style={{ display: "none" }}>
+              <Grid label="First" />
+            </div>
+            <Grid label="Second" />
+          </TooltipProvider>,
+        );
+      }
+
+      it("leaves search to the grid that is", async () => {
+        renderWithHiddenGrid();
+        await press(document.body, "f", { shiftKey: false });
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(false);
+        expect(tables.get("Second")?.getSearchOpen()).toBe(true);
+      });
+
+      it("leaves undo to the grid that is", async () => {
+        renderWithHiddenGrid();
+        for (const table of tables.values()) {
+          act(() => table.updateCells({ rowId: "1", values: { name: "Mia" } }));
+        }
+        await press(document.body, "z", { shiftKey: false });
+
+        expect(tables.get("First")?.getCanUndo()).toBe(true);
+        expect(tables.get("Second")?.getCanUndo()).toBe(false);
+      });
+    });
+
     describe("undo", () => {
       it("undoes only in the grid whose toolbar has focus", async () => {
         renderGrids();
