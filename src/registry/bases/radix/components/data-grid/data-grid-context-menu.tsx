@@ -54,16 +54,14 @@ interface ContextMenuProps<
   contextMenu: ContextMenuState;
 }
 
-const ContextMenu = React.memo(ContextMenuImpl, (prev, next) => {
-  if (prev.contextMenu.open !== next.contextMenu.open) return false;
-  if (!next.contextMenu.open) return true;
-  return (
+const ContextMenu = React.memo(
+  ContextMenuImpl,
+  (prev, next) =>
     prev.contextMenu.x === next.contextMenu.x &&
     prev.contextMenu.y === next.contextMenu.y &&
     prev.contextMenuItems === next.contextMenuItems &&
-    prev.contextMenuHiddenItems === next.contextMenuHiddenItems
-  );
-}) as typeof ContextMenuImpl;
+    prev.contextMenuHiddenItems === next.contextMenuHiddenItems,
+) as typeof ContextMenuImpl;
 
 function ContextMenuImpl<TData extends RowData>({
   table,

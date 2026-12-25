@@ -395,8 +395,8 @@ function useDataGrid<TData extends RowData>({
   }, []);
 
   const onCellClick = React.useCallback(
-    (rowId: string, columnId: string, event?: React.MouseEvent) => {
-      if (event?.button === 2) return;
+    (rowId: string, columnId: string, event: React.MouseEvent) => {
+      if (event.button === 2) return;
 
       const currentTable = tableRef.current;
       if (!currentTable) return;
@@ -407,33 +407,31 @@ function useDataGrid<TData extends RowData>({
       const ranges = currentTable.atoms.cellSelection.get();
       const currentFocused = getFocusedCellPosition(ranges);
 
-      if (event) {
-        if (event.ctrlKey || event.metaKey) {
-          event.preventDefault();
-          currentTable.selectCellRange(
-            {
-              anchorRowId: rowId,
-              anchorColumnId: columnId,
-              focusRowId: rowId,
-              focusColumnId: columnId,
-            },
-            {
-              mode: currentTable.getIsCellSelected(rowId, columnId)
-                ? "exclude"
-                : "include",
-            },
-          );
-          currentTable.setEditingCell(null);
-          focusCellElement({ rowId, columnId });
-          return;
-        }
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        currentTable.selectCellRange(
+          {
+            anchorRowId: rowId,
+            anchorColumnId: columnId,
+            focusRowId: rowId,
+            focusColumnId: columnId,
+          },
+          {
+            mode: currentTable.getIsCellSelected(rowId, columnId)
+              ? "exclude"
+              : "include",
+          },
+        );
+        currentTable.setEditingCell(null);
+        focusCellElement({ rowId, columnId });
+        return;
+      }
 
-        if (event.shiftKey && currentFocused) {
-          event.preventDefault();
-          currentTable.extendCellSelectionTo({ rowId, columnId });
-          focusCellElement(currentFocused, false);
-          return;
-        }
+      if (event.shiftKey && currentFocused) {
+        event.preventDefault();
+        currentTable.extendCellSelectionTo({ rowId, columnId });
+        focusCellElement(currentFocused, false);
+        return;
       }
 
       if (columnId !== "select") currentTable.clearRowSelection();
@@ -466,15 +464,6 @@ function useDataGrid<TData extends RowData>({
       }
     },
     [focusCell, focusCellElement, revealCell, startEditing],
-  );
-
-  const onCellDoubleClick = React.useCallback(
-    (rowId: string, columnId: string, event?: React.MouseEvent) => {
-      if (event?.defaultPrevented) return;
-
-      startEditing(rowId, columnId);
-    },
-    [startEditing],
   );
 
   const onCellMouseDown = React.useCallback(
@@ -713,7 +702,7 @@ function useDataGrid<TData extends RowData>({
         const cell = getPressedCell(event);
         if (!cell) return;
         event.preventDefault();
-        onCellDoubleClick(cell.rowId, cell.columnId);
+        startEditing(cell.rowId, cell.columnId);
       },
       onMouseDown: (event) => {
         const cell = getPressedCell(event);
@@ -740,7 +729,7 @@ function useDataGrid<TData extends RowData>({
     };
   }, [
     onCellClick,
-    onCellDoubleClick,
+    startEditing,
     onCellMouseDown,
     onCellMouseEnter,
     onCellMouseUp,
@@ -997,12 +986,8 @@ function useDataGrid<TData extends RowData>({
       event?:
         | React.MouseEvent<HTMLDivElement>
         | React.KeyboardEvent<HTMLDivElement>,
-    ) =>
-      addRow(
-        { reason: "add-row-press", event },
-        getNavigableColumnIds().find(getIsDataColumnId),
-      ),
-    [addRow, getNavigableColumnIds, getIsDataColumnId],
+    ) => addRow({ reason: "add-row-press", event }, getNavigableColumnIds()[0]),
+    [addRow, getNavigableColumnIds],
   );
 
   const getColumnHeaderTrigger = React.useCallback((columnId: string) => {
@@ -1547,7 +1532,7 @@ function useDataGrid<TData extends RowData>({
         if (count === 0) {
           toast.info(isRedo ? "No actions to redo" : "No actions to undo");
         } else {
-          toastSilently("success", isRedo ? "Action redone" : "Action undone");
+          toastSilently(isRedo ? "Action redone" : "Action undone");
         }
         return;
       }
@@ -2465,7 +2450,7 @@ function selectTableState(state: TableState<DataGridFeatures>) {
 
 function toastClipboardNotice({ variant, message, paste }: ClipboardNotice) {
   if (variant === "error") toast.error(message);
-  else if (paste) toastSilently("success", message);
+  else if (paste) toastSilently(message);
   else toast.success(message);
 }
 
@@ -2484,8 +2469,8 @@ function toastUndoRedoSkip({
 }
 
 // Sonner's toaster is a live region, and the grid announces this itself.
-function toastSilently(type: "success" | "info" | "error", message: string) {
-  toast[type](React.createElement("span", { "aria-hidden": true }, message));
+function toastSilently(message: string) {
+  toast.success(React.createElement("span", { "aria-hidden": true }, message));
 }
 
 export { useDataGrid, type UseDataGridProps };
