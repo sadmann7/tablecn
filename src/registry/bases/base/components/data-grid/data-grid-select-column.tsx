@@ -158,33 +158,38 @@ function DataGridSelectCheckbox({
         >
           {rowNumber}
         </div>
-        <Checkbox
-          id={id}
-          tabIndex={-1}
-          className={cn(
-            "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
-            className,
-          )}
-          checked={checked}
-          {...props}
-        />
+        {/* Holds Base UI's fixed hidden input, which scrolls the grid when it takes focus at the row's edge. */}
+        <div className="contain-layout">
+          <Checkbox
+            id={id}
+            tabIndex={-1}
+            className={cn(
+              "relative translate-y-[3.5px] transition-none hover:border-primary/40",
+              "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
+              className,
+            )}
+            checked={checked}
+            {...props}
+          />
+        </div>
       </DataGridSelectHitbox>
     );
   }
 
   return (
     <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
-      <Checkbox
-        id={id}
-        tabIndex={-1}
-        className={cn(
-          "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-          className,
-        )}
-        checked={checked}
-        {...props}
-      />
+      <div className="contain-layout">
+        <Checkbox
+          id={id}
+          tabIndex={-1}
+          className={cn(
+            "relative translate-y-[3.5px] transition-none hover:border-primary/40",
+            className,
+          )}
+          checked={checked}
+          {...props}
+        />
+      </div>
     </DataGridSelectHitbox>
   );
 }

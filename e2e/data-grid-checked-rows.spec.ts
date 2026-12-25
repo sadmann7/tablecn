@@ -89,6 +89,27 @@ for (const base of ["radix", "base", "ui-sdk"]) {
           await expect.poll(() => getCheckedRows(page)).toEqual([1, 2, 3, 4]);
         });
       }
+
+      for (const distance of [0, 300]) {
+        test(`checking a row keeps the grid ${distance}px sideways`, async ({
+          page,
+        }) => {
+          const grid = page.getByRole("grid");
+          const scrollLeft = await grid.evaluate(
+            (element, left) => {
+              element.scrollLeft = left;
+              return element.scrollLeft;
+            },
+            dir === "rtl" ? -distance : distance,
+          );
+
+          await checkRow(page);
+
+          expect(await grid.evaluate((element) => element.scrollLeft)).toBe(
+            scrollLeft,
+          );
+        });
+      }
     });
   }
 }
@@ -97,8 +118,6 @@ async function checkRow(page: Page) {
   const cell = selectCell(page, 2);
   await cell.click();
   await expect(cell.getByRole("checkbox")).toBeChecked();
-  // Checking a row in the right-to-left Base UI grid scrolls it sideways.
-  await page.getByRole("grid").evaluate((grid) => (grid.scrollLeft = 0));
 }
 
 function selectCell(page: Page, rowIndex: number): Locator {
