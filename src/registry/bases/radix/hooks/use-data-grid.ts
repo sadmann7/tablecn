@@ -42,6 +42,8 @@ import {
   getHistoryMessage,
   getRowSelectionMessage,
   getSortingKey,
+  type HistoryChange,
+  mergeHistoryChanges,
 } from "@/lib/data-grid-announcer";
 import {
   type DataGridFeatures,
@@ -167,6 +169,11 @@ function useDataGrid<TData extends RowData>({
   const propsRef = useValueAsRef(props);
   const stableProps = useStableProps(props, propsRef);
 
+  const historyChangeRef = React.useRef<{
+    reason: "undo" | "redo";
+    change: HistoryChange;
+  } | null>(null);
+
   const onDataChange = React.useCallback(
     (nextData: TData[], details: DataChangeDetails<TData>) => {
       setPendingEdit({ from: dataPropRef.current, to: nextData });
@@ -185,18 +192,30 @@ function useDataGrid<TData extends RowData>({
       };
 
       if (reason === "undo" || reason === "redo") {
-        const message = getHistoryMessage(messagesRef.current, reason, {
-          cellCount: changes.length,
-          columnLabel: getChangedColumnLabel(),
-          addedRowCount: (reason === "undo"
-            ? details.removedRows
-            : details.addedRows
-          ).length,
-          removedRowCount: (reason === "undo"
-            ? details.addedRows
-            : details.removedRows
-          ).length,
-        });
+        const pending = historyChangeRef.current;
+        const change = mergeHistoryChanges(
+          pending?.reason === reason ? pending.change : null,
+          {
+            cellCount: changes.length,
+            columnLabel: getChangedColumnLabel(),
+            addedRowCount: (reason === "undo"
+              ? details.removedRows
+              : details.addedRows
+            ).length,
+            removedRowCount: (reason === "undo"
+              ? details.addedRows
+              : details.removedRows
+            ).length,
+          },
+        );
+        // An undo or redo that changes cells and rows reports them as two data changes.
+        if (!pending) {
+          queueMicrotask(() => {
+            historyChangeRef.current = null;
+          });
+        }
+        historyChangeRef.current = { reason, change };
+        const message = getHistoryMessage(messagesRef.current, reason, change);
         if (message) announce(message);
         return;
       }
