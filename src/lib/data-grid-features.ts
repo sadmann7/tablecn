@@ -75,6 +75,7 @@ import {
   getHasCellRangeSelection,
   getHasCustomCell,
   getHasCustomCellContent,
+  getHasDateObjects,
   getIsDataColumn,
   getIsSameCellValue,
   getLineCount,
@@ -2384,13 +2385,10 @@ async function pasteCells(
       return decimalMarks.get(pasteColumnIndex) ?? null;
     };
     const dateObjectColumns = new Map<string, boolean>();
-    const getHasDateObjects = (columnId: string) => {
+    const getColumnHasDateObjects = (columnId: string) => {
       let hasDateObjects = dateObjectColumns.get(columnId);
       if (hasDateObjects === undefined) {
-        const readValue = getColumnValueReader(table.getColumn(columnId));
-        hasDateObjects = table
-          .getCoreRowModel()
-          .flatRows.some((row) => readValue(row) instanceof Date);
+        hasDateObjects = getHasDateObjects(table, columnId);
         dateObjectColumns.set(columnId, hasDateObjects);
       }
       return hasDateObjects;
@@ -2430,7 +2428,7 @@ async function pasteCells(
                 localeDecimalMark: getPasteLocaleDecimalMark(),
               }),
               ...(column?.columnDef.meta?.variant === "date" && {
-                isDateObject: getHasDateObjects(columnId),
+                isDateObject: getColumnHasDateObjects(columnId),
               }),
             })
           : null;

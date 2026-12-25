@@ -61,7 +61,7 @@ interface Skater {
   isPro: boolean;
   stance: string | null;
   tricks: string[];
-  joined: string | null;
+  joined: string | Date | null;
   media: FileCellData[];
   sponsor?: Sponsor | null;
 }
@@ -879,6 +879,54 @@ describe.each(bases)("DataGrid cells ($name)", (base) => {
       });
 
       expect(getValue("1", "joined")).toBe("2024-01-20");
+    });
+
+    it("saves a Date when the column holds Dates", () => {
+      const { getCell, getValue, focus, table } = renderDataGrid({
+        data: skaters.map((skater) =>
+          skater.id === "1"
+            ? { ...skater, joined: new Date(2024, 0, 15, 9) }
+            : { ...skater, joined: null },
+        ),
+      });
+
+      focus("1", "joined");
+      press(getCell("1", "joined"), "Enter");
+      act(() => {
+        fireEvent.click(getCalendarDay(/January 20/));
+      });
+
+      expect(getValue("1", "joined")).toEqual(new Date(2024, 0, 20));
+
+      act(() => void table.undo());
+      expect(getValue("1", "joined")).toEqual(new Date(2024, 0, 15, 9));
+    });
+
+    it("saves a Date in an empty cell of a column that holds Dates", () => {
+      const today = new Date();
+      const { getCell, getValue, focus } = renderDataGrid({
+        data: skaters.map((skater) =>
+          skater.id === "1"
+            ? { ...skater, joined: new Date(2024, 0, 15) }
+            : { ...skater, joined: null },
+        ),
+      });
+
+      focus("2", "joined");
+      press(getCell("2", "joined"), "Enter");
+      act(() => {
+        fireEvent.click(
+          getCalendarDay(
+            new RegExp(
+              `${today.toLocaleString("en-US", { month: "long" })} 15`,
+            ),
+          ),
+        );
+      });
+
+      expect(getValue("2", "joined")).toEqual(
+        new Date(today.getFullYear(), today.getMonth(), 15),
+      );
     });
 
     it("opens on a date stored as a timestamp", () => {

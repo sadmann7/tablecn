@@ -51,6 +51,7 @@ import {
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
+  getHasDateObjects,
   getLineCount,
   getNumberCellValue,
   getOptionCellValue,
@@ -1007,7 +1008,13 @@ export function DateCell<TData extends RowData>(
   const onDateSelect = React.useCallback(
     (date: CalendarValue) => {
       if (readOnly) return;
-      if (typeof date === "string") cell.setValue(date);
+      if (typeof date === "string") {
+        cell.setValue(
+          getHasDateObjects(cell.table, cell.column.id)
+            ? parseLocalDate(date)
+            : date,
+        );
+      }
       cell.table.stopEditing();
     },
     [cell, readOnly],
