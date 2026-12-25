@@ -262,7 +262,7 @@ function DataGridSelectCell<TData extends RowData>({
 
   const onCheckedChange = React.useCallback(
     (value: boolean, { event }: CheckboxPrimitive.Root.ChangeEventDetails) =>
-      onToggle(value, event instanceof MouseEvent && event.shiftKey),
+      onToggle(value, "shiftKey" in event && event.shiftKey === true),
     [onToggle],
   );
 
