@@ -147,10 +147,7 @@ function selectRowState<TData extends RowData>(
         ? activeRange.anchorColumnId
         : null,
     editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
-    cellSelectionKey:
-      !isRowSelected && getHasKeys(state.rowSelection)
-        ? ""
-        : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
+    cellSelectionKey: getRowCellSelectionKey(cellSelectionBounds, rowIndex),
     searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
     activeSearchColumnId:
       activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
@@ -158,11 +155,6 @@ function selectRowState<TData extends RowData>(
     presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
     isRowSelected,
   };
-}
-
-function getHasKeys(object: object) {
-  for (const _ in object) return true;
-  return false;
 }
 
 interface DataGridRowContentProps<TData extends RowData> extends Omit<
