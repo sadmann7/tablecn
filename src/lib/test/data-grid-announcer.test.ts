@@ -6,6 +6,7 @@ import {
   destroyAnnouncer,
   getHistoryMessage,
   getRowSelectionMessage,
+  mergeHistoryChanges,
 } from "@/lib/data-grid-announcer";
 
 describe("announce", () => {
@@ -212,6 +213,41 @@ describe("getRowSelectionMessage", () => {
         base,
       ),
     ).toBe("Fila 3 seleccionada");
+  });
+});
+
+describe("mergeHistoryChanges", () => {
+  const cells = {
+    cellCount: 1,
+    columnLabel: "Name",
+    addedRowCount: 0,
+    removedRowCount: 0,
+  };
+  const rows = {
+    cellCount: 0,
+    columnLabel: null,
+    addedRowCount: 2,
+    removedRowCount: 1,
+  };
+
+  it("returns the change when there is nothing to add it to", () => {
+    expect(mergeHistoryChanges(null, cells)).toBe(cells);
+  });
+
+  it("keeps the column when the other change has only rows", () => {
+    const merged = { ...rows, cellCount: 1, columnLabel: "Name" };
+    expect(mergeHistoryChanges(cells, rows)).toEqual(merged);
+    expect(mergeHistoryChanges(rows, cells)).toEqual(merged);
+  });
+
+  it("drops the column when the cells are in different columns", () => {
+    expect(
+      mergeHistoryChanges(cells, { ...cells, columnLabel: "Trick" }),
+    ).toEqual({ ...cells, cellCount: 2, columnLabel: null });
+    expect(mergeHistoryChanges(cells, cells)).toEqual({
+      ...cells,
+      cellCount: 2,
+    });
   });
 });
 

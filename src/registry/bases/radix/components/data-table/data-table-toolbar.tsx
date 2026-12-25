@@ -11,6 +11,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import {
   focusDataTableFrame,
   getColumnNumberOptions,
@@ -136,8 +137,8 @@ function DataTableToolbarFilter<TData extends RowData>({
   const columnMeta = column.columnDef.meta;
   if (!columnMeta?.variant) return null;
 
-  const title = columnMeta.label ?? column.id;
-  const placeholder = columnMeta.placeholder ?? columnMeta.label;
+  const title = getColumnLabel(column);
+  const placeholder = columnMeta.placeholder ?? title;
   const filterVariant = getFilterVariant(columnMeta);
 
   switch (filterVariant) {

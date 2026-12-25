@@ -10,6 +10,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
+import { getColumnLabel } from "@/lib/column-label";
 import { Button } from "@/registry/bases/radix/ui/button";
 import { useDirection } from "@/registry/bases/radix/ui/direction";
 import {
@@ -93,9 +94,7 @@ export function DataTableViewOptions<TData extends RowData>({
                     value={column.id}
                     onSelect={() => column.toggleVisibility()}
                   >
-                    <bdi className="truncate">
-                      {column.columnDef.meta?.label ?? column.id}
-                    </bdi>
+                    <bdi className="truncate">{getColumnLabel(column)}</bdi>
                     <FacetedItemIndicator />
                   </FacetedItem>
                 ))}
