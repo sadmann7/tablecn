@@ -2240,7 +2240,7 @@ describe("useDataGrid", () => {
         });
         function sortData(data: TestData[]) {
           result.current.setData(
-            data.toSorted((a, b) => Number(a.id) - Number(b.id)),
+            [...data].sort((a, b) => Number(a.id) - Number(b.id)),
           );
         }
 
