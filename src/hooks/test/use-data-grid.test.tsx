@@ -2521,6 +2521,53 @@ describe("useDataGrid", () => {
         ).toEqual(new Set(["1", "3"]));
       });
 
+      it.each([
+        { name: "a cell", columnId: "name", checkedIds: ["1", "2", "3"] },
+        { name: "a whole row", columnId: "score", checkedIds: ["1", "2", "3"] },
+        {
+          name: "a cell in another row",
+          columnId: "name",
+          checkedIds: ["1", "3"],
+        },
+      ])(
+        "leaves $name dropped from checked rows unselected after a fill",
+        async ({ columnId, checkedIds }) => {
+          mockClipboard.readText.mockResolvedValue("50");
+          const { result } = renderEditableGrid();
+
+          act(() => {
+            result.current.table.setSorting([{ id: "score", desc: false }]);
+          });
+          act(() => {
+            result.current.table.setFocusedCell("2", "name");
+          });
+          act(() => {
+            result.current.table.setRowSelection(
+              Object.fromEntries(checkedIds.map((id) => [id, true])),
+            );
+          });
+          act(() => {
+            result.current.table.selectCellRange(
+              {
+                anchorRowId: "2",
+                anchorColumnId: "name",
+                focusRowId: "2",
+                focusColumnId: columnId,
+              },
+              { mode: "exclude" },
+            );
+          });
+          const filled = result.current.table.getSelectedCellIds();
+          await act(async () => {
+            await result.current.table.pasteCells();
+          });
+          expect(result.current.data[1]?.name).toBe("Rodney Mullen");
+          expect(result.current.table.getSelectedCellIds().sort()).toEqual(
+            filled.sort(),
+          );
+        },
+      );
+
       it("selects only the first row after a large paste behind a sort", async () => {
         const data = Array.from({ length: 101 }, (_, index) => ({
           id: String(index),
