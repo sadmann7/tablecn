@@ -128,7 +128,7 @@ ${LINKS}`,
       "A data table whose rows come from TanStack Query, keyed by the table's query.",
     intro: [
       `This page is a live demo of the ${SITE_NAME} data table loading rows in the browser with TanStack Query. The table's page, sorting and filters live in the URL and become the query key. The table waits until typing pauses before it changes the query, so typing a filter sends one request instead of one per key.`,
-      `The first load shows skeleton rows. Later loads keep the previous rows on screen, dimmed under a progress bar. A failed request shows an error notice with a Retry button.`,
+      `The filter counts come from a second query, so the rows never wait for them. The first load shows skeleton rows. Later loads keep the previous rows on screen, dimmed under a progress bar. A failed request shows an error notice with a Retry button.`,
     ],
     body: `## Usage
 
@@ -177,6 +177,28 @@ const { table } = useDataTable({
 - \`retry: 1\` shows a server error after one retry instead of TanStack Query's default of three, which can take about 7 seconds.
 - Typed text and number filters and the search box reach \`onQueryChange\` once typing pauses for 300 ms. Sorting, paging and select, date and boolean filters reach it at once. A custom control that calls \`table.setGlobalFilter\` or \`column.setFilterValue\` gets the same wait; one that calls \`onQueryChange\` itself applies at once. Text still waiting for that pause when the table unmounts isn't sent, because \`onQueryChange\` could then change a page the user already left.
 - When rows are deleted or filtered away and the current page no longer exists, the table moves to the last page that does and calls \`onQueryChange\` once. It waits until loading and fetching end, so pass \`isFetching\`. A server table moves only when \`data\` is empty and \`rowCount\` says the page is gone; without \`rowCount\` it stays.
+
+### Filter counts and ranges
+
+\`facets\` puts a count beside each filter option and sets the bounds of number filters. It's keyed by column id: counts by option value, or \`[min, max]\`. The columns stay defined once, outside the component:
+
+\`\`\`tsx
+const facets = useQuery({
+  queryKey: ["task-facets", query.filters, query.joinOperator],
+  queryFn: ({ signal }) => fetchTaskFacets(query, { signal }),
+  placeholderData: keepPreviousData,
+});
+const { table } = useDataTable({
+  ...
+  // { status: { todo: 12, done: 28 }, estimatedHours: [1, 24] }
+  facets: facets.data,
+});
+\`\`\`
+
+- The table works without \`facets\`, so pass \`undefined\` until they load. An option missing from its column's counts shows 0.
+- \`facets\` win over \`count\` on an option and over \`min\` and \`max\` in \`meta\`. Set \`min\` and \`max\` too when a number column's facets load late, so its filter is a slider from the start instead of turning into one.
+- Pass the same object until the facets change, as with \`columns\`. A new object on every render rebuilds the columns each time.
+- With \`mode: "client"\`, or without \`queryState\`, \`facets: true\` works them out from the rows. Each column's facets apply every filter except its own.
 
 ### Other places to keep the query
 

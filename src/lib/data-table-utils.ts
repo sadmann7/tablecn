@@ -15,6 +15,7 @@ import type {
   ColumnNumberOptions,
   ColumnSelectOption,
   DataTableColumnMeta,
+  DataTableFacets,
   FilterOperator,
   FilterOperatorOption,
   FilterVariant,
@@ -160,6 +161,31 @@ export function getColumnSelectOptions(
   meta: DataTableColumnMeta | undefined,
 ): ColumnSelectOption[] {
   return meta?.variant === "select" ? (meta.options ?? []) : [];
+}
+
+export function getRowFacets<TData extends RowData>(
+  table: Table<DataTableFeatures, TData>,
+) {
+  const facets: DataTableFacets = {};
+
+  for (const column of table.getAllLeafColumns()) {
+    const { meta } = column.columnDef;
+    if (getColumnNumberOptions(meta)) {
+      const [min, max] = column.getFacetedMinMaxValues() ?? [];
+      if (typeof min === "number" && typeof max === "number") {
+        facets[column.id] = [min, max];
+      }
+    } else if (getColumnSelectOptions(meta).length > 0) {
+      facets[column.id] = Object.fromEntries(
+        [...column.getFacetedUniqueValues()].map(([value, count]) => [
+          stringifyFilterValue(value),
+          count,
+        ]),
+      );
+    }
+  }
+
+  return facets;
 }
 
 export function getDefaultFilter<TData extends RowData>(

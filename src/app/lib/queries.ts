@@ -1,10 +1,11 @@
 "use cache";
 
-import { asc, count, desc, sql } from "drizzle-orm";
+import { asc, count, desc, max, min } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 
 import type { InferDataTableQuery } from "@/lib/data-table-config";
+import type { DataTableFacets } from "@/lib/data-table-types";
 
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
@@ -77,81 +78,50 @@ export async function getRecentTasks() {
   }
 }
 
-type TaskFacetInput = Pick<
+export async function getTaskFacets({
+  filters,
+  joinOperator,
+}: Pick<
   InferDataTableQuery<typeof tasksTableConfig>,
   "filters" | "joinOperator"
->;
-
-export async function getTaskStatusCounts(input: TaskFacetInput) {
+>) {
   cacheLife({ revalidate: 1, stale: 1, expire: 60 });
   cacheTag("tasks");
 
-  try {
-    return getCountRecord(
-      tasks.status.enumValues,
-      await getFacetCounts("status", input),
-    );
-  } catch {
-    return null;
-  }
-}
+  function getCounts(columnId: "status" | "priority") {
+    const column = tasks[columnId];
+    const where = filterColumns({
+      table: tasks,
+      filters: sanitizeEnumFilters(filters).filter(
+        (filter) => filter.id !== columnId,
+      ),
+      joinOperator,
+    });
 
-export async function getTaskPriorityCounts(input: TaskFacetInput) {
-  cacheLife({ revalidate: 1, stale: 1, expire: 60 });
-  cacheTag("tasks");
-
-  try {
-    return getCountRecord(
-      tasks.priority.enumValues,
-      await getFacetCounts("priority", input),
-    );
-  } catch {
-    return null;
-  }
-}
-
-export async function getEstimatedHoursRange() {
-  cacheLife("hours");
-  cacheTag("estimated-hours-range");
-
-  try {
-    return await db
-      .select({
-        min: sql<number>`min(${tasks.estimatedHours})`,
-        max: sql<number>`max(${tasks.estimatedHours})`,
-      })
+    return db
+      .select({ value: column, count: count() })
       .from(tasks)
-      .then((res) => res[0] ?? { min: 0, max: 0 });
-  } catch {
-    return { min: 0, max: 0 };
+      .where(where)
+      .groupBy(column)
+      .then((rows) =>
+        Object.fromEntries(rows.map((row) => [row.value, row.count])),
+      );
   }
-}
 
-async function getFacetCounts(
-  columnId: "status" | "priority",
-  { filters, joinOperator }: TaskFacetInput,
-) {
-  const column = tasks[columnId];
-  const where = filterColumns({
-    table: tasks,
-    filters: sanitizeEnumFilters(filters).filter(
-      (filter) => filter.id !== columnId,
-    ),
-    joinOperator,
-  });
+  const [status, priority, [hours]] = await Promise.all([
+    getCounts("status"),
+    getCounts("priority"),
+    db
+      .select({
+        min: min(tasks.estimatedHours),
+        max: max(tasks.estimatedHours),
+      })
+      .from(tasks),
+  ]);
 
-  return db
-    .select({ value: column, count: count() })
-    .from(tasks)
-    .where(where)
-    .groupBy(column);
-}
-
-function getCountRecord<TKey extends string>(
-  keys: TKey[],
-  rows: { value: string; count: number }[],
-) {
-  return Object.fromEntries(
-    keys.map((key) => [key, rows.find((row) => row.value === key)?.count ?? 0]),
-  ) as Record<TKey, number>;
+  return {
+    status,
+    priority,
+    estimatedHours: [hours?.min ?? 0, hours?.max ?? 0],
+  } satisfies DataTableFacets;
 }

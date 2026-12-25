@@ -3,19 +3,14 @@ import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { PageIntro } from "@/components/page-intro";
 
+import { TasksClientTable } from "./components/tasks-client-table";
 import { TasksTable } from "./components/tasks-table";
 import {
   TasksTableControlMenu,
   TasksTableControlMenuSkeleton,
 } from "./components/tasks-table-control-menu";
 import { TasksTableSkeleton } from "./components/tasks-table-skeleton";
-import {
-  getEstimatedHoursRange,
-  getRecentTasks,
-  getTaskPriorityCounts,
-  getTasks,
-  getTaskStatusCounts,
-} from "./lib/queries";
+import { getRecentTasks, getTaskFacets, getTasks } from "./lib/queries";
 import { searchParamsCache, tasksTableConfig } from "./lib/validations";
 
 export default function IndexPage(props: PageProps<"/">) {
@@ -37,35 +32,18 @@ async function TasksTableWrapper(props: PageProps<"/">) {
   const searchParams = await props.searchParams;
   const { dataMode, dir, filterMode } = searchParamsCache.parse(searchParams);
 
-  const query = tasksTableConfig.parse(searchParams);
-  const tasksPromise =
-    dataMode === "client"
-      ? getRecentTasks().then((data) => ({ data, rowCount: data.length }))
-      : getTasks(query).catch(() => ({
-          error: "The tasks couldn't be loaded.",
-        }));
+  if (dataMode === "client") {
+    const data = await getRecentTasks();
+    return <TasksClientTable data={data} dir={dir} filterMode={filterMode} />;
+  }
 
-  const promises = Promise.all([tasksPromise, getEstimatedHoursRange()]);
-  const facetInput = {
-    filters: query.filters,
-    joinOperator: query.joinOperator,
-  };
-  const countsPromise =
-    dataMode === "client"
-      ? null
-      : Promise.all([
-          getTaskStatusCounts(facetInput),
-          getTaskPriorityCounts(facetInput),
-        ]);
+  const query = tasksTableConfig.parse(searchParams);
+  const [tasks, facets] = await Promise.all([
+    getTasks(query).catch(() => ({ error: "The tasks couldn't be loaded." })),
+    getTaskFacets(query).catch(() => undefined),
+  ]);
 
   return (
-    <TasksTable
-      key={dataMode}
-      dataMode={dataMode}
-      dir={dir}
-      filterMode={filterMode}
-      promises={promises}
-      countsPromise={countsPromise}
-    />
+    <TasksTable {...tasks} facets={facets} dir={dir} filterMode={filterMode} />
   );
 }

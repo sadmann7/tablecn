@@ -125,6 +125,36 @@ function useTypeCases(isClientMode: boolean, searchParams: URLSearchParams) {
     queryState,
     columns,
     data: rows,
+    facets: { status: { todo: 1 }, estimatedHours: [0, 24] },
+  });
+  useDataTable({ queryState, columns, data: rows, facets: undefined });
+  useDataTable({
+    queryState,
+    mode: "client",
+    columns,
+    data: rows,
+    facets: true,
+  });
+  useDataTable({ columns, data: rows, facets: true });
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    // @ts-expect-error A misspelled column.
+    facets: { statsu: { todo: 1 } },
+  });
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
+    // @ts-expect-error A server table only has the current page's rows to count.
+    facets: true,
+  });
+
+  useDataTable({
+    queryState,
+    columns,
+    data: rows,
     // @ts-expect-error `rowCount` is the only count.
     pageCount: 1,
   });

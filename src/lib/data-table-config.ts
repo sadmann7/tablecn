@@ -6,6 +6,7 @@ import type {
   ColumnSortItem,
   DataTableColumnConfig,
   DataTableColumnId,
+  DataTableFacets,
   DataTableQuery,
   FilterableColumnId,
   FilterVariant,
@@ -195,6 +196,44 @@ export function applyLocalColumnRules<TData extends RowData>(
     return { ...column, columns: column.columns.map(applyLocalColumnRules) };
   }
   return { ...column, enableColumnFilter: getIsLocalFilterColumn(column) };
+}
+
+export function applyColumnFacet<TData extends RowData>(
+  column: ColumnDef<DataTableFeatures, TData>,
+  facets: DataTableFacets,
+): ColumnDef<DataTableFeatures, TData> {
+  if (getIsGroupColumn(column)) {
+    return {
+      ...column,
+      columns: column.columns.map((child) => applyColumnFacet(child, facets)),
+    };
+  }
+
+  const columnId = getColumnId(column);
+  const facet =
+    columnId !== undefined && Object.hasOwn(facets, columnId)
+      ? facets[columnId]
+      : undefined;
+  if (!facet) return column;
+
+  if (Array.isArray(facet)) {
+    const [min, max] = facet;
+    return {
+      ...column,
+      meta: { ...column.meta, min, max: min === max ? min + 1 : max },
+    };
+  }
+
+  return {
+    ...column,
+    meta: {
+      ...column.meta,
+      options: column.meta?.options?.map((option) => ({
+        ...option,
+        count: Object.hasOwn(facet, option.value) ? facet[option.value] : 0,
+      })),
+    },
+  };
 }
 
 export function getColumnRuleWarnings<TData extends RowData>(
