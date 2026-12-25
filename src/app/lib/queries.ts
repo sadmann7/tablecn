@@ -29,8 +29,8 @@ export async function getTasks(
     joinOperator: input.joinOperator,
   });
 
-  const { data, total } = await db.transaction(async (tx) => {
-    const data = await tx
+  const [data, rowCount] = await Promise.all([
+    db
       .select()
       .from(tasks)
       .limit(input.perPage)
@@ -43,24 +43,11 @@ export async function getTasks(
             )
           : [asc(tasks.createdAt)]),
         asc(tasks.id),
-      );
+      ),
+    db.$count(tasks, where),
+  ]);
 
-    const total = await tx
-      .select({
-        count: count(),
-      })
-      .from(tasks)
-      .where(where)
-      .execute()
-      .then((res) => res[0]?.count ?? 0);
-
-    return {
-      data,
-      total,
-    };
-  });
-
-  return { data, rowCount: total };
+  return { data, rowCount };
 }
 
 export async function getRecentTasks() {
