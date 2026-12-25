@@ -7,11 +7,11 @@ import type { ColumnFilterItem } from "@/lib/data-table-types";
 
 import {
   type AnyDataTableConfig,
-  type DataTableConfigInternals,
   type DataTableQueryChangeOptions,
   type DataTableQueryState,
-  getDataTableConfigInternals,
+  getResolvedConfig,
   type InferDataTableQuery,
+  type ResolvedConfig,
 } from "@/lib/data-table-config";
 import {
   type DataTableCodec,
@@ -43,9 +43,9 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
     clearOnDefault,
   }: UseDataTableUrlStateOptions = {},
 ): DataTableUrlState<TConfig> {
-  const rules = getDataTableConfigInternals(config);
-  const parsers = React.useMemo(() => createUrlParsers(rules), [rules]);
-  const { urlKeys, stateCodecs, filterCodecs, enableGlobalFilter } = rules;
+  const resolved = getResolvedConfig(config);
+  const parsers = React.useMemo(() => createUrlParsers(resolved), [resolved]);
+  const { urlKeys, stateCodecs, filterCodecs, enableGlobalFilter } = resolved;
   const [isPending, startTransition] = React.useTransition();
   const [values, setValues] = useQueryStates(parsers, {
     history,
@@ -62,7 +62,7 @@ function useDataTableUrlState<TConfig extends AnyDataTableConfig>(
     getServerLocationSearch,
   );
 
-  const filterOrderKey = getFilterOrderKey(rules, locationSearch);
+  const filterOrderKey = getFilterOrderKey(resolved, locationSearch);
   const filterParamsKey = JSON.stringify(
     Object.entries(filterCodecs).map(([id, codec]) =>
       getFilterValues(values, id).map(codec.serialize),
@@ -151,7 +151,7 @@ function createUrlParsers({
   stateCodecs,
   filterCodecs,
   defaultQuery,
-}: DataTableConfigInternals) {
+}: ResolvedConfig) {
   return {
     ...Object.fromEntries(
       Object.entries(filterCodecs).map(([columnId, codec]) => [
@@ -174,7 +174,7 @@ function createUrlParsers({
 }
 
 function getFilterOrderKey(
-  { filterCodecs, urlKeys }: DataTableConfigInternals,
+  { filterCodecs, urlKeys }: ResolvedConfig,
   search: string,
 ) {
   const idsByUrlKey = new Map(
