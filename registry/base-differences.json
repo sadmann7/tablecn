@@ -13,7 +13,7 @@
     "components/data-grid/data-grid-row-height-menu.tsx": "cbb747fac77c",
     "components/data-grid/data-grid-row.tsx": "identical",
     "components/data-grid/data-grid-search.tsx": "identical",
-    "components/data-grid/data-grid-select-column.tsx": "e77280ac435c",
+    "components/data-grid/data-grid-select-column.tsx": "81d7d24194f3",
     "components/data-grid/data-grid-skeleton.tsx": "identical",
     "components/data-grid/data-grid-sort-menu.tsx": "77a44df3dfc4",
     "components/data-grid/data-grid-view-menu.tsx": "5c953462c1b8",

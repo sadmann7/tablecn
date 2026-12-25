@@ -31,7 +31,6 @@ import {
   getCellLayoutStyle,
   getColumnBorderVisibility,
   getFocusedCellPosition,
-  getHasKeys,
   getIsCellSelectedAt,
   getIsDataColumn,
   getIsInPopover,
@@ -148,10 +147,7 @@ function selectRowState<TData extends RowData>(
         ? activeRange.anchorColumnId
         : null,
     editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
-    cellSelectionKey:
-      !isRowSelected && getHasKeys(state.rowSelection)
-        ? ""
-        : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
+    cellSelectionKey: getRowCellSelectionKey(cellSelectionBounds, rowIndex),
     searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
     activeSearchColumnId:
       activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,

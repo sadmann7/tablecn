@@ -1,5 +1,7 @@
 "use client";
 
+import type { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+
 import {
   type CellContext,
   type ColumnDef,
@@ -160,18 +162,21 @@ function DataGridSelectCheckbox({
           {rowNumber}
         </div>
       )}
-      <Checkbox
-        id={id}
-        tabIndex={-1}
-        className={cn(
-          "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-          hasRowNumber &&
-            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
-          className,
-        )}
-        checked={checked}
-        {...props}
-      />
+      {/* Holds Base UI's fixed hidden input, which scrolls the grid when it takes focus at the row's edge. */}
+      <div className="contain-layout">
+        <Checkbox
+          id={id}
+          tabIndex={-1}
+          className={cn(
+            "relative translate-y-[3.5px] transition-none hover:border-primary/40",
+            hasRowNumber &&
+              "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100",
+            className,
+          )}
+          checked={checked}
+          {...props}
+        />
+      </div>
     </DataGridSelectHitbox>
   );
 }
@@ -238,17 +243,9 @@ function DataGridSelectCell<TData extends RowData>({
   );
 
   const onCheckedChange = React.useCallback(
-    (value: boolean) => onToggle(value, false),
+    (value: boolean, { event }: CheckboxPrimitive.Root.ChangeEventDetails) =>
+      onToggle(value, "shiftKey" in event && event.shiftKey === true),
     [onToggle],
-  );
-
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
-      if (!event.shiftKey) return;
-      event.preventDefault();
-      onToggle(!row.getIsSelected(), true);
-    },
-    [row, onToggle],
   );
 
   // `row` is stable, so selection and numbering come from a subscription.
@@ -273,7 +270,6 @@ function DataGridSelectCell<TData extends RowData>({
             hitboxSize={hitboxSize}
             debug={debug}
             onCheckedChange={onCheckedChange}
-            onClick={onClick}
           />
         )
       }
