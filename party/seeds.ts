@@ -1,14 +1,14 @@
 import { faker } from "@faker-js/faker";
 
+import {
+  SKATER_STANCES,
+  SKATER_STATUSES,
+  SKATER_STYLES,
+} from "@/app/data-grid-multiplayer/lib/validation";
+
 import type { RowPayload } from "./types";
 
-import {
-  SEED_FILE_ID_PREFIX,
-  STANCES,
-  STATUSES,
-  STYLES,
-  TRICKS,
-} from "./constants";
+import { SEED_FILE_ID_PREFIX, TRICKS } from "./constants";
 
 const SAMPLE_MEDIA = [
   { name: "trick_clip.mp4", type: "video/mp4", sizeRange: [5000, 50000] },
@@ -29,15 +29,15 @@ export function createSeedRows(): RowPayload[] {
 function generateSeedRow(order: number): RowPayload {
   const firstName = faker.person.firstName();
   const lastName = faker.person.lastName();
-  const status = faker.helpers.arrayElement([...STATUSES]);
+  const status = faker.helpers.arrayElement([...SKATER_STATUSES]);
   const now = new Date().toISOString();
 
   return {
     id: faker.string.alphanumeric(11),
     name: `${firstName} ${lastName}`,
     email: faker.internet.email({ firstName, lastName }).toLowerCase(),
-    stance: faker.helpers.arrayElement([...STANCES]),
-    style: faker.helpers.arrayElement([...STYLES]),
+    stance: faker.helpers.arrayElement([...SKATER_STANCES]),
+    style: faker.helpers.arrayElement([...SKATER_STYLES]),
     status,
     yearsSkating: faker.number.int({ min: 1, max: 25 }),
     startedSkating: faker.date

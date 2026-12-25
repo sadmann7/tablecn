@@ -1,12 +1,11 @@
 "use client";
 
-import type * as React from "react";
-
 import { PilcrowLeft, PilcrowRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 
+import { ControlGroup } from "@/components/control-group";
 import { DataModeToggle } from "@/components/data-mode-toggle";
 import { FILTER_MODES } from "@/lib/flag";
 import { Separator } from "@/registry/bases/radix/ui/separator";
@@ -152,20 +151,6 @@ export function BasesControls({ base }: BasesControlsProps) {
           onValueChange={(value) => void setControls({ data: value })}
         />
       ) : null}
-    </div>
-  );
-}
-
-interface ControlGroupProps {
-  label: string;
-  children: React.ReactNode;
-}
-
-function ControlGroup({ label, children }: ControlGroupProps) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
     </div>
   );
 }

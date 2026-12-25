@@ -1,13 +1,10 @@
 "use client";
 
-import type { Row } from "@tanstack/react-table";
-
-import { Loader, Trash } from "lucide-react";
+import { Loader } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 
 import type { Task } from "@/db/schema";
-import type { DataTableFeatures } from "@/lib/data-table-features";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Button } from "@/registry/bases/radix/ui/button";
@@ -19,7 +16,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/registry/bases/radix/ui/dialog";
 import {
   Drawer,
@@ -29,7 +25,6 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "@/registry/bases/radix/ui/drawer";
 
 import { deleteTasks } from "../lib/actions";
@@ -37,14 +32,12 @@ import { deleteTasks } from "../lib/actions";
 interface DeleteTasksDialogProps extends React.ComponentPropsWithoutRef<
   typeof Dialog
 > {
-  tasks: Row<DataTableFeatures, Task>["original"][];
-  showTrigger?: boolean;
+  tasks: Task[];
   onSuccess?: () => void;
 }
 
 export function DeleteTasksDialog({
   tasks,
-  showTrigger = true,
   onSuccess,
   ...props
 }: DeleteTasksDialogProps) {
@@ -71,14 +64,6 @@ export function DeleteTasksDialog({
   if (isDesktop) {
     return (
       <Dialog {...props}>
-        {showTrigger ? (
-          <DialogTrigger asChild>
-            <Button variant="outline">
-              <Trash />
-              Delete ({tasks.length})
-            </Button>
-          </DialogTrigger>
-        ) : null}
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Are you absolutely sure?</DialogTitle>
@@ -109,14 +94,6 @@ export function DeleteTasksDialog({
 
   return (
     <Drawer {...props}>
-      {showTrigger ? (
-        <DrawerTrigger asChild>
-          <Button variant="outline">
-            <Trash />
-            Delete ({tasks.length})
-          </Button>
-        </DrawerTrigger>
-      ) : null}
       <DrawerContent>
         <DrawerHeader>
           <DrawerTitle>Are you absolutely sure?</DrawerTitle>

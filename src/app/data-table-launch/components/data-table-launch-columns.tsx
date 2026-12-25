@@ -17,8 +17,8 @@ import { Badge } from "@/registry/bases/radix/ui/badge";
 
 import {
   type DataTableLaunchTask,
-  getLaunchPriorityIcon,
-  getLaunchStatusIcon,
+  LAUNCH_PRIORITY_ICONS,
+  LAUNCH_STATUS_ICONS,
   launchHoursRange,
   launchPriorityOptions,
   launchStatusOptions,
@@ -57,7 +57,7 @@ export const launchColumns = columnHelper.columns([
       <DataTableColumnHeader column={column} label="Status" />
     ),
     cell: ({ row }) => {
-      const Icon = getLaunchStatusIcon(row.original.status);
+      const Icon = LAUNCH_STATUS_ICONS[row.original.status];
 
       return (
         <Badge variant="outline" className="py-1 capitalize [&>svg]:size-3.5">
@@ -78,7 +78,7 @@ export const launchColumns = columnHelper.columns([
       <DataTableColumnHeader column={column} label="Priority" />
     ),
     cell: ({ row }) => {
-      const Icon = getLaunchPriorityIcon(row.original.priority);
+      const Icon = LAUNCH_PRIORITY_ICONS[row.original.priority];
 
       return (
         <Badge variant="outline" className="py-1 capitalize [&>svg]:size-3.5">

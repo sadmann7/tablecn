@@ -12,8 +12,6 @@ export default defineConfig({
   outputDir: "recordings/.playwright",
   use: {
     baseURL,
-    viewport,
-    deviceScaleFactor: 1,
     video: "off",
     launchOptions: { args: ["--enable-gpu"] },
   },

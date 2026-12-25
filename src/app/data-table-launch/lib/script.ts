@@ -72,32 +72,26 @@ interface DataTableLaunchSceneScript {
 }
 
 export const FILTER_SHORTCUT_KEYS = ["⌘", "⇧", "F"];
-const TYPING_INTERVAL_MS = 150;
 const PRESS_MS = 140;
 
 export const COLUMN_SNIPPETS = [
   {
-    columnIds: ["title"],
     accessorKey: "title",
     variant: "text",
   },
   {
-    columnIds: ["status"],
     accessorKey: "status",
     variant: "select",
   },
   {
-    columnIds: ["priority"],
     accessorKey: "priority",
     variant: "select",
   },
   {
-    columnIds: ["estimatedHours"],
     accessorKey: "estimatedHours",
     variant: "number",
   },
   {
-    columnIds: ["createdAt"],
     accessorKey: "createdAt",
     variant: "date",
   },
@@ -333,7 +327,8 @@ const SCRIPT: DataTableLaunchSceneScript[] = [
         },
       },
       { at: 1270, run: openFilterMenu },
-      ...typeSteps(1620, ["st", "status"], typeCommandStep),
+      { at: 1620, run: () => typeCommand("st") },
+      { at: 1770, run: () => typeCommand("status") },
       { at: 2020, run: pressCommandEnter },
       { at: 2400, run: pressCommandArrow },
       { at: 2640, run: pressCommandEnter },
@@ -432,21 +427,6 @@ function clickSteps<TTarget extends Element>(
 
 function urlSteps(at: number, search: string): DataTableLaunchStep[] {
   return [{ at, run: () => replaceUrl(search) }];
-}
-
-function typeCommandStep(value: string): DataTableLaunchStepRun {
-  return () => typeCommand(value);
-}
-
-function typeSteps(
-  at: number,
-  values: string[],
-  createRun: (value: string) => DataTableLaunchStepRun,
-): DataTableLaunchStep[] {
-  return values.map((value, index) => ({
-    at: at + index * TYPING_INTERVAL_MS,
-    run: createRun(value),
-  }));
 }
 
 function setFilterValue(

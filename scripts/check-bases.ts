@@ -26,11 +26,11 @@ import { pathToFileURL } from "node:url";
 
 import { BASES } from "../registry/bases";
 
-const ROOT = process.cwd();
-const BASES_ROOT = path.join(ROOT, "src/registry/bases");
+export const ROOT = process.cwd();
+export const BASES_ROOT = path.join(ROOT, "src/registry/bases");
 const SNAPSHOT_PATH = path.join(ROOT, "registry/base-differences.json");
-const RADIX = "radix";
-const OTHER_BASES = BASES.map((base) => base.name).filter(
+export const RADIX = "radix";
+export const OTHER_BASES = BASES.map((base) => base.name).filter(
   (name) => name !== RADIX,
 );
 const BASE_SPECIFIC_IMPORT =
@@ -152,12 +152,7 @@ function checkBases() {
     snapshot,
   );
 
-  for (const { base, file, state, changes } of forbiddenDivergence) {
-    console.error(
-      `\n${base}: ${file}: shared file must stay identical across bases, found ${state}`,
-    );
-    for (const change of changes) console.error(`  ${change}`);
-  }
+  printForbiddenDivergence(forbiddenDivergence);
   for (const { base, file, state, changes } of drifted) {
     const expected = snapshot[base]?.[file] ?? "missing";
     console.error(`\n${base}: ${file}: expected ${expected}, found ${state}`);
@@ -200,12 +195,7 @@ function updateSnapshot() {
     ),
   );
   if (forbidden.length > 0) {
-    for (const { base, file, state, changes } of forbidden) {
-      console.error(
-        `\n${base}: ${file}: shared file must stay identical across bases, found ${state}`,
-      );
-      for (const change of changes) console.error(`  ${change}`);
-    }
+    printForbiddenDivergence(forbidden);
     console.error(
       "\nRefusing to record drift for shared registry files. Run `pnpm sync:bases` to sync them from radix.",
     );
@@ -224,6 +214,15 @@ function updateSnapshot() {
     0,
   );
   console.log(`Recorded ${count} files in base-differences.json`);
+}
+
+function printForbiddenDivergence(pairs: Pair[]) {
+  for (const { base, file, state, changes } of pairs) {
+    console.error(
+      `\n${base}: ${file}: shared file must stay identical across bases, found ${state}`,
+    );
+    for (const change of changes) console.error(`  ${change}`);
+  }
 }
 
 function syncBases() {

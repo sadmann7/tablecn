@@ -16,6 +16,8 @@ import type { ColumnFilterItem, JoinOperator } from "@/lib/data-table-types";
 import { matchesFilter } from "@/lib/data-table-filters";
 import { getActiveFilters } from "@/lib/data-table-utils";
 
+import { createRandom } from "../../lib/random";
+
 export const LAUNCH_STATUSES = [
   "todo",
   "in-progress",
@@ -41,14 +43,20 @@ export interface DataTableLaunchTask {
   createdAt: Date;
 }
 
-const STATUS_ICONS: Record<DataTableLaunchTask["status"], LucideIcon> = {
+export const LAUNCH_STATUS_ICONS: Record<
+  DataTableLaunchTask["status"],
+  LucideIcon
+> = {
   todo: CircleHelp,
   "in-progress": Timer,
   done: CheckCircle2,
   canceled: CircleX,
 };
 
-const PRIORITY_ICONS: Record<DataTableLaunchTask["priority"], LucideIcon> = {
+export const LAUNCH_PRIORITY_ICONS: Record<
+  DataTableLaunchTask["priority"],
+  LucideIcon
+> = {
   low: ArrowDownIcon,
   medium: ArrowRightIcon,
   high: ArrowUpIcon,
@@ -86,30 +94,20 @@ export const launchStatusOptions = LAUNCH_STATUSES.map((status) => ({
   label: toTitleCase(status),
   value: status,
   count: launchTasks.filter((task) => task.status === status).length,
-  icon: STATUS_ICONS[status],
+  icon: LAUNCH_STATUS_ICONS[status],
 }));
 
 export const launchPriorityOptions = LAUNCH_PRIORITIES.map((priority) => ({
   label: toTitleCase(priority),
   value: priority,
   count: launchTasks.filter((task) => task.priority === priority).length,
-  icon: PRIORITY_ICONS[priority],
+  icon: LAUNCH_PRIORITY_ICONS[priority],
 }));
 
 export const launchHoursRange: [number, number] = [
   Math.min(...launchTasks.map((task) => task.estimatedHours)),
   Math.max(...launchTasks.map((task) => task.estimatedHours)),
 ];
-
-export function getLaunchStatusIcon(status: DataTableLaunchTask["status"]) {
-  return STATUS_ICONS[status];
-}
-
-export function getLaunchPriorityIcon(
-  priority: DataTableLaunchTask["priority"],
-) {
-  return PRIORITY_ICONS[priority];
-}
 
 export interface DataTableLaunchQuery {
   filters: ColumnFilterItem[];
@@ -179,18 +177,6 @@ function createLaunchTasks(count: number): DataTableLaunchTask[] {
     estimatedHours: 1 + Math.floor(random() * 24),
     createdAt: new Date(BASE_TIME - Math.floor(random() * 30) * DAY_MS),
   }));
-}
-
-// Seeded so the server and client render the same rows.
-function createRandom(seed: number) {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let value = Math.imul(state ^ (state >>> 15), 1 | state);
-    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 function pick<T>(items: readonly T[], random: () => number): T {

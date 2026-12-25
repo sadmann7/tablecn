@@ -4,7 +4,6 @@ allowBuilds:
   esbuild: true
   ffmpeg-static: false
   msgpackr-extract: true
-  msw: true
   sharp: true
   workerd: true
 

@@ -41,7 +41,6 @@
     "**/.git/subtree-cache/**": true,
     "**/node_modules/**": true,
     "**/.next/**": true,
-    "**/.turbo/**": true,
     "**/dist/**": true,
     "**/build/**": true,
     "**/*.mp4": true,
@@ -53,7 +52,6 @@
   "search.exclude": {
     "**/.git": true,
     "**/.next": true,
-    "**/.turbo": true,
     "**/node_modules": true,
     "**/dist": true,
     "**/build": true,
@@ -62,7 +60,6 @@
     "pnpm-lock.yaml": true
   },
   "files.exclude": {
-    "**/.git": false,
-    "**/.turbo": true
+    "**/.git": false
   }
 }

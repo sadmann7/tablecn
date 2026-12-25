@@ -1,3 +1,5 @@
+import { getField } from "./ast.ts";
+
 interface Node {
   type: string;
   range: [number, number];
@@ -44,10 +46,3 @@ export const resetToInitial = {
     };
   },
 };
-
-function getField(node: unknown, key: string): unknown {
-  if (typeof node !== "object" || node === null || !(key in node)) {
-    return undefined;
-  }
-  return (node as Record<string, unknown>)[key];
-}

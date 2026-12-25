@@ -1,9 +1,8 @@
+import { createRandom } from "../../lib/random";
+
 export interface Quote {
   symbol: string;
-  name: string;
-  sector: string;
   previousClose: number;
-  open: number;
   price: number;
   change: number;
   changePercent: number;
@@ -121,18 +120,6 @@ const NAME_PREFIXES = [
 // Each tick is a short stretch of a sped up trading day.
 const STEP_SCALE = 0.0025;
 
-// A seeded generator, so the server and the browser build the same market.
-export function createRandom(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 interface QuoteModel {
   sector: Sector;
   // Yearly.
@@ -197,10 +184,7 @@ export function createMarket(count: number, seed = 1): Market {
 
     quotes.push({
       symbol: getSymbol(prefix, suffix, random, symbols),
-      name: `${prefix} ${suffix}`,
-      sector,
       previousClose,
-      open,
       price,
       change,
       changePercent: Math.round((change / previousClose) * 10000) / 100,

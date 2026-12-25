@@ -1,3 +1,5 @@
+import { getField } from "./ast.ts";
+
 interface Node {
   type: string;
   range: [number, number];
@@ -136,11 +138,4 @@ function getName(node: unknown) {
   if (getField(node, "type") !== "Identifier") return undefined;
   const name = getField(node, "name");
   return typeof name === "string" ? name : undefined;
-}
-
-function getField(node: unknown, key: string): unknown {
-  if (typeof node !== "object" || node === null || !(key in node)) {
-    return undefined;
-  }
-  return (node as Record<string, unknown>)[key];
 }

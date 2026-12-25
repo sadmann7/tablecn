@@ -4,7 +4,7 @@ import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import { useTheme } from "next-themes";
 import * as React from "react";
 
-import { getIsEditableTarget } from "@/lib/utils";
+import { getIsEditableTarget } from "@/lib/data-table-utils";
 
 export function ThemeShortcut() {
   const { resolvedTheme, setTheme } = useTheme();

@@ -43,9 +43,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await utapi.deleteFiles(files.map((file) => file.key));
+    await utapi.deleteFiles(files.map((file) => file.key));
 
-    return NextResponse.json({ success: true, result });
+    return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting files:", error);
     return NextResponse.json(

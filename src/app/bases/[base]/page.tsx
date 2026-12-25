@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { DataTableSkeleton } from "@/registry/bases/radix/components/data-table/data-table-skeleton";
-
+import { TasksTableSkeleton } from "../../components/tasks-table-skeleton";
 import { AriaDataTableDemo } from "../components/aria-data-table-demo";
 import { BaseDataGridDemo } from "../components/base-data-grid-demo";
 import { BaseDataTableDemo } from "../components/base-data-table-demo";
@@ -41,24 +40,7 @@ export default function BasesPage(props: PageProps<"/bases/[base]">) {
   return (
     <div className="container flex flex-col gap-4 py-4">
       <h1 className="sr-only">Bases</h1>
-      <Suspense
-        fallback={
-          <DataTableSkeleton
-            columnCount={7}
-            filterCount={2}
-            cellWidths={[
-              "10rem",
-              "30rem",
-              "10rem",
-              "10rem",
-              "6rem",
-              "6rem",
-              "6rem",
-            ]}
-            shrinkZero
-          />
-        }
-      >
+      <Suspense fallback={<TasksTableSkeleton />}>
         <BasesContent {...props} />
       </Suspense>
     </div>
