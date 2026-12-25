@@ -1,5 +1,7 @@
 "use client";
 
+import type { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+
 import {
   type CellContext,
   type ColumnDef,
@@ -254,17 +256,9 @@ function DataGridSelectCell<TData extends RowData>({
   );
 
   const onCheckedChange = React.useCallback(
-    (value: boolean) => onToggle(value, false),
+    (value: boolean, { event }: CheckboxPrimitive.Root.ChangeEventDetails) =>
+      onToggle(value, event instanceof MouseEvent && event.shiftKey),
     [onToggle],
-  );
-
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
-      if (!event.shiftKey) return;
-      event.preventDefault();
-      onToggle(!row.getIsSelected(), true);
-    },
-    [row, onToggle],
   );
 
   // `row` is stable, so selection and numbering come from a subscription.
@@ -289,7 +283,6 @@ function DataGridSelectCell<TData extends RowData>({
             hitboxSize={hitboxSize}
             debug={debug}
             onCheckedChange={onCheckedChange}
-            onClick={onClick}
           />
         )
       }

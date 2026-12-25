@@ -65,18 +65,54 @@ for (const base of ["radix", "base", "ui-sdk"]) {
         await expect(header(page, "age")).toHaveAttribute("aria-colindex", "3");
         expect(await copyValues(page)).toEqual(values);
       });
+
+      for (const [from, to] of [
+        [1, 4],
+        [4, 1],
+      ] as const) {
+        test(`Shift+click on row ${to} checks the rows from row ${from}`, async ({
+          page,
+        }) => {
+          await selectCell(page, from).click();
+          await selectCell(page, to).click({ modifiers: ["Shift"] });
+          await expect.poll(() => getCheckedRows(page)).toEqual([1, 2, 3, 4]);
+        });
+
+        test(`Shift+Space on row ${to} checks the rows from row ${from}`, async ({
+          page,
+        }) => {
+          await selectCell(page, from).click();
+          for (let row = from; row !== to; row += Math.sign(to - from)) {
+            await page.keyboard.press(from < to ? "ArrowDown" : "ArrowUp");
+          }
+          await page.keyboard.press("Shift+Space");
+          await expect.poll(() => getCheckedRows(page)).toEqual([1, 2, 3, 4]);
+        });
+      }
     });
   }
 }
 
 async function checkRow(page: Page) {
-  const cell = page.locator(
-    '[data-slot=data-grid-row][data-index="2"] [data-slot=data-grid-cell][data-column-id="select"]',
-  );
+  const cell = selectCell(page, 2);
   await cell.click();
   await expect(cell.getByRole("checkbox")).toBeChecked();
   // Checking a row in the right-to-left Base UI grid scrolls it sideways.
   await page.getByRole("grid").evaluate((grid) => (grid.scrollLeft = 0));
+}
+
+function selectCell(page: Page, rowIndex: number): Locator {
+  return page.locator(
+    `[data-slot=data-grid-row][data-index="${rowIndex}"] [data-slot=data-grid-cell][data-column-id="select"]`,
+  );
+}
+
+function getCheckedRows(page: Page) {
+  return page
+    .locator("[data-slot=data-grid-row][aria-selected=true]")
+    .evaluateAll((rows) =>
+      rows.map((row) => Number(row.getAttribute("data-index"))),
+    );
 }
 
 async function copyValues(page: Page) {
