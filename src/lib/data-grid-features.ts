@@ -2444,11 +2444,12 @@ type PasteTarget = ReturnType<typeof getPasteTarget>;
 
 function getPasteColumns(
   table: DataGridInstance,
-  { columnIndex, values }: PasteTarget,
+  { columnIndex, values, filledCellKeys }: PasteTarget,
   dataColumnIds: string[],
 ) {
   const columnsById = table.getAllFlatColumnsById();
   const localeDecimalMark = getLocaleDecimalMark();
+  const uniqueRows = filledCellKeys ? values.slice(0, 1) : values;
   return dataColumnIds
     .slice(columnIndex, columnIndex + getWidestRowLength(values))
     .map((columnId, index) => {
@@ -2463,7 +2464,7 @@ function getPasteColumns(
           localeDecimalMark,
           decimalMark:
             canEdit && meta?.variant === "number"
-              ? getPastedDecimalMark(values.map((row) => row[index] ?? ""))
+              ? getPastedDecimalMark(uniqueRows.map((row) => row[index] ?? ""))
               : null,
           isDateObject:
             canEdit &&
@@ -2494,15 +2495,17 @@ function selectPastedCells(
   }
 
   const startColumnId = columns[0]?.columnId ?? "";
-  const getEndColumnId = (rows: string[][]) =>
-    columns.slice(0, getWidestRowLength(rows)).at(-1)?.columnId ??
+  const getEndColumnId = (columnCount = 0) =>
+    columns[Math.min(columnCount, columns.length) - 1]?.columnId ??
     startColumnId;
   if (isRowOrderFixed) {
     table.selectCellRange({
       anchorRowId: rowIds[0] ?? "",
       anchorColumnId: startColumnId,
       focusRowId: rowIds.at(-1) ?? "",
-      focusColumnId: getEndColumnId(values.slice(0, rowIds.length)),
+      focusColumnId: getEndColumnId(
+        getWidestRowLength(values.slice(0, rowIds.length)),
+      ),
     });
     return;
   }
@@ -2514,7 +2517,7 @@ function selectPastedCells(
       anchorRowId: rowId,
       anchorColumnId: startColumnId,
       focusRowId: rowId,
-      focusColumnId: getEndColumnId(values.slice(index, index + 1)),
+      focusColumnId: getEndColumnId(values[index]?.length),
     }));
   if (firstRange) table.setCellSelection([...otherRanges, firstRange]);
 }
