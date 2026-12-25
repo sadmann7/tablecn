@@ -24,14 +24,7 @@ export const ourFileRouter = {
       return {};
     })
     .onUploadComplete(async ({ file }) => {
-      return {
-        id: file.key,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        url: file.ufsUrl,
-        deleteToken: createUploadDeleteToken(file.key),
-      };
+      return { deleteToken: createUploadDeleteToken(file.key) };
     }),
 } satisfies FileRouter;
 

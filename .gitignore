@@ -2,8 +2,6 @@
 
 # dependencies
 /node_modules
-/.pnp
-.pnp.js
 
 # testing
 /coverage
@@ -13,13 +11,10 @@
 /recordings/
 
 # database
-/prisma/db.sqlite
-/prisma/db.sqlite-journal
 docker-data
 
 # next.js
 /.next/
-/.partykit/
 /.wrangler/
 /out/
 next-env.d.ts

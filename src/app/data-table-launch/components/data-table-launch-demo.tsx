@@ -319,8 +319,8 @@ function DataTableLaunchColumnsStory({
 // clear that param on reset before the column hides its filter again.
 function getLaunchConfig(columnCount: number, urlFilterIds: string) {
   const filterableIds = new Set([
-    ...COLUMN_SNIPPETS.slice(0, columnCount).flatMap(
-      (snippet) => snippet.columnIds,
+    ...COLUMN_SNIPPETS.slice(0, columnCount).map(
+      (snippet) => snippet.accessorKey,
     ),
     ...urlFilterIds.split(",").filter(Boolean),
   ]);

@@ -3,11 +3,10 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 
-const DEFAULT_ZOOM = 1.6;
+const ZOOM = 1.6;
 const CURSOR_HOVER_DELAY_MS = 260;
 
 interface DataTableLaunchFocusOptions {
-  scale?: number;
   // From the target's center, in rem.
   offsetX?: number;
   offsetY?: number;
@@ -185,7 +184,7 @@ function createLaunchDirector() {
   }
 
   const director: DataTableLaunchDirector = {
-    focus(target, { scale = DEFAULT_ZOOM, offsetX = 0, offsetY = 0 } = {}) {
+    focus(target, { offsetX = 0, offsetY = 0 } = {}) {
       const { camera } = elements;
       const point = getCameraPoint(target);
       if (!camera || !point) return;
@@ -196,15 +195,15 @@ function createLaunchDirector() {
       const { offsetWidth: width, offsetHeight: height } = camera;
 
       setCamera(
-        scale,
+        ZOOM,
         clamp(
-          width / 2 - (point.x + offsetX * rem) * scale,
-          width * (1 - scale),
+          width / 2 - (point.x + offsetX * rem) * ZOOM,
+          width * (1 - ZOOM),
           0,
         ),
         clamp(
-          height / 2 - (point.y + offsetY * rem) * scale,
-          height * (1 - scale),
+          height / 2 - (point.y + offsetY * rem) * ZOOM,
+          height * (1 - ZOOM),
           0,
         ),
       );

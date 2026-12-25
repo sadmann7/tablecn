@@ -29,7 +29,6 @@ import path from "node:path";
 
 import { BASES } from "../registry/bases";
 import { STYLES } from "../registry/styles";
-import { STYLES_ROOT, wipeRegistryOutput } from "./clean-registry";
 import { type Registry, resolveBaseItems } from "./resolve-registry-items";
 
 const STYLE_COMBINATIONS = BASES.flatMap((base) =>
@@ -37,6 +36,8 @@ const STYLE_COMBINATIONS = BASES.flatMap((base) =>
 );
 
 const ROOT = process.cwd();
+const OUT_ROOT = path.join(ROOT, "public/r");
+const STYLES_ROOT = path.join(OUT_ROOT, "styles");
 
 try {
   main();
@@ -49,7 +50,7 @@ function main() {
   const totalStart = performance.now();
 
   console.log("🧹 Cleaning registry output...");
-  wipeRegistryOutput();
+  rmSync(OUT_ROOT, { recursive: true, force: true });
   mkdirSync(STYLES_ROOT, { recursive: true });
 
   const scratch = mkdtempSync(path.join(tmpdir(), "tablecn-registry-"));

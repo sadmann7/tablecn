@@ -1,9 +1,8 @@
 "use client";
 
-import type * as React from "react";
-
 import { parseAsStringEnum, useQueryState } from "nuqs";
 
+import { ControlGroup } from "@/components/control-group";
 import { DATA_MODES, FILTER_MODES, type Flag } from "@/lib/flag";
 import { Separator } from "@/registry/bases/radix/ui/separator";
 import { Skeleton } from "@/registry/bases/radix/ui/skeleton";
@@ -129,20 +128,6 @@ function FlagGroupSkeleton({ flags }: { flags: Flag[] }) {
         </div>
       ))}
       <Skeleton className="absolute inset-0 rounded-[min(var(--radius-md),10px)]" />
-    </div>
-  );
-}
-
-interface ControlGroupProps {
-  label: string;
-  children: React.ReactNode;
-}
-
-function ControlGroup({ label, children }: ControlGroupProps) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
     </div>
   );
 }

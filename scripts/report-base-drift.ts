@@ -17,15 +17,13 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { BASES } from "../registry/bases";
-import { getChangedLines } from "./check-bases";
-
-const ROOT = process.cwd();
-const BASES_ROOT = path.join(ROOT, "src/registry/bases");
-const RADIX = "radix";
-const OTHER_BASES = BASES.map((base) => base.name).filter(
-  (name) => name !== RADIX,
-);
+import {
+  BASES_ROOT,
+  getChangedLines,
+  OTHER_BASES,
+  RADIX,
+  ROOT,
+} from "./check-bases";
 
 const COMPOSITION_LINE =
   /\basChild\b|\bSlot\b|\buseRender\b|\bmergeProps\b|\brender(\?)?\s*[=:,})]|^\s*render,?$/;

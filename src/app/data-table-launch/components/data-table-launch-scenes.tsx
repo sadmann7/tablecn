@@ -223,14 +223,12 @@ function launchDelay(ms: number) {
 interface DataTableLaunchWordsProps {
   text: string;
   delay?: number;
-  stagger?: number;
   className?: string;
 }
 
 function DataTableLaunchWords({
   text,
   delay = 0,
-  stagger = 55,
   className,
 }: DataTableLaunchWordsProps) {
   return (
@@ -241,7 +239,7 @@ function DataTableLaunchWords({
           key={`${index}-${word}`}
           aria-hidden="true"
           className="launch-word"
-          style={launchDelay(delay + index * stagger)}
+          style={launchDelay(delay + index * 55)}
         >
           {word}
           {" "}

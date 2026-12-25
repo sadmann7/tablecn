@@ -30,15 +30,6 @@ export const searchParamsCache = createSearchParamsCache({
   dir: parseAsStringLiteral(DIRECTIONS).withDefault("ltr"),
 });
 
-export const createTaskSchema = z.object({
-  title: z.string(),
-  label: z.enum(tasks.label.enumValues),
-  status: z.enum(tasks.status.enumValues),
-  priority: z.enum(tasks.priority.enumValues),
-  estimatedHours: z.number().optional(),
-});
-export type CreateTaskSchema = z.infer<typeof createTaskSchema>;
-
 export const updateTaskSchema = z.object({
   title: z.string().optional(),
   label: z.enum(tasks.label.enumValues).optional(),

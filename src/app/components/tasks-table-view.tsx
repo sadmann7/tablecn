@@ -71,7 +71,6 @@ export function TasksTableView({
         open={rowAction?.variant === "delete"}
         onOpenChange={() => setRowAction(null)}
         tasks={rowAction ? [rowAction.row.original] : []}
-        showTrigger={false}
         onSuccess={() => rowAction?.row.toggleSelected(false)}
       />
     </DirectionProvider>

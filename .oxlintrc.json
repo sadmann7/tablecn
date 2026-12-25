@@ -16,12 +16,7 @@
   },
   "ignorePatterns": [
     "**/dist/**",
-    "**/build/**",
     "**/.next/**",
-    "**/.turbo/**",
-    "**/.source/**",
-    "**/__registry__/**",
-    "**/__index__.tsx",
     "**/public/**",
     "pnpm-lock.yaml"
   ],
@@ -98,8 +93,6 @@
       {
         "allow": [
           "**/*.css",
-          "@testing-library/jest-dom",
-          "@testing-library/jest-dom/**",
           "@testing-library/dom",
           "server-only",
           "./src/env"
@@ -137,7 +130,6 @@
       },
       "rules": {
         "unicorn/consistent-function-scoping": "off",
-        "no-shadow": "off",
         "react/refs": "off",
         "react/immutability": "off",
         "tablecn/reset-to-initial": "off"

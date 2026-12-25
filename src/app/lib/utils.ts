@@ -3,8 +3,6 @@ import {
   ArrowDownIcon,
   ArrowRightIcon,
   ArrowUpIcon,
-  Book,
-  Bug,
   CheckCircle2,
   Circle,
   CircleCheck,
@@ -81,17 +79,6 @@ export function getPriorityIcon(priority: Task["priority"]) {
   };
 
   return priorityIcons[priority];
-}
-
-export function getLabelIcon(label: Task["label"]) {
-  const labelIcons: Record<Task["label"], LucideIcon> = {
-    bug: Bug,
-    feature: Circle,
-    enhancement: CircleCheck,
-    documentation: Book,
-  };
-
-  return labelIcons[label];
 }
 
 const ENUM_COLUMNS = {

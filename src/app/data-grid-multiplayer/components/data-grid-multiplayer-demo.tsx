@@ -587,24 +587,15 @@ function duplicateSkaters(
   table: Table<DataGridFeatures, SkaterSchema>,
   rows: SkaterRows,
 ) {
-  const orders = table.options.data
-    .map((skater) => skater.order)
-    .sort((a, b) => a - b);
   const now = new Date();
   table.addRows(
-    rows.map((row): SkaterSchema => {
-      const nextOrder = orders.find((order) => order > row.original.order);
-      return {
-        ...row.original,
-        id: generateId(),
-        order:
-          nextOrder === undefined
-            ? row.original.order + 1
-            : (row.original.order + nextOrder) / 2,
-        createdAt: now,
-        updatedAt: now,
-      };
-    }),
+    rows.map((row) => ({
+      ...row.original,
+      id: generateId(),
+      order: getInsertOrder(table.options.data, row.id),
+      createdAt: now,
+      updatedAt: now,
+    })),
     rows.map((row) => ({ afterRowId: row.id })),
   );
 }

@@ -3,7 +3,6 @@
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],
-    "jsx": "react-jsx",
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "moduleDetection": "force",
@@ -16,11 +15,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": [
-    "scripts/**/*.ts",
-    "scripts/**/*.mts",
-    "registry/**/*.ts",
-    "registry/**/*.tsx"
-  ],
+  "include": ["scripts/**/*.ts", "scripts/**/*.mts", "registry/**/*.ts"],
   "exclude": ["node_modules"]
 }

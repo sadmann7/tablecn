@@ -9,15 +9,11 @@ import { DATABASE_PREFIX } from "@/lib/constants";
 
 export const pgTable = pgTableCreator((name) => `${DATABASE_PREFIX}_${name}`);
 
-export function takeFirstOrNull<TItem>(items: TItem[]) {
-  return items[0] ?? null;
-}
-
-export function takeFirstOrThrow<TItem>(items: TItem[], errorMessage?: string) {
-  const first = takeFirstOrNull(items);
+export function takeFirstOrThrow<TItem>(items: TItem[]) {
+  const first = items[0];
 
   if (!first) {
-    throw new Error(errorMessage ?? "Item not found");
+    throw new Error("Item not found");
   }
 
   return first;
@@ -29,17 +25,6 @@ export function isEmpty(column: AnyColumn) {
       case
         when ${column} is null then true
         when ${column} = '' then true
-        else false
-      end
-    `;
-  }
-
-  if (column.dataType === "array" || column.dataType === "json") {
-    return sql<boolean>`
-      case
-        when ${column} is null then true
-        when ${column}::text = '[]' then true
-        when ${column}::text = '{}' then true
         else false
       end
     `;

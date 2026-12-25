@@ -40,9 +40,9 @@ import {
 } from "@/registry/bases/radix/ui/select";
 import { Separator } from "@/registry/bases/radix/ui/separator";
 
+import { createRandom } from "../../lib/random";
 import {
   createMarket,
-  createRandom,
   type Market,
   type Quote,
   QUOTE_FIELDS,

@@ -191,13 +191,6 @@ export class SkaterRoom extends Server<Env> {
     return null;
   }
 
-  private getInvalidRows(rows: RowPayload[]) {
-    for (const row of rows) {
-      if (!skaterSchema.safeParse(row).success) return "Invalid row";
-    }
-    return null;
-  }
-
   onClose(connection: PresenceConnection) {
     const userId = this.getUserId(connection);
     const users = this.getUsers(connection.id);
@@ -250,9 +243,8 @@ export class SkaterRoom extends Server<Env> {
           this.ack(sender, msg.mutationId);
           break;
         }
-        const invalid = this.getInvalidRows(newRows);
-        if (invalid) {
-          this.reject(sender, msg.mutationId, invalid);
+        if (newRows.some((row) => !skaterSchema.safeParse(row).success)) {
+          this.reject(sender, msg.mutationId, "Invalid row");
           break;
         }
         this.rows.push(...newRows);

@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { getField } from "./ast.ts";
+
 interface Node {
   type: string;
   range: [number, number];
@@ -85,11 +87,4 @@ function matchCrossBase(
 
   const [, otherBase = "", rest = ""] = resolvedMatch;
   return otherBase !== fileBase ? { otherBase, rest } : null;
-}
-
-function getField(node: unknown, key: string): unknown {
-  if (typeof node !== "object" || node === null || !(key in node)) {
-    return undefined;
-  }
-  return (node as Record<string, unknown>)[key];
 }

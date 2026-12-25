@@ -61,18 +61,6 @@ export const COLORS = [
   "#f59e0b",
 ] as const;
 
-export const STANCES = ["regular", "goofy"] as const;
-
-export const STYLES = [
-  "street",
-  "vert",
-  "park",
-  "freestyle",
-  "all-around",
-] as const;
-
-export const STATUSES = ["amateur", "sponsored", "pro", "legend"] as const;
-
 export const TRICKS = [
   "Kickflip",
   "Heelflip",

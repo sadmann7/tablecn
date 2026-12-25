@@ -31,7 +31,6 @@
     "sync:bases": "tsx --tsconfig ./tsconfig.scripts.json scripts/check-bases.ts --sync",
     "shadcn": "pnpm dlx shadcn@latest",
     "build:registry": "tsx --tsconfig ./tsconfig.scripts.json scripts/build-registry.ts",
-    "clean:registry": "tsx --tsconfig ./tsconfig.scripts.json scripts/clean-registry.ts",
     "db:start": "docker compose up -d",
     "db:stop": "docker compose down",
     "db:generate": "dotenv drizzle-kit generate",
@@ -69,7 +68,6 @@
     "cn": "^0.3.0",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.2",
-    "export-to-csv": "^1.5.0",
     "lucide-react": "^1.47.0",
     "next": "^16.4.6",
     "next-themes": "^0.4.6",
@@ -127,9 +125,6 @@
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
     "wrangler": "^4.149.0"
-  },
-  "ct3aMetadata": {
-    "initVersion": "7.23.1"
   },
   "intent": {
     "skills": [

@@ -40,7 +40,6 @@
     "**/*.js",
     ".next/types/**/*.ts",
     ".next\\dev/types/**/*.ts",
-    ".next\\dev/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": ["benchmarks", "node_modules", "party/index.ts", "public/doom"]
