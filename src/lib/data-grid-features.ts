@@ -5,7 +5,6 @@ import {
   type Cell,
   type CellData,
   cellSelectionFeature,
-  type CellSelectionState,
   type Column,
   columnFilteringFeature,
   columnOrderingFeature,
@@ -2304,13 +2303,13 @@ async function pasteCells(
     );
     if (target.rowIndex === -1 || target.columnIndex === -1) return;
 
-    const targetRowIds = table
+    const rowIds = table
       .getRowModel()
       .rows.slice(target.rowIndex, target.rowIndex + target.values.length)
       .map((row) => row.id);
     let addedRowCount = 0;
-    let addedRowsEntry: HistoryEntry | undefined;
-    const rowsNeeded = target.values.length - targetRowIds.length;
+    let addedRowsEntry: HistoryEntry | null = null;
+    const rowsNeeded = target.values.length - rowIds.length;
 
     if (rowsNeeded > 0 && createRow) {
       if (!expandRows && !pasteDialog.clipboardText) {
@@ -2323,130 +2322,57 @@ async function pasteCells(
           const row = await createRow({ reason: "paste" });
           if (row) newRows.push(row);
         }
-        const store = getCellUpdateStore(table);
-        const lastEntry = store.undoStack.at(-1);
-        const previousRowIds = new Set(
-          table.getCoreRowModel().rows.map((row) => row.id),
-        );
-        const addedRowIds = runWithReason(table, "paste", () =>
-          table.addRows(newRows),
-        );
-        if (store.undoStack.at(-1) !== lastEntry) {
-          addedRowsEntry = store.undoStack.at(-1);
-        }
+        const added = await addPastedRows(table, newRows);
         addedRowCount = newRows.length;
-        targetRowIds.push(
-          ...(await waitForAddedRows(table, addedRowIds, previousRowIds)).slice(
-            0,
-            rowsNeeded,
-          ),
-        );
+        addedRowsEntry = added.historyEntry;
+        rowIds.push(...added.rowIds.slice(0, rowsNeeded));
       }
     }
+    if (rowIds.length === 0) return;
 
+    const columns = getPasteColumns(table, target, dataColumnIds);
     const cutCellGrid = table.atoms.cutCellGrid.get();
     const gridNumberTexts =
       clipboardText === gridClipboard?.text ? gridClipboard.numberTexts : null;
     const updates: CellUpdate[] = [];
     const cellErrors: CellError[] = [];
-    let localeDecimalMark: ReturnType<typeof getLocaleDecimalMark> | undefined;
-    const getPasteLocaleDecimalMark = () => {
-      if (localeDecimalMark === undefined) {
-        localeDecimalMark = getLocaleDecimalMark();
-      }
-      return localeDecimalMark;
-    };
-    const decimalMarks = new Map<
-      number,
-      ReturnType<typeof getPastedDecimalMark>
-    >();
-    const getColumnDecimalMark = (pasteColumnIndex: number) => {
-      if (!decimalMarks.has(pasteColumnIndex)) {
-        decimalMarks.set(
-          pasteColumnIndex,
-          getPastedDecimalMark(
-            target.values.map((row) => row[pasteColumnIndex] ?? ""),
-          ),
-        );
-      }
-      return decimalMarks.get(pasteColumnIndex) ?? null;
-    };
-    const dateObjectColumns = new Map<string, boolean>();
-    const getColumnHasDateObjects = (columnId: string) => {
-      let hasDateObjects = dateObjectColumns.get(columnId);
-      if (hasDateObjects === undefined) {
-        hasDateObjects = getHasDateObjects(table, columnId);
-        dateObjectColumns.set(columnId, hasDateObjects);
-      }
-      return hasDateObjects;
-    };
     const writtenCellKeys = new Set<string>();
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
-    const startRowId = targetRowIds[0];
-    const startColumnId = dataColumnIds[target.columnIndex];
-    if (!startRowId || !startColumnId) return;
-    const pastedRanges: CellSelectionState = [];
-    let endColumnIndex = target.columnIndex;
 
-    for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
-      const rowId = targetRowIds[pasteRowIndex];
-      if (!rowId) break;
+    for (const [rowIndex, rowId] of rowIds.entries()) {
+      const pasteRow = target.values[rowIndex] ?? [];
+      for (const [columnIndex, text] of pasteRow.entries()) {
+        const column = columns[columnIndex];
+        if (!column) break;
 
-      const pastedRange = {
-        anchorRowId: rowId,
-        anchorColumnId: startColumnId,
-        focusRowId: rowId,
-        focusColumnId: startColumnId,
-      };
-      pastedRanges.push(pastedRange);
-
-      for (const [pasteColumnIndex, text] of pasteRow.entries()) {
-        const columnIndex = target.columnIndex + pasteColumnIndex;
-        const columnId = dataColumnIds[columnIndex];
-        if (!columnId) break;
-        if (
-          target.filledCellKeys &&
-          !target.filledCellKeys.has(getCellKey(rowId, columnId))
-        ) {
+        const { columnId } = column;
+        const cellKey = getCellKey(rowId, columnId);
+        if (target.filledCellKeys && !target.filledCellKeys.has(cellKey)) {
+          continue;
+        }
+        if (!column.canEdit) {
+          skippedCount++;
           continue;
         }
 
-        pastedRange.focusColumnId = columnId;
-        endColumnIndex = Math.max(endColumnIndex, columnIndex);
-
-        const column = table.getAllFlatColumnsById()[columnId];
-        const canEdit = !!column?.getCanEdit();
-        const parsed = canEdit
-          ? parsePastedCellValue(text, column?.columnDef.meta, {
-              isGridNumber: !!gridNumberTexts?.has(text),
-              ...(column?.columnDef.meta?.variant === "number" && {
-                decimalMark: getColumnDecimalMark(pasteColumnIndex),
-                localeDecimalMark: getPasteLocaleDecimalMark(),
-              }),
-              ...(column?.columnDef.meta?.variant === "date" && {
-                isDateObject: getColumnHasDateObjects(columnId),
-              }),
-            })
-          : null;
+        const parsed = parsePastedCellValue(text, column.meta, {
+          ...column.parseOptions,
+          isGridNumber: !!gridNumberTexts?.has(text),
+        });
         if (!parsed) {
           skippedCount++;
-          if (canEdit) {
-            cellErrors.push({
-              rowId,
-              columnId,
-              message: getPasteErrorMessage(text),
-            });
-          }
+          const message = getPasteErrorMessage(text);
+          cellErrors.push({ rowId, columnId, message });
           continue;
         }
 
         updates.push({ rowId, columnId, value: parsed.value });
-        writtenCellKeys.add(getCellKey(rowId, columnId));
+        writtenCellKeys.add(cellKey);
 
         const sourceCell = target.filledCellKeys
           ? cutCellGrid[0]?.[0]
-          : cutCellGrid[pasteRowIndex]?.[pasteColumnIndex];
+          : cutCellGrid[rowIndex]?.[columnIndex];
         if (sourceCell) movedSourceCells.push(sourceCell);
       }
     }
@@ -2463,42 +2389,18 @@ async function pasteCells(
       table.resetCutCellGrid(true);
       runWithReason(table, "paste", () => {
         const store = getCellUpdateStore(table);
-        store.addedRowsEntry = addedRowsEntry ?? null;
+        store.addedRowsEntry = addedRowsEntry;
         try {
           updateEditableCells(table, [...updates, ...clearedSourceUpdates]);
         } finally {
           store.addedRowsEntry = null;
         }
       });
-
-      const isRowOrderFixed = getIsRowOrderFixed(table, targetRowIds);
-      const firstUpdate = updates[0];
-      if (target.filledCellKeys) {
-        if (firstUpdate && !isRowOrderFixed) {
-          table.setFocusedCell(firstUpdate.rowId, firstUpdate.columnId);
-        }
-      } else if (isRowOrderFixed) {
-        table.selectCellRange({
-          anchorRowId: startRowId,
-          anchorColumnId: startColumnId,
-          focusRowId: targetRowIds.at(-1) ?? startRowId,
-          focusColumnId: dataColumnIds[endColumnIndex] ?? startColumnId,
-        });
-      } else {
-        const firstRange = pastedRanges.slice(0, 1);
-        table.setCellSelection(
-          pastedRanges.length > MAX_PASTED_RANGE_COUNT
-            ? firstRange
-            : [...pastedRanges.slice(1), ...firstRange],
-        );
-      }
+      selectPastedCells(table, target, rowIds, columns, updates[0]);
 
       notify?.({
         variant: "success",
-        message:
-          skippedCount > 0
-            ? `${pluralizeCells(updates.length)} pasted, ${skippedCount} skipped`
-            : `${pluralizeCells(updates.length)} pasted`,
+        message: `${pluralizeCells(updates.length)} pasted${skippedCount > 0 ? `, ${skippedCount} skipped` : ""}`,
         paste: { cellCount: updates.length, addedRowCount, skippedCount },
       });
     } else if (skippedCount > 0) {
@@ -2520,6 +2422,101 @@ async function pasteCells(
           : "Failed to paste. Please try again.",
     });
   }
+}
+
+async function addPastedRows(table: DataGridInstance, newRows: RowData[]) {
+  const store = getCellUpdateStore(table);
+  const lastEntry = store.undoStack.at(-1);
+  const previousRowIds = new Set(
+    table.getCoreRowModel().rows.map((row) => row.id),
+  );
+  const addedRowIds = runWithReason(table, "paste", () =>
+    table.addRows(newRows),
+  );
+  const entry = store.undoStack.at(-1);
+  return {
+    historyEntry: entry && entry !== lastEntry ? entry : null,
+    rowIds: await waitForAddedRows(table, addedRowIds, previousRowIds),
+  };
+}
+
+type PasteTarget = ReturnType<typeof getPasteTarget>;
+
+function getPasteColumns(
+  table: DataGridInstance,
+  { columnIndex, values }: PasteTarget,
+  dataColumnIds: string[],
+) {
+  const columnsById = table.getAllFlatColumnsById();
+  const localeDecimalMark = getLocaleDecimalMark();
+  return dataColumnIds
+    .slice(columnIndex, columnIndex + getWidestRowLength(values))
+    .map((columnId, index) => {
+      const column = columnsById[columnId];
+      const meta = column?.columnDef.meta;
+      const canEdit = !!column?.getCanEdit();
+      return {
+        columnId,
+        meta,
+        canEdit,
+        parseOptions: {
+          localeDecimalMark,
+          decimalMark:
+            canEdit && meta?.variant === "number"
+              ? getPastedDecimalMark(values.map((row) => row[index] ?? ""))
+              : null,
+          isDateObject:
+            canEdit &&
+            meta?.variant === "date" &&
+            getHasDateObjects(table, columnId),
+        },
+      };
+    });
+}
+
+function getWidestRowLength(rows: string[][]) {
+  return rows.reduce((widest, row) => Math.max(widest, row.length), 0);
+}
+
+function selectPastedCells(
+  table: DataGridInstance,
+  { values, filledCellKeys }: PasteTarget,
+  rowIds: string[],
+  columns: ReturnType<typeof getPasteColumns>,
+  firstUpdate: CellUpdate | undefined,
+) {
+  const isRowOrderFixed = getIsRowOrderFixed(table, rowIds);
+  if (filledCellKeys) {
+    if (firstUpdate && !isRowOrderFixed) {
+      table.setFocusedCell(firstUpdate.rowId, firstUpdate.columnId);
+    }
+    return;
+  }
+
+  const startColumnId = columns[0]?.columnId ?? "";
+  const getEndColumnId = (rows: string[][]) =>
+    columns.slice(0, getWidestRowLength(rows)).at(-1)?.columnId ??
+    startColumnId;
+  if (isRowOrderFixed) {
+    table.selectCellRange({
+      anchorRowId: rowIds[0] ?? "",
+      anchorColumnId: startColumnId,
+      focusRowId: rowIds.at(-1) ?? "",
+      focusColumnId: getEndColumnId(values.slice(0, rowIds.length)),
+    });
+    return;
+  }
+
+  const rangeCount = rowIds.length > MAX_PASTED_RANGE_COUNT ? 1 : rowIds.length;
+  const [firstRange, ...otherRanges] = rowIds
+    .slice(0, rangeCount)
+    .map((rowId, index) => ({
+      anchorRowId: rowId,
+      anchorColumnId: startColumnId,
+      focusRowId: rowId,
+      focusColumnId: getEndColumnId(values.slice(index, index + 1)),
+    }));
+  if (firstRange) table.setCellSelection([...otherRanges, firstRange]);
 }
 
 function getIsRowOrderFixed(table: DataGridInstance, rowIds: string[]) {
