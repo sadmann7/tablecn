@@ -4,7 +4,7 @@ import { tasksTableConfig } from "@/app/lib/validations";
 import {
   applyColumnConfig,
   createDataTableConfig,
-  getDataTableConfigInternals,
+  getResolvedConfig,
   getUnmatchedConfigIds,
   type InferDataTableQuery,
 } from "@/lib/data-table-config";
@@ -35,8 +35,8 @@ describe("createDataTableConfig", () => {
 
     expect(table.id).toBeUndefined();
     expect(table.defaultQuery).toMatchObject({ sorting: [], perPage: 10 });
-    expect(getDataTableConfigInternals(table).enableGlobalFilter).toBe(false);
-    expect(getDataTableConfigInternals(table).urlKeys).toEqual({
+    expect(getResolvedConfig(table).enableGlobalFilter).toBe(false);
+    expect(getResolvedConfig(table).urlKeys).toEqual({
       page: "page",
       perPage: "perPage",
       sort: "sort",
@@ -53,7 +53,7 @@ describe("createDataTableConfig", () => {
       columns: { title: { variant: "text" }, code: { enableSorting: false } },
     });
 
-    expect(getDataTableConfigInternals(table).urlKeys).toEqual({
+    expect(getResolvedConfig(table).urlKeys).toEqual({
       page: "tasks.page",
       perPage: "tasks.perPage",
       sort: "tasks.sort",
@@ -95,7 +95,7 @@ describe("createDataTableConfig", () => {
       },
     });
 
-    expect(getDataTableConfigInternals(table).filterVariants).toEqual({
+    expect(getResolvedConfig(table).filterVariants).toEqual({
       title: "text",
       estimatedHours: "number",
     });

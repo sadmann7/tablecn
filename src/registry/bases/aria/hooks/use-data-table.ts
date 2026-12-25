@@ -25,13 +25,13 @@ import {
   applyColumnConfig,
   applyColumnFacet,
   applyLocalColumnRules,
-  type DataTableConfigInternals,
   type DataTableConfigRow,
   type DataTableQueryChangeOptions,
   type DataTableQueryState,
   getColumnRuleWarnings,
-  getDataTableConfigInternals,
+  getResolvedConfig,
   type InferDataTableQuery,
+  type ResolvedConfig,
 } from "@/lib/data-table-config";
 import {
   type DataTableFeatures,
@@ -176,11 +176,11 @@ function useDataTable<
   ...props
 }: UseDataTableProps<TData, TConfig>) {
   const queryProp = queryState?.query;
-  const rules = queryState
-    ? getDataTableConfigInternals(queryState.config)
+  const resolved = queryState
+    ? getResolvedConfig(queryState.config)
     : undefined;
-  const isManual = rules !== undefined && mode !== "client";
-  const configColumns = rules?.columns;
+  const isManual = resolved !== undefined && mode !== "client";
+  const configColumns = resolved?.columns;
 
   const [rowFacets, setRowFacets] = React.useState<DataTableFacets>();
   const columnFacets = facets === true ? rowFacets : facets;
@@ -213,12 +213,12 @@ function useDataTable<
     }
   }, [columns, configColumns]);
 
-  const initialTableState: InitialTableState | undefined = rules
+  const initialTableState: InitialTableState | undefined = resolved
     ? {
         ...initialState,
-        sorting: rules.defaultQuery.sorting,
-        pagination: { pageIndex: 0, pageSize: rules.defaultQuery.perPage },
-        joinOperator: rules.defaultQuery.joinOperator,
+        sorting: resolved.defaultQuery.sorting,
+        pagination: { pageIndex: 0, pageSize: resolved.defaultQuery.perPage },
+        joinOperator: resolved.defaultQuery.joinOperator,
       }
     : initialState;
 
@@ -263,7 +263,6 @@ function useDataTable<
       options,
     );
     if (!(answer instanceof Promise)) return;
-    // The table handles a rejection below, so this reports one the app missed.
     void answer.then();
 
     const awaitingPending = { ...sentPending, answer };
@@ -384,7 +383,7 @@ function useDataTable<
 
   function getControlledOptions(
     current: DataTableQuery,
-    { filterVariants, enableGlobalFilter }: DataTableConfigInternals,
+    { filterVariants, enableGlobalFilter }: ResolvedConfig,
   ) {
     const globalFilter = enableGlobalFilter ? current.globalFilter : "";
 
@@ -482,13 +481,17 @@ function useDataTable<
       data: data ?? EMPTY_ROWS,
       features: dataTableFeatures,
       columns: tableColumns,
-      enableGlobalFilter: rules ? rules.enableGlobalFilter : enableGlobalFilter,
-      pageSizeOptions: rules ? rules.pageSizeOptions : pageSizeOptions,
+      enableGlobalFilter: resolved
+        ? resolved.enableGlobalFilter
+        : enableGlobalFilter,
+      pageSizeOptions: resolved ? resolved.pageSizeOptions : pageSizeOptions,
       initialState: initialTableState,
       status,
       error: hasError ? error : undefined,
       onRetry,
-      ...(rules && query ? getControlledOptions(query, rules) : undefined),
+      ...(resolved && query
+        ? getControlledOptions(query, resolved)
+        : undefined),
       pageCount: isManual
         ? getUnknownTotalPageCount(
             data?.length ?? 0,
