@@ -2497,7 +2497,11 @@ async function pasteCells(
       if (
         startRange &&
         pastedRanges.length > 1 &&
-        !getIsRowOrderFixed(table, targetRowIds)
+        !getIsRowOrderFixed(table, targetRowIds) &&
+        !(
+          target.filledCellKeys &&
+          getIsCheckedRows(table, pastedRanges, dataColumnIds)
+        )
       ) {
         const activeRange = target.filledCellKeys
           ? {
@@ -2565,6 +2569,20 @@ function getIsRowOrderFixed(table: DataGridInstance, rowIds: string[]) {
   }
   const startIndex = rows.findIndex((row) => row.id === rowIds[0]);
   return rowIds.every((rowId, index) => rows[startIndex + index]?.id === rowId);
+}
+
+function getIsCheckedRows(
+  table: DataGridInstance,
+  ranges: CellSelectionState,
+  dataColumnIds: string[],
+) {
+  const rowSelection = table.atoms.rowSelection.get();
+  return ranges.every(
+    (range) =>
+      rowSelection[range.anchorRowId] &&
+      range.anchorColumnId === dataColumnIds[0] &&
+      range.focusColumnId === dataColumnIds.at(-1),
+  );
 }
 
 function getPasteErrorMessage(text: string) {

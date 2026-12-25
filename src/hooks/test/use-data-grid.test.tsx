@@ -2415,6 +2415,72 @@ describe("useDataGrid", () => {
         expect(result.current.table.getFocusedCell()?.id).toBe("3_name");
       });
 
+      it("keeps checked rows selected through a re-sort after one value fills them", async () => {
+        mockClipboard.readText.mockResolvedValue("50");
+        const { result } = renderEditableGrid();
+
+        act(() => {
+          result.current.table.setSorting([{ id: "score", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        act(() => {
+          result.current.table.setRowSelection({ "1": true, "3": true });
+        });
+        const getSelectedRowIds = () => [
+          ...new Set(
+            result.current.table.getSelectedCells().map(({ rowId }) => rowId),
+          ),
+        ];
+        expect(getSelectedRowIds()).toEqual(["3", "1"]);
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+        expect(getSelectedRowIds()).toEqual(["1", "3"]);
+
+        act(() => {
+          result.current.table.setSorting([{ id: "score", desc: true }]);
+        });
+        expect(getSelectedRowIds().sort()).toEqual(["1", "3"]);
+      });
+
+      it("selects only filled cells when a cell was dropped from checked rows", async () => {
+        mockClipboard.readText.mockResolvedValue("A");
+        const { result } = renderEditableGrid({}, [
+          { id: "1", name: "B", trick: "", score: 1 },
+          { id: "2", name: "A", trick: "", score: 2 },
+          { id: "3", name: "C", trick: "", score: 3 },
+        ]);
+
+        act(() => {
+          result.current.table.setSorting([{ id: "name", desc: false }]);
+        });
+        act(() => {
+          result.current.table.setRowSelection({ "1": true, "3": true });
+        });
+        act(() => {
+          result.current.table.selectCellRange(
+            {
+              anchorRowId: "1",
+              anchorColumnId: "trick",
+              focusRowId: "1",
+              focusColumnId: "trick",
+            },
+            { mode: "exclude" },
+          );
+        });
+        await act(async () => {
+          await result.current.table.pasteCells();
+        });
+        expect(getShownNames(result)).toEqual(["A", "A", "A"]);
+        expect(
+          result.current.table
+            .getSelectedCells()
+            .filter(({ rowId }) => rowId === "2"),
+        ).toEqual([]);
+      });
+
       it("selects only the first row after a large paste behind a sort", async () => {
         const data = Array.from({ length: 101 }, (_, index) => ({
           id: String(index),
