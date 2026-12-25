@@ -35,7 +35,7 @@ const DATA_TABLE_KEYS = [
   "search",
 ] as const;
 
-const configKey = Symbol("dataTableConfig");
+const resolvedKey = Symbol("dataTableConfig");
 
 type DataTableKey = (typeof DATA_TABLE_KEYS)[number];
 
@@ -79,7 +79,7 @@ export interface DataTableStateCodecs {
   search: DataTableCodec<string>;
 }
 
-export interface DataTableConfigInternals {
+export interface ResolvedConfig {
   columns: ColumnConfigs;
   filterVariants: Record<string, FilterVariant>;
   urlKeys: Record<string, string>;
@@ -104,7 +104,7 @@ export interface DataTableConfig<
   defaultQuery: ConfigQuery<TColumns>;
   parse(search: DataTableSearchInput): ConfigQuery<TColumns>;
   serialize(query: Partial<ConfigQuery<TColumns>>): string;
-  [configKey]: DataTableConfigInternals;
+  [resolvedKey]: ResolvedConfig;
 }
 
 export interface AnyDataTableConfig<
@@ -112,7 +112,7 @@ export interface AnyDataTableConfig<
 > extends DataTableConfigRow<TData> {
   id: string | undefined;
   parse(search: DataTableSearchInput): DataTableQuery;
-  [configKey]: DataTableConfigInternals;
+  [resolvedKey]: ResolvedConfig;
 }
 
 export type InferDataTableQuery<
@@ -120,14 +120,12 @@ export type InferDataTableQuery<
 > = ReturnType<TConfig["parse"]>;
 
 export interface DataTableQueryChangeOptions {
-  /** Set when the table leaves a page that no longer exists, so routers can replace the history entry. */
   replace?: boolean;
 }
 
 export interface DataTableQueryState<TConfig extends AnyDataTableConfig> {
   config: TConfig;
   query: InferDataTableQuery<TConfig>;
-  /** Saves the query, and may return a promise that settles once `query` is final. */
   onQueryChange(
     query: InferDataTableQuery<TConfig>,
     options?: DataTableQueryChangeOptions,
@@ -153,10 +151,8 @@ export function createDataTableConfig<
   >;
 }
 
-export function getDataTableConfigInternals(
-  config: AnyDataTableConfig,
-): DataTableConfigInternals {
-  return config[configKey];
+export function getResolvedConfig(config: AnyDataTableConfig): ResolvedConfig {
+  return config[resolvedKey];
 }
 
 export function applyColumnConfig<TData extends RowData>(
@@ -395,7 +391,7 @@ function createConfig<TColumns extends ColumnConfigs>({
 
       return params.length > 0 ? `?${params.join("&")}` : "";
     },
-    [configKey]: {
+    [resolvedKey]: {
       columns,
       filterVariants,
       urlKeys,
