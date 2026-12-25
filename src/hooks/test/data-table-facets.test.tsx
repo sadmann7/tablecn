@@ -58,8 +58,6 @@ const config = createDataTableConfig<Task>()({
   },
 });
 
-function onQueryChange() {}
-
 const bases = [
   {
     name: "radix",
@@ -192,9 +190,8 @@ describe.each(bases)(
 );
 
 function getColumns(
-  ColumnHeader: typeof RadixColumnHeader | typeof BaseColumnHeader,
+  Header: typeof RadixColumnHeader | typeof BaseColumnHeader,
 ) {
-  const Header = ColumnHeader as typeof RadixColumnHeader;
   return columnHelper.columns([
     columnHelper.accessor("status", {
       header: ({ column }) => <Header column={column} />,
@@ -222,6 +219,8 @@ function getColumns(
     }),
   ]);
 }
+
+function onQueryChange() {}
 
 function openFilter(name: string) {
   const [trigger] = screen
