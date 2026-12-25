@@ -5,6 +5,7 @@ import {
   type Cell,
   type CellData,
   cellSelectionFeature,
+  type CellSelectionState,
   type Column,
   columnFilteringFeature,
   columnOrderingFeature,
@@ -1967,8 +1968,9 @@ const DEFAULT_PASTE_DIALOG: PasteDialogState = {
   rowsNeeded: 0,
   clipboardText: "",
 };
+const MAX_PASTED_RANGE_COUNT = 100;
 const ROWS_ADD_POLL_INTERVAL_MS = 100;
-const ROWS_ADD_POLL_ATTEMPTS = 50;
+const ROWS_ADD_POLL_ATTEMPT_COUNT = 50;
 
 const dataGridClipboardFeature: TableFeature = {
   getInitialState: (initialState) => ({
@@ -2351,7 +2353,10 @@ async function pasteCells(
         }
         addedRowCount = newRows.length;
         targetRowIds.push(
-          ...(await waitForAddedRows(table, addedRowIds, previousRowIds)),
+          ...(await waitForAddedRows(table, addedRowIds, previousRowIds)).slice(
+            0,
+            rowsNeeded,
+          ),
         );
       }
     }
@@ -2396,14 +2401,22 @@ async function pasteCells(
     const movedSourceCells: CellPosition[] = [];
     let skippedCount = 0;
     const startRowId = targetRowIds[0];
-    if (!startRowId) return;
-    const startDisplayIndex = getRowDisplayIndex(table, startRowId);
-    let endRowId = startRowId;
+    const startColumnId = dataColumnIds[target.columnIndex];
+    if (!startRowId || !startColumnId) return;
+    const pastedRanges: CellSelectionState = [];
     let endColumnIndex = target.columnIndex;
 
     for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
       const rowId = targetRowIds[pasteRowIndex];
       if (!rowId) break;
+
+      const pastedRange = {
+        anchorRowId: rowId,
+        anchorColumnId: startColumnId,
+        focusRowId: rowId,
+        focusColumnId: startColumnId,
+      };
+      pastedRanges.push(pastedRange);
 
       for (const [pasteColumnIndex, text] of pasteRow.entries()) {
         const columnIndex = target.columnIndex + pasteColumnIndex;
@@ -2416,12 +2429,7 @@ async function pasteCells(
           continue;
         }
 
-        if (
-          getRowDisplayIndex(table, rowId) ===
-          startDisplayIndex + pasteRowIndex
-        ) {
-          endRowId = rowId;
-        }
+        pastedRange.focusColumnId = columnId;
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
@@ -2480,15 +2488,26 @@ async function pasteCells(
         }
       });
 
-      const startColumnId = dataColumnIds[target.columnIndex];
-      const endColumnId = dataColumnIds[endColumnIndex];
-      if (!target.filledCellKeys && startColumnId && endColumnId) {
+      const isRowOrderFixed = getIsRowOrderFixed(table, targetRowIds);
+      const firstUpdate = updates[0];
+      if (target.filledCellKeys) {
+        if (firstUpdate && !isRowOrderFixed) {
+          table.setFocusedCell(firstUpdate.rowId, firstUpdate.columnId);
+        }
+      } else if (isRowOrderFixed) {
         table.selectCellRange({
           anchorRowId: startRowId,
           anchorColumnId: startColumnId,
-          focusRowId: endRowId,
-          focusColumnId: endColumnId,
+          focusRowId: targetRowIds.at(-1) ?? startRowId,
+          focusColumnId: dataColumnIds[endColumnIndex] ?? startColumnId,
         });
+      } else {
+        const firstRange = pastedRanges.slice(0, 1);
+        table.setCellSelection(
+          pastedRanges.length > MAX_PASTED_RANGE_COUNT
+            ? firstRange
+            : [...pastedRanges.slice(1), ...firstRange],
+        );
       }
 
       notify?.({
@@ -2518,6 +2537,16 @@ async function pasteCells(
           : "Failed to paste. Please try again.",
     });
   }
+}
+
+function getIsRowOrderFixed(table: DataGridInstance, rowIds: string[]) {
+  const { rows } = table.getRowModel();
+  const startIndex = rows.findIndex((row) => row.id === rowIds[0]);
+  return (
+    table.atoms.sorting.get().length === 0 &&
+    rows === table.getCoreRowModel().rows &&
+    rowIds.every((rowId, index) => rows[startIndex + index]?.id === rowId)
+  );
 }
 
 function getPasteErrorMessage(text: string) {
@@ -2623,7 +2652,7 @@ async function waitForAddedRows(
   const rowCount = previousRowIds.size + addedRowIds.length;
   for (
     let attempt = 0;
-    attempt < ROWS_ADD_POLL_ATTEMPTS &&
+    attempt < ROWS_ADD_POLL_ATTEMPT_COUNT &&
     table.getCoreRowModel().rows.length < rowCount;
     attempt++
   ) {

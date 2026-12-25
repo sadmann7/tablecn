@@ -61,8 +61,8 @@ const AMBIGUOUS_NUMBER_REGEX = /^[1-9]\d{0,2}[.,]\d{3}$/;
 type DecimalMark = "." | ",";
 
 const COMMA_THOUSANDS_CURRENCIES = new Set(["$", "£", "¥", "₹", "₩"]);
-const MAX_EXACT_DIGITS = 15;
-const MAX_PRECISION_DIGITS = 100;
+const MAX_EXACT_DIGIT_COUNT = 15;
+const MAX_PRECISION_DIGIT_COUNT = 100;
 
 const TRUTHY_BOOLEANS = new Set(["true", "1", "yes", "checked"]);
 const VALID_BOOLEANS = new Set([
@@ -1009,8 +1009,8 @@ function finishNumber(
 ): number | null {
   if (!Number.isFinite(value)) return null;
   const significant = digits.replace(/^0+/, "").replace(/0+$/, "");
-  if (significant.length > MAX_PRECISION_DIGITS) return null;
-  if (significant.length > MAX_EXACT_DIGITS) {
+  if (significant.length > MAX_PRECISION_DIGIT_COUNT) return null;
+  if (significant.length > MAX_EXACT_DIGIT_COUNT) {
     const [mantissa = ""] = value.toPrecision(significant.length).split("e");
     const exact = mantissa
       .replace(/\D/g, "")
