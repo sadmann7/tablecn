@@ -1667,10 +1667,10 @@ const GRID_CONTROL_ATTRIBUTE = "data-grid-control";
 const storesByGridControl = new WeakMap<Element, object>();
 
 export function registerDataGridControl<TData extends RowData>(
-  table: Table<DataGridFeatures, TData>,
+  table: Table<DataGridFeatures, TData> | undefined,
   element: Element | null,
 ) {
-  if (!element) return;
+  if (!table || !element) return;
   element.setAttribute(GRID_CONTROL_ATTRIBUTE, "");
   storesByGridControl.set(element, table.store);
 }

@@ -375,6 +375,31 @@ describe.each([
       );
     });
 
+    describe("keyboard shortcuts list", () => {
+      async function openList() {
+        renderGrids();
+        await press(screen.getByRole("grid", { name: "Second grid" }), "/", {
+          shiftKey: false,
+        });
+        return screen.findByRole("dialog");
+      }
+
+      it("stays the only one open when its shortcut is pressed inside it", async () => {
+        const list = await openList();
+        await press(list, "/", { shiftKey: false });
+
+        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      });
+
+      it("opens search in its own grid", async () => {
+        const list = await openList();
+        await press(list, "f", { shiftKey: false });
+
+        expect(tables.get("First")?.getSearchOpen()).toBe(false);
+        expect(tables.get("Second")?.getSearchOpen()).toBe(true);
+      });
+    });
+
     describe.each(menus)("%s from outside the grid", (name, key) => {
       it("opens for the grid above its toolbar when nothing wraps them", async () => {
         function FlatGrid({ label }: { label: string }) {
@@ -453,6 +478,24 @@ describe.each([
           });
         });
         await press(await screen.findByRole("dialog"), key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
+      it("opens for the grid whose shortcut list has focus", async () => {
+        renderGrids();
+        await press(screen.getByRole("grid", { name: "Second grid" }), "/", {
+          shiftKey: false,
+        });
+        await press(await screen.findByRole("dialog"), key);
+
+        expect(getOpenMenus(name)).toEqual(["Second"]);
+      });
+
+      it("opens for the grid whose context menu has focus", async () => {
+        renderGrids();
+        act(() => tables.get("Second")?.openContextMenu({ x: 0, y: 0 }));
+        await press(await screen.findByRole("menu"), key);
 
         expect(getOpenMenus(name)).toEqual(["Second"]);
       });

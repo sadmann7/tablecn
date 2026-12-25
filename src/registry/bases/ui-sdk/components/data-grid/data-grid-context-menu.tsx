@@ -16,7 +16,10 @@ import type {
   ContextMenuState,
 } from "@/lib/data-grid-types";
 
-import { getIsDataColumn } from "@/lib/data-grid-utils";
+import {
+  getIsDataColumn,
+  registerDataGridControl,
+} from "@/lib/data-grid-utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -233,6 +236,7 @@ function ContextMenuImpl<TData extends RowData>({
   return (
     <DropdownMenu controller={menu} onOpenChange={onOpenChange}>
       <DropdownMenuContent
+        ref={(element) => registerDataGridControl(table, element)}
         data-grid-popover=""
         align="start"
         className="w-auto max-w-80 min-w-48"
