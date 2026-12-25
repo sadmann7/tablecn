@@ -129,20 +129,6 @@ export function DataGridCell<TData extends RowData>({
         return;
       }
 
-      if (
-        event.key === "ArrowUp" ||
-        event.key === "ArrowDown" ||
-        event.key === "ArrowLeft" ||
-        event.key === "ArrowRight" ||
-        event.key === "Home" ||
-        event.key === "End" ||
-        event.key === "PageUp" ||
-        event.key === "PageDown" ||
-        event.key === "Tab"
-      ) {
-        return;
-      }
-
       if (!isFocused || readOnly) return;
 
       const isPrintable =

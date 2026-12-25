@@ -259,6 +259,40 @@ describe.each([
       },
     );
 
+    it.each([
+      ["equals", undefined],
+      ["isBetween", "2024-01-17"],
+    ] as const)(
+      "opens the %s calendar on the picked month",
+      async (operator, endValue) => {
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date(2024, 5, 10) });
+        const { result } = renderHook(() =>
+          useDataGrid({
+            data: [{ id: "15", started: "2024-01-15", notes: "" }],
+            columns,
+            getRowId: (row) => row.id,
+            initialState: {
+              columnFilters: [
+                {
+                  id: "started",
+                  value: { operator, value: "2024-01-15", endValue },
+                },
+              ],
+            },
+          }),
+        );
+        render(<DataGridFilterMenu table={result.current.table} />);
+        fireEvent.click(screen.getByRole("button", { name: /filter/i }));
+        fireEvent.click(await screen.findByRole("button", { name: /2024/ }));
+
+        const month = await screen.findByRole<HTMLSelectElement>("combobox", {
+          name: /month/i,
+        });
+
+        expect(month.selectedIndex).toBe(0);
+      },
+    );
+
     it("pastes the day that was copied, from another app or the grid", async () => {
       const grid = renderGrid([null, null]);
 

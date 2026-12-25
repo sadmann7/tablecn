@@ -75,6 +75,8 @@ import {
   getHasCellRangeSelection,
   getHasCustomCell,
   getHasCustomCellContent,
+  getHasDateObjects,
+  getHasKeys,
   getIsDataColumn,
   getIsSameCellValue,
   getLineCount,
@@ -1051,11 +1053,6 @@ function getRowCopy(store: CellUpdateStore, rowId: string, current: RowValues) {
   });
   store.pending.add(rowId);
   return copy;
-}
-
-function getHasKeys(object: object) {
-  for (const _ in object) return true;
-  return false;
 }
 
 function updateEditableCells(
@@ -2057,27 +2054,21 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
 
   let cutCellGrid = isCut ? serialized.cellGrid : [];
   let cellCount = serialized.cellCount;
-  if (
-    isCut &&
-    !getDataColumnIds(table).every((columnId) =>
-      getCanEditCell(table, columnId),
-    )
-  ) {
-    const canEditByColumnId = new Map<string, boolean>();
-    cellCount = 0;
-    cutCellGrid = serialized.cellGrid.map((row) =>
-      row.map((cell) => {
-        if (!cell) return null;
-        let canEdit = canEditByColumnId.get(cell.columnId);
-        if (canEdit === undefined) {
-          canEdit = getCanEditCell(table, cell.columnId);
-          canEditByColumnId.set(cell.columnId, canEdit);
-        }
-        if (!canEdit) return null;
-        cellCount++;
-        return cell;
-      }),
+  if (isCut) {
+    const columnIds = getDataColumnIds(table);
+    const editableColumnIds = new Set(
+      columnIds.filter((columnId) => getCanEditCell(table, columnId)),
     );
+    if (editableColumnIds.size < columnIds.length) {
+      cellCount = 0;
+      cutCellGrid = serialized.cellGrid.map((row) =>
+        row.map((cell) => {
+          if (!cell || !editableColumnIds.has(cell.columnId)) return null;
+          cellCount++;
+          return cell;
+        }),
+      );
+    }
   }
 
   try {
@@ -2384,13 +2375,10 @@ async function pasteCells(
       return decimalMarks.get(pasteColumnIndex) ?? null;
     };
     const dateObjectColumns = new Map<string, boolean>();
-    const getHasDateObjects = (columnId: string) => {
+    const getColumnHasDateObjects = (columnId: string) => {
       let hasDateObjects = dateObjectColumns.get(columnId);
       if (hasDateObjects === undefined) {
-        const readValue = getColumnValueReader(table.getColumn(columnId));
-        hasDateObjects = table
-          .getCoreRowModel()
-          .flatRows.some((row) => readValue(row) instanceof Date);
+        hasDateObjects = getHasDateObjects(table, columnId);
         dateObjectColumns.set(columnId, hasDateObjects);
       }
       return hasDateObjects;
@@ -2430,7 +2418,7 @@ async function pasteCells(
                 localeDecimalMark: getPasteLocaleDecimalMark(),
               }),
               ...(column?.columnDef.meta?.variant === "date" && {
-                isDateObject: getHasDateObjects(columnId),
+                isDateObject: getColumnHasDateObjects(columnId),
               }),
             })
           : null;
@@ -3146,12 +3134,6 @@ const dataGridSelectionFeature: TableFeature = {
           if (
             !instance.options.enableSingleCellSelection &&
             !getHasCellRangeSelection(instance.atoms.cellSelection.get())
-          ) {
-            return false;
-          }
-          if (
-            getHasRowSelection(instance) &&
-            !instance.atoms.rowSelection.get()[rowId]
           ) {
             return false;
           }
