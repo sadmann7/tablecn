@@ -15,6 +15,7 @@ import {
   getColumnPinningStyle,
   getColumnSizingStyle,
   getDefaultFilter,
+  getRowFacets,
 } from "@/lib/data-table-utils";
 
 interface Task {
@@ -519,3 +520,31 @@ function renderTaskTable({
     }),
   );
 }
+
+describe("getRowFacets", () => {
+  it("reads numeric strings and adds up values that share a string", () => {
+    const helper = createColumnHelper<
+      DataTableFeatures,
+      { price: string | null; tag: string | null }
+    >();
+    const columns = helper.columns([
+      helper.accessor("price", { meta: { variant: "number" } }),
+      helper.accessor("tag", {
+        meta: { variant: "select", options: [{ label: "None", value: "" }] },
+      }),
+    ]);
+    const data = [
+      { price: "9.00", tag: null },
+      { price: "10.50", tag: "" },
+      { price: null, tag: null },
+    ];
+    const { result } = renderHook(() =>
+      useTable({ features: dataTableFeatures, columns, data }),
+    );
+
+    expect(getRowFacets(result.current)).toEqual({
+      price: [9, 10.5],
+      tag: { "": 3 },
+    });
+  });
+});

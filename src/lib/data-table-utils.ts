@@ -186,23 +186,6 @@ export function getRowFacets<TData extends RowData>(
   return facets;
 }
 
-function getColumnRange<TData extends RowData>(
-  table: Table<DataTableFeatures, TData>,
-  columnId: string,
-): [number, number] | undefined {
-  let min = Infinity;
-  let max = -Infinity;
-
-  for (const row of table.getPreFilteredRowModel().flatRows) {
-    const value = row.getValue(columnId);
-    if (typeof value !== "number" || Number.isNaN(value)) continue;
-    min = Math.min(min, value);
-    max = Math.max(max, value);
-  }
-
-  return min > max ? undefined : [min, max];
-}
-
 export function getDefaultFilter<TData extends RowData>(
   column: Column<DataTableFeatures, TData>,
 ) {
@@ -275,6 +258,11 @@ export function stringifyFilterValue(value: unknown): string {
   if (typeof value === "object") return JSON.stringify(value);
   // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- narrows `unknown` for no-base-to-string
   return String(value as string | number | boolean | bigint);
+}
+
+export function parseNumber(value: unknown) {
+  if (value === "" || value == null) return Number.NaN;
+  return typeof value === "number" ? value : Number(value);
 }
 
 export function getPlainFilterId(columnId: string) {
@@ -713,4 +701,21 @@ export function setDataTableFrame(table: object, frame: HTMLElement | null) {
 
 export function focusDataTableFrame(table: object) {
   dataTableFrames.get(table)?.focus({ preventScroll: true });
+}
+
+function getColumnRange<TData extends RowData>(
+  table: Table<DataTableFeatures, TData>,
+  columnId: string,
+): [number, number] | undefined {
+  let min = Infinity;
+  let max = -Infinity;
+
+  for (const row of table.getPreFilteredRowModel().flatRows) {
+    const value = parseNumber(row.getValue(columnId));
+    if (Number.isNaN(value)) continue;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+
+  return min > max ? undefined : [min, max];
 }
