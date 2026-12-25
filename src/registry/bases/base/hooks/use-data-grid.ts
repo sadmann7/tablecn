@@ -1062,7 +1062,9 @@ function useDataGrid<TData extends RowData>({
         getColumnHeaderTrigger(id),
       );
       const headerIndex = headerColumnIds.indexOf(columnId);
-      if (headerIndex === -1) return false;
+      const isGroupHeaderResize =
+        headerIndex === -1 && altKey && !!getColumnHeaderTrigger(columnId);
+      if (headerIndex === -1 && !isGroupHeaderResize) return false;
 
       const isRtl = dir === "rtl";
 
@@ -1077,14 +1079,29 @@ function useDataGrid<TData extends RowData>({
         if (!currentTable || !column?.getCanResize()) return;
 
         const defaultColumnDef = currentTable.getDefaultColumnDef();
-        const minSize =
-          column.columnDef.minSize ?? defaultColumnDef.minSize ?? 0;
-        const maxSize =
-          column.columnDef.maxSize ??
-          defaultColumnDef.maxSize ??
-          Number.POSITIVE_INFINITY;
-        const size = clamp(column.getSize() + delta, minSize, maxSize);
-        currentTable.setColumnSizing((prev) => ({ ...prev, [columnId]: size }));
+        const leafColumns = column
+          .getLeafColumns()
+          .filter((leafColumn) => leafColumn.getIsVisible());
+        const totalSize = leafColumns.reduce(
+          (total, leafColumn) => total + leafColumn.getSize(),
+          0,
+        );
+        if (totalSize <= 0) return;
+
+        currentTable.setColumnSizing((prev) => {
+          const next = { ...prev };
+          for (const leafColumn of leafColumns) {
+            const size = leafColumn.getSize();
+            next[leafColumn.id] = clamp(
+              Math.round((size + (size / totalSize) * delta) * 100) / 100,
+              leafColumn.columnDef.minSize ?? defaultColumnDef.minSize ?? 0,
+              leafColumn.columnDef.maxSize ??
+                defaultColumnDef.maxSize ??
+                Number.POSITIVE_INFINITY,
+            );
+          }
+          return next;
+        });
       }
 
       switch (key) {
