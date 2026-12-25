@@ -200,21 +200,15 @@ describe.each(tableBases)(
       expect(screen.getByLabelText("Estimate maximum value")).not.toBeNull();
     });
 
-    it.each(["Estimate", "estHours"])(
-      "finds a column by typing %s",
-      async (search) => {
-        renderTable(DataTableToolbar);
-        fireEvent.click(screen.getByRole("button", { name: "View columns" }));
-        const input = await screen.findByPlaceholderText("Search columns...");
-        fireEvent.change(input, { target: { value: search } });
+    it("finds a column by its text header", async () => {
+      renderTable(DataTableToolbar);
+      fireEvent.click(screen.getByRole("button", { name: "View columns" }));
+      const input = await screen.findByPlaceholderText("Search columns...");
+      fireEvent.change(input, { target: { value: "Estimate" } });
 
-        expect(
-          screen.getByRole(name === "aria" ? "menuitemcheckbox" : "option", {
-            name: "Estimate",
-          }),
-        ).not.toBeNull();
-      },
-    );
+      const role = name === "aria" ? "menuitemcheckbox" : "option";
+      expect(screen.getByRole(role, { name: "Estimate" })).not.toBeNull();
+    });
 
     it("uses the text header as the toolbar placeholder", () => {
       renderTable(DataTableToolbar);

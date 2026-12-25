@@ -92,7 +92,6 @@ export function DataTableViewOptions<TData extends RowData>({
                   <FacetedItem
                     key={column.id}
                     value={column.id}
-                    keywords={[column.id]}
                     onSelect={() => column.toggleVisibility()}
                   >
                     <bdi className="truncate">{getColumnLabel(column)}</bdi>

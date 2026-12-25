@@ -465,11 +465,7 @@ function FilterFieldSelector<TData extends RowData>({
           <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedGroup>
             {columns.map((column) => (
-              <FacetedItem
-                key={column.id}
-                value={column.id}
-                keywords={[column.id]}
-              >
+              <FacetedItem key={column.id} value={column.id}>
                 <ColumnLabel column={column} />
                 <FacetedItemIndicator />
               </FacetedItem>
