@@ -2217,12 +2217,45 @@ describe("useDataGrid", () => {
         });
         expect(getNames(result)).toEqual(pasted);
         expect(getShownNames(result)).toEqual(["Tony Hawk", "Aaron", "Mark"]);
+        expect(result.current.table.getSelectedCellIds()).toEqual(["3_name"]);
 
         undo(result);
         expect(result.current.data).toEqual(testData);
 
         redo(result);
         expect(getNames(result)).toEqual(pasted);
+      });
+
+      it("pastes down added rows in the order the app keeps them", async () => {
+        let nextId = 9;
+        const { result } = renderPasteRowsGrid({
+          createRow: () => ({
+            id: String(nextId--),
+            name: "",
+            trick: "",
+            score: 0,
+          }),
+          onDataChange: (data) => sortData(data),
+        });
+        function sortData(data: TestData[]) {
+          result.current.setData(
+            data.toSorted((a, b) => Number(a.id) - Number(b.id)),
+          );
+        }
+
+        act(() => {
+          result.current.table.setFocusedCell("3", "name");
+        });
+        await act(async () => {
+          await result.current.table.pasteCells({ expandRows: true });
+        });
+        expect(getNames(result)).toEqual([
+          "Tony Hawk",
+          "Rodney Mullen",
+          "Aaron",
+          "Mark",
+          "Zoe",
+        ]);
       });
 
       it("pastes into added rows that the app gives its own ids", async () => {

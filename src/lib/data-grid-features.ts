@@ -2413,7 +2413,7 @@ async function pasteCells(
           continue;
         }
 
-        endRowId = rowId;
+        if (getRowDisplayIndex(table, rowId) !== -1) endRowId = rowId;
         endColumnIndex = Math.max(endColumnIndex, columnIndex);
 
         const column = table.getAllFlatColumnsById()[columnId];
@@ -2631,11 +2631,12 @@ async function waitForAddedRows(
     );
   }
 
-  const { rows, rowsById } = table.getCoreRowModel();
-  if (addedRowIds.every((rowId) => rowsById[rowId])) return addedRowIds;
-  return rows
-    .map((row) => row.id)
+  const newRowIds = table
+    .getCoreRowModel()
+    .rows.map((row) => row.id)
     .filter((rowId) => !previousRowIds.has(rowId));
+  const ownRowIds = newRowIds.filter((rowId) => addedRowIds.includes(rowId));
+  return ownRowIds.length === addedRowIds.length ? ownRowIds : newRowIds;
 }
 
 type SearchRow = ReturnType<DataGridInstance["getRowModel"]>["rows"][number];
